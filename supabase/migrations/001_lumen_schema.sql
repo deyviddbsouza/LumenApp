@@ -1,0 +1,196 @@
+-- Lumen Database Schema (Automatically applied by server/schema.ts when SUPABASE_DB_URL is set)
+
+CREATE TABLE IF NOT EXISTS public.lumen_users (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT,
+  avatar_color TEXT NOT NULL DEFAULT '#5C2E14',
+  phone TEXT,
+  city TEXT,
+  occupation TEXT,
+  birth_date TEXT,
+  monthly_income_cents BIGINT,
+  bio TEXT,
+  custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS avatar_color TEXT NOT NULL DEFAULT '#5C2E14';
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS city TEXT;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS occupation TEXT;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS birth_date TEXT;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS monthly_income_cents BIGINT;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS bio TEXT;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_users_valid_email'
+  ) THEN
+    ALTER TABLE public.lumen_users
+      ADD CONSTRAINT chk_lumen_users_valid_email
+      CHECK (email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]{2,}$' AND position('..' in email) = 0)
+      NOT VALID;
+  END IF;
+END $$;
+
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_users_full_name'
+  ) THEN
+    ALTER TABLE public.lumen_users
+      ADD CONSTRAINT chk_lumen_users_full_name
+      CHECK (
+        array_length(regexp_split_to_array(btrim(name), '[[:space:]]+'), 1) >= 2
+        AND length((regexp_split_to_array(btrim(name), '[[:space:]]+'))[1]) >= 2
+        AND length((regexp_split_to_array(btrim(name), '[[:space:]]+'))[array_length(regexp_split_to_array(btrim(name), '[[:space:]]+'), 1)]) >= 2
+      )
+      NOT VALID;
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS public.lumen_accounts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  institution TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  initial_balance_cents BIGINT NOT NULL DEFAULT 0,
+  yield_label TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.lumen_accounts ADD COLUMN IF NOT EXISTS yield_label TEXT;
+ALTER TABLE public.lumen_accounts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.lumen_credit_cards (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  issuer TEXT NOT NULL,
+  last_four TEXT NOT NULL,
+  limit_cents BIGINT NOT NULL,
+  closing_day INTEGER NOT NULL,
+  due_day INTEGER NOT NULL,
+  network TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.lumen_credit_cards ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.lumen_transactions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  amount_cents BIGINT NOT NULL,
+  type TEXT NOT NULL,
+  category TEXT NOT NULL,
+  account_id TEXT NOT NULL DEFAULT '',
+  target_account_id TEXT,
+  card_id TEXT,
+  date TEXT NOT NULL,
+  status TEXT NOT NULL,
+  is_recurring BOOLEAN NOT NULL DEFAULT FALSE,
+  installment_current INTEGER,
+  installment_total INTEGER,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS target_account_id TEXT;
+ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS card_id TEXT;
+ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS installment_current INTEGER;
+ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS installment_total INTEGER;
+ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS notes TEXT;
+ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.lumen_subscriptions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  amount_cents BIGINT NOT NULL,
+  billing_cycle TEXT NOT NULL,
+  next_billing_date TEXT NOT NULL,
+  card_id TEXT,
+  account_id TEXT,
+  status TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.lumen_subscriptions ADD COLUMN IF NOT EXISTS card_id TEXT;
+ALTER TABLE public.lumen_subscriptions ADD COLUMN IF NOT EXISTS account_id TEXT;
+ALTER TABLE public.lumen_subscriptions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.lumen_budgets (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  category TEXT NOT NULL,
+  limit_cents BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.lumen_budgets ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS public.lumen_goals (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  target_cents BIGINT NOT NULL,
+  current_cents BIGINT NOT NULL DEFAULT 0,
+  monthly_target_cents BIGINT NOT NULL DEFAULT 0,
+  target_date TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS monthly_target_cents BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE INDEX IF NOT EXISTS idx_lumen_accounts_user ON public.lumen_accounts(user_id);
+CREATE INDEX IF NOT EXISTS idx_lumen_cards_user ON public.lumen_credit_cards(user_id);
+CREATE INDEX IF NOT EXISTS idx_lumen_tx_user_date ON public.lumen_transactions(user_id, date);
+CREATE INDEX IF NOT EXISTS idx_lumen_subs_user ON public.lumen_subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS idx_lumen_budgets_user ON public.lumen_budgets(user_id);
+CREATE INDEX IF NOT EXISTS idx_lumen_goals_user ON public.lumen_goals(user_id);
+
+ALTER TABLE public.lumen_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lumen_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lumen_credit_cards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lumen_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lumen_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lumen_budgets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lumen_goals ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS lumen_users_self ON public.lumen_users;
+CREATE POLICY lumen_users_self ON public.lumen_users FOR ALL USING (auth.uid()::text = id) WITH CHECK (auth.uid()::text = id);
+
+DROP POLICY IF EXISTS lumen_accounts_owner ON public.lumen_accounts;
+CREATE POLICY lumen_accounts_owner ON public.lumen_accounts FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+DROP POLICY IF EXISTS lumen_cards_owner ON public.lumen_credit_cards;
+CREATE POLICY lumen_cards_owner ON public.lumen_credit_cards FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+DROP POLICY IF EXISTS lumen_tx_owner ON public.lumen_transactions;
+CREATE POLICY lumen_tx_owner ON public.lumen_transactions FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+DROP POLICY IF EXISTS lumen_subs_owner ON public.lumen_subscriptions;
+CREATE POLICY lumen_subs_owner ON public.lumen_subscriptions FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+DROP POLICY IF EXISTS lumen_budgets_owner ON public.lumen_budgets;
+CREATE POLICY lumen_budgets_owner ON public.lumen_budgets FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);
+
+DROP POLICY IF EXISTS lumen_goals_owner ON public.lumen_goals;
+CREATE POLICY lumen_goals_owner ON public.lumen_goals FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);

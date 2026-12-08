@@ -1,0 +1,2826 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { Pool } from 'pg';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { ensureSupabaseSchema } from './schema';
+import {
+  createSupabaseAdminClient,
+  createSupabaseAnonClient,
+  createSupabaseUserClient,
+  getSupabaseRuntimeConfig,
+} from './supabaseConfig';
+import type {
+  Account,
+  Budget,
+  CreditCard,
+  Goal,
+  ProfileCustomField,
+  Subscription,
+  Transaction,
+} from '../src/types/lumen';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  avatarColor: string;
+  phone?: string;
+  city?: string;
+  occupation?: string;
+  birthDate?: string;
+  monthlyIncomeCents?: number | null;
+  bio?: string;
+  customFields: ProfileCustomField[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface UserProfilePatch {
+  name?: string;
+  email?: string;
+  avatarColor?: string;
+  phone?: string | null;
+  city?: string | null;
+  occupation?: string | null;
+  birthDate?: string | null;
+  monthlyIncomeCents?: number | null;
+  bio?: string | null;
+  customFields?: ProfileCustomField[];
+}
+
+export interface UserFinancialData {
+  accounts: Account[];
+  cards: CreditCard[];
+  transactions: Transaction[];
+  subscriptions: Subscription[];
+  budgets: Budget[];
+  goals: Goal[];
+}
+
+export type DatabaseProvider =
+  | 'supabase_postgres'
+  | 'supabase_rest'
+  | 'supabase_auth_only'
+  | 'isolated_local';
+
+export interface SyncResult {
+  provider: DatabaseProvider;
+  synced: boolean;
+  supabaseAuthConfigured: boolean;
+  supabaseAuthSynced: boolean;
+  tablesReady: boolean;
+  tablesCount: number;
+  syncedRecords: number;
+  projectHost: string | null;
+  syncedAt: string;
+}
+
+interface StoredUserRecord extends UserProfile {
+  passwordHash: string;
+}
+
+interface LocalDatabaseFile {
+  users: Record<string, StoredUserRecord>;
+  dataByUser: Record<string, UserFinancialData>;
+}
+
+interface UserSupabaseSession {
+  accessToken: string;
+  refreshToken: string;
+}
+
+const LOCAL_DB_PATH = path.resolve(process.cwd(), '.lumen_server_data.json');
+
+const AVATAR_COLORS = ['#5C2E14', '#783B17', '#4A2511', '#8C4A1F', '#9A5B25'];
+
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseCustomFields(raw: unknown): ProfileCustomField[] {
+  if (!raw) return [];
+  const arr =
+    typeof raw === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(raw);
+          } catch {
+            return [];
+          }
+        })()
+      : raw;
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .filter(
+      (item): item is ProfileCustomField =>
+        Boolean(item && typeof item.label === 'string' && typeof item.value === 'string')
+    )
+    .map((item) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `pf_${crypto.randomUUID()}`,
+      label: item.label.trim(),
+      value: item.value.trim(),
+    }))
+    .filter((item) => item.label.length > 0 && item.value.length > 0);
+}
+
+function mapRowToProfile(r: Record<string, unknown>): UserProfile {
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    email: String(r.email),
+    avatarColor: String(r.avatar_color ?? '#5C2E14'),
+    phone: r.phone ? String(r.phone) : undefined,
+    city: r.city ? String(r.city) : undefined,
+    occupation: r.occupation ? String(r.occupation) : undefined,
+    birthDate: r.birth_date ? String(r.birth_date) : undefined,
+    monthlyIncomeCents:
+      r.monthly_income_cents !== null && r.monthly_income_cents !== undefined
+        ? Number(r.monthly_income_cents)
+        : null,
+    bio: r.bio ? String(r.bio) : undefined,
+    customFields: parseCustomFields(r.custom_fields),
+    createdAt: r.created_at
+      ? new Date(String(r.created_at)).toISOString()
+      : new Date().toISOString(),
+    updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : undefined,
+  };
+}
+
+function toPublicProfile(u: StoredUserRecord): UserProfile {
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    avatarColor: u.avatarColor || '#5C2E14',
+    phone: u.phone,
+    city: u.city,
+    occupation: u.occupation,
+    birthDate: u.birthDate,
+    monthlyIncomeCents: u.monthlyIncomeCents ?? null,
+    bio: u.bio,
+    customFields: Array.isArray(u.customFields) ? u.customFields : [],
+    createdAt: u.createdAt,
+    updatedAt: u.updatedAt ?? u.createdAt,
+  };
+}
+
+export function toUserMetadataPayload(profile: Partial<UserProfile>) {
+  return {
+    name: profile.name,
+    avatar_color: profile.avatarColor ?? '#5C2E14',
+    phone: profile.phone ?? null,
+    city: profile.city ?? null,
+    occupation: profile.occupation ?? null,
+    birth_date: profile.birthDate ?? null,
+    monthly_income_cents: profile.monthlyIncomeCents ?? null,
+    bio: profile.bio ?? null,
+    custom_fields: profile.customFields ?? [],
+  };
+}
+
+export function createEmptyUserData(): UserFinancialData {
+  return {
+    accounts: [],
+    cards: [],
+    transactions: [],
+    subscriptions: [],
+    budgets: [],
+    goals: [],
+  };
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  const derivedBuf = crypto.scryptSync(password, salt, 64);
+  if (keyBuf.length !== derivedBuf.length) return false;
+  return crypto.timingSafeEqual(keyBuf, derivedBuf);
+}
+
+interface ParsedPgConfig {
+  user: string;
+  password: string;
+  host: string;
+  port: number;
+  database: string;
+}
+
+interface ParsedPgDiagnostic {
+  config: ParsedPgConfig | null;
+  reason: string | null;
+}
+
+function parsePostgresConnectionString(rawUrl: string): ParsedPgDiagnostic {
+  let cleaned = rawUrl.trim();
+  if (/^(?:SUPABASE_DB_URL|DATABASE_URL|POSTGRES_URL)\s*=/i.test(cleaned)) {
+    cleaned = cleaned.replace(/^(?:SUPABASE_DB_URL|DATABASE_URL|POSTGRES_URL)\s*=/i, '').trim();
+  }
+  if (/^psql\s+/i.test(cleaned)) {
+    cleaned = cleaned.replace(/^psql\s+/i, '').trim();
+  }
+  cleaned = cleaned.replace(/^["']|["']$/g, '').trim();
+
+  if (!cleaned) {
+    return { config: null, reason: 'SUPABASE_DB_URL está vazia.' };
+  }
+
+  if (/^https?:\/\//i.test(cleaned)) {
+    return {
+      config: null,
+      reason:
+        'A variável SUPABASE_DB_URL está com uma URL https://. Use a Connection String PostgreSQL (postgresql://...) de Supabase → Connect → Session Pooler.',
+    };
+  }
+
+  const match = cleaned.match(/^postgres(?:ql)?:\/\/(.+)$/i);
+  if (!match) {
+    return {
+      config: null,
+      reason:
+        'A variável SUPABASE_DB_URL precisa começar com postgresql:// ou postgres://.',
+    };
+  }
+
+  const rest = match[1];
+  const lastAtIdx = rest.lastIndexOf('@');
+  if (lastAtIdx === -1) {
+    return {
+      config: null,
+      reason:
+        'URI PostgreSQL incompleta (falta usuário, senha ou @host no formato postgresql://usuario:senha@host:5432/postgres).',
+    };
+  }
+
+  const userInfo = rest.slice(0, lastAtIdx);
+  const hostAndDb = rest.slice(lastAtIdx + 1);
+
+  const firstColon = userInfo.indexOf(':');
+  const rawUser = firstColon === -1 ? userInfo : userInfo.slice(0, firstColon);
+  const rawPass = firstColon === -1 ? '' : userInfo.slice(firstColon + 1);
+
+  const slashIdx = hostAndDb.indexOf('/');
+  const hostPort = slashIdx === -1 ? hostAndDb : hostAndDb.slice(0, slashIdx);
+  const dbAndQuery = slashIdx === -1 ? 'postgres' : hostAndDb.slice(slashIdx + 1);
+  const database = (dbAndQuery.split('?')[0] || 'postgres').trim();
+
+  const portColonIdx = hostPort.lastIndexOf(':');
+  const host = (portColonIdx === -1 ? hostPort : hostPort.slice(0, portColonIdx)).trim();
+  const port = portColonIdx === -1 ? 5432 : Number(hostPort.slice(portColonIdx + 1)) || 5432;
+
+  if (!host || (!host.includes('.') && host !== 'localhost')) {
+    return {
+      config: null,
+      reason:
+        'Host inválido ou placeholder na SUPABASE_DB_URL (copie a URI completa de Connect → Session Pooler no Supabase).',
+    };
+  }
+
+  const safeDecode = (val: string) => {
+    try {
+      return decodeURIComponent(val);
+    } catch {
+      return val;
+    }
+  };
+
+  const password = safeDecode(rawPass);
+  if (
+    password.includes('[YOUR-PASSWORD]') ||
+    password.includes('[SUA-SENHA]') ||
+    password.includes('<password>')
+  ) {
+    return {
+      config: null,
+      reason:
+        'A senha na SUPABASE_DB_URL ainda contém o texto de exemplo ([YOUR-PASSWORD]). Substitua pela senha real do banco no Supabase.',
+    };
+  }
+
+  return {
+    config: {
+      user: safeDecode(rawUser),
+      password,
+      host,
+      port,
+      database,
+    },
+    reason: null,
+  };
+}
+
+function sanitizePgErrorMessage(raw: string): string {
+  return raw
+    .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[uri-redacted]')
+    .slice(0, 180);
+}
+
+class LumenDatabase {
+  private pool: Pool | null = null;
+  private pgReady = false;
+  private lastPgError: string | null = null;
+  private lastAuthError: string | null = null;
+  private supabaseAdmin: SupabaseClient | null = null;
+  private supabaseRestReady = false;
+  private localCache: LocalDatabaseFile | null = null;
+  private userSessions = new Map<string, UserSupabaseSession>();
+
+  async init(): Promise<void> {
+    const cfg = getSupabaseRuntimeConfig();
+    this.supabaseAdmin = createSupabaseAdminClient();
+    this.lastPgError = null;
+
+    if (cfg.dbUrl) {
+      const { config: parsed, reason } = parsePostgresConnectionString(cfg.dbUrl);
+      if (!parsed) {
+        this.lastPgError =
+          reason ||
+          'Formato de URI PostgreSQL incompleto ou host inválido (use a Connection String completa do Supabase).';
+        console.log(`[Lumen DB] Notice: ${this.lastPgError}`);
+      } else {
+        const candidates: ParsedPgConfig[] = [parsed];
+        if (parsed.password.startsWith('[') && parsed.password.endsWith(']') && parsed.password.length > 2) {
+          candidates.push({
+            ...parsed,
+            password: parsed.password.slice(1, -1),
+          });
+        }
+        const hostMatch = this.getProjectHost()?.match(/^([a-z0-9-]+)\.supabase\.co$/i);
+        if (
+          hostMatch &&
+          parsed.host.includes('.pooler.supabase.com') &&
+          parsed.user === 'postgres'
+        ) {
+          const refUser = `postgres.${hostMatch[1]}`;
+          candidates.push({ ...parsed, user: refUser });
+          if (parsed.password.startsWith('[') && parsed.password.endsWith(']') && parsed.password.length > 2) {
+            candidates.push({
+              ...parsed,
+              user: refUser,
+              password: parsed.password.slice(1, -1),
+            });
+          }
+        }
+
+        let connected = false;
+        for (const candidate of candidates) {
+          let candidatePool: Pool | null = null;
+          try {
+            candidatePool = new Pool({
+              user: candidate.user,
+              password: candidate.password,
+              host: candidate.host,
+              port: candidate.port,
+              database: candidate.database,
+              ssl:
+                candidate.host === 'localhost' || candidate.host === '127.0.0.1'
+                  ? false
+                  : { rejectUnauthorized: false },
+              max: 10,
+              connectionTimeoutMillis: 6000,
+            });
+            candidatePool.on('error', (err) => {
+              console.log('[Lumen DB] Idle Postgres pool notice:', err.message);
+            });
+
+            await ensureSupabaseSchema(candidatePool);
+            this.pool = candidatePool;
+            this.pgReady = true;
+            this.lastPgError = null;
+            this.supabaseRestReady = Boolean(this.supabaseAdmin);
+            console.log('[Lumen DB] Connected to PostgreSQL and synchronized tables.');
+            await this.migrateLocalStoreToSupabase().catch((err) => {
+              this.lastPgError = sanitizePgErrorMessage(
+                err instanceof Error ? err.message : String(err)
+              );
+              console.log('[Lumen DB] Background local-to-Postgres sync notice:', this.lastPgError);
+            });
+            connected = true;
+            break;
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            this.lastPgError = sanitizePgErrorMessage(message);
+            if (candidatePool) {
+              await candidatePool.end().catch(() => {});
+            }
+            this.pool = null;
+            this.pgReady = false;
+          }
+        }
+
+        if (connected) {
+          return;
+        }
+        console.log(
+          '[Lumen DB] Supabase Auth + isolated store active; see /api/health or Meu Perfil for SQL status.'
+        );
+      }
+    }
+
+    if (this.supabaseAdmin) {
+      try {
+        const { error } = await this.supabaseAdmin
+          .from('lumen_users')
+          .select('id')
+          .limit(1);
+        if (!error) {
+          this.supabaseRestReady = true;
+          console.log('[Lumen DB] Connected to Supabase via Service Role REST API.');
+          await this.migrateLocalStoreToSupabase().catch((err) => {
+            console.log('[Lumen DB] Background local-to-REST sync notice:', err);
+          });
+          return;
+        }
+        console.log('[Lumen DB] Supabase REST table check notice:', error.message);
+      } catch (err) {
+        console.log('[Lumen DB] Supabase REST init notice:', err);
+      }
+    }
+
+    if (cfg.url && cfg.publishableKey) {
+      console.log(
+        `[Lumen DB] Supabase Auth active (${this.getProjectHost()}) via ${cfg.source}; awaiting table schema/DB URL for direct SQL sync.`
+      );
+    }
+
+    this.loadLocal();
+  }
+
+  hasDbUrlConfigured(): boolean {
+    return Boolean(getSupabaseRuntimeConfig().dbUrl);
+  }
+
+  getLastPostgresError(): string | null {
+    return this.lastPgError;
+  }
+
+  setLastAuthError(msg: string | null): void {
+    this.lastAuthError = msg ? msg.slice(0, 200) : null;
+  }
+
+  getLastAuthError(): string | null {
+    return this.lastAuthError;
+  }
+
+  async getRowCountDiagnostics(): Promise<{
+    lumenUsersCount: number | null;
+    lumenUuidUsersCount: number | null;
+    authUsersCount: number | null;
+  }> {
+    if (!this.isPostgresActive() || !this.pool) {
+      return {
+        lumenUsersCount: null,
+        lumenUuidUsersCount: null,
+        authUsersCount: null,
+      };
+    }
+    let lumenUsersCount: number | null = null;
+    let lumenUuidUsersCount: number | null = null;
+    let authUsersCount: number | null = null;
+    try {
+      const r1 = await this.pool.query(
+        `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE id !~ '^usr_')::int AS uuids FROM public.lumen_users`
+      );
+      lumenUsersCount = r1.rows[0]?.total ?? 0;
+      lumenUuidUsersCount = r1.rows[0]?.uuids ?? 0;
+    } catch {
+      // ignore
+    }
+    try {
+      const r2 = await this.pool.query(`SELECT COUNT(*)::int AS total FROM auth.users`);
+      authUsersCount = r2.rows[0]?.total ?? 0;
+    } catch {
+      // ignore if auth schema isn't readable
+    }
+    return { lumenUsersCount, lumenUuidUsersCount, authUsersCount };
+  }
+
+  async isUserInAuthUsers(userId: string): Promise<boolean> {
+    if (!UUID_REGEX.test(userId)) return false;
+    if (this.isPostgresActive() && this.pool) {
+      try {
+        const res = await this.pool.query(
+          `SELECT 1 FROM auth.users WHERE id = $1::uuid LIMIT 1`,
+          [userId]
+        );
+        return res.rows.length > 0;
+      } catch {
+        // fallback if auth schema query is restricted
+      }
+    }
+    return true;
+  }
+
+  getProjectHost(): string | null {
+    const cfg = getSupabaseRuntimeConfig();
+    if (!cfg.url) return null;
+    try {
+      return new URL(cfg.url).host;
+    } catch {
+      return null;
+    }
+  }
+
+  isPostgresActive(): boolean {
+    return this.pgReady && this.pool !== null;
+  }
+
+  isSupabaseRestActive(): boolean {
+    return !this.isPostgresActive() && this.supabaseRestReady && this.supabaseAdmin !== null;
+  }
+
+  isSupabaseAuthConfigured(): boolean {
+    const cfg = getSupabaseRuntimeConfig();
+    return Boolean(cfg.url && cfg.publishableKey);
+  }
+
+  isSupabaseActive(): boolean {
+    return this.isPostgresActive() || this.isSupabaseRestActive();
+  }
+
+  getProvider(): DatabaseProvider {
+    if (this.isPostgresActive()) return 'supabase_postgres';
+    if (this.isSupabaseRestActive()) return 'supabase_rest';
+    if (this.isSupabaseAuthConfigured()) return 'supabase_auth_only';
+    return 'isolated_local';
+  }
+
+  setUserSupabaseSession(
+    userId: string,
+    accessToken: string,
+    refreshToken: string
+  ): void {
+    if (!accessToken) return;
+    this.userSessions.set(userId, { accessToken, refreshToken });
+  }
+
+  clearUserSupabaseSession(userId: string): void {
+    this.userSessions.delete(userId);
+  }
+
+  hasUserSupabaseSession(userId: string): boolean {
+    return this.userSessions.has(userId);
+  }
+
+  private async getUserRlsClient(userId: string): Promise<SupabaseClient | null> {
+    const sess = this.userSessions.get(userId);
+    if (!sess) return null;
+    return createSupabaseUserClient(sess.accessToken);
+  }
+
+  async checkSupabaseTablesReady(userId?: string): Promise<boolean> {
+    if (this.isPostgresActive()) return true;
+    const client =
+      this.supabaseAdmin ??
+      (userId ? await this.getUserRlsClient(userId) : null) ??
+      createSupabaseAnonClient();
+    if (!client) return false;
+    try {
+      const { error } = await client.from('lumen_users').select('id').limit(1);
+      // 42P01 / PGRST205 means table not found in schema cache
+      if (!error) return true;
+      const msg = error.message?.toLowerCase() ?? '';
+      if (
+        msg.includes('could not find the table') ||
+        msg.includes('does not exist') ||
+        msg.includes('relation')
+      ) {
+        return false;
+      }
+      // If RLS blocks anon select (401/403/permission denied), table actually EXISTS!
+      return (
+        msg.includes('permission denied') ||
+        msg.includes('row-level security') ||
+        msg.includes('jwt')
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async rekeyLocalUserId(oldId: string, newId: string): Promise<UserProfile | null> {
+    if (!oldId || !newId || oldId === newId) {
+      return this.findUserById(newId || oldId);
+    }
+
+    if (this.isPostgresActive() && this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const res = await client.query(
+          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at
+           FROM public.lumen_users WHERE id = $1 LIMIT 1`,
+          [oldId]
+        );
+        if (res.rows.length > 0) {
+          const r = res.rows[0];
+          const tempEmail = `__migrating_${oldId}_${String(r.email)}`;
+          await client.query(
+            `UPDATE public.lumen_users SET email = $1 WHERE id = $2`,
+            [tempEmail, oldId]
+          );
+          await client.query(
+            `INSERT INTO public.lumen_users
+              (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, NOW())
+             ON CONFLICT (id) DO UPDATE SET
+               email = EXCLUDED.email,
+               updated_at = NOW()`,
+            [
+              newId,
+              r.name,
+              r.email,
+              r.password_hash,
+              r.avatar_color ?? '#5C2E14',
+              r.phone ?? null,
+              r.city ?? null,
+              r.occupation ?? null,
+              r.birth_date ?? null,
+              r.monthly_income_cents ?? null,
+              r.bio ?? null,
+              JSON.stringify(parseCustomFields(r.custom_fields)),
+              r.created_at ?? new Date().toISOString(),
+            ]
+          );
+          await client.query(`UPDATE public.lumen_accounts SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
+          await client.query(`UPDATE public.lumen_credit_cards SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
+          await client.query(`UPDATE public.lumen_transactions SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
+          await client.query(`UPDATE public.lumen_subscriptions SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
+          await client.query(`UPDATE public.lumen_budgets SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
+          await client.query(`UPDATE public.lumen_goals SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
+          await client.query(`DELETE FROM public.lumen_users WHERE id = $1`, [oldId]);
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
+    const db = this.loadLocal();
+    const existing = db.users[oldId];
+    if (existing) {
+      const migratedUser: StoredUserRecord = {
+        ...existing,
+        id: newId,
+        updatedAt: new Date().toISOString(),
+      };
+      db.users[newId] = migratedUser;
+      delete db.users[oldId];
+
+      const existingData = db.dataByUser[oldId] ?? createEmptyUserData();
+      db.dataByUser[newId] = existingData;
+      delete db.dataByUser[oldId];
+      this.saveLocal();
+    }
+
+    const sess = this.userSessions.get(oldId);
+    if (sess) {
+      this.userSessions.set(newId, sess);
+      this.userSessions.delete(oldId);
+    }
+
+    return this.findUserById(newId);
+  }
+
+  private async syncAuthProfileForUser(
+    profile: UserProfile,
+    plainPassword?: string
+  ): Promise<boolean> {
+    if (this.supabaseAdmin && UUID_REGEX.test(profile.id)) {
+      try {
+        const { error } = await this.supabaseAdmin.auth.admin.updateUserById(
+          profile.id,
+          {
+            email: profile.email,
+            ...(plainPassword ? { password: plainPassword } : {}),
+            user_metadata: toUserMetadataPayload(profile),
+          }
+        );
+        if (!error) return true;
+      } catch {
+        // fallback below
+      }
+    }
+
+    const sess = this.userSessions.get(profile.id);
+    if (sess) {
+      const anon = createSupabaseAnonClient();
+      if (anon) {
+        try {
+          const { error: sessErr } = await anon.auth.setSession({
+            access_token: sess.accessToken,
+            refresh_token: sess.refreshToken || sess.accessToken,
+          });
+          if (!sessErr) {
+            const { data, error } = await anon.auth.updateUser({
+              ...(plainPassword ? { password: plainPassword } : {}),
+              data: toUserMetadataPayload(profile),
+            });
+            if (!error && data.user) {
+              return true;
+            }
+          }
+        } catch {
+          // ignore quietly
+        }
+      }
+    }
+
+    return false;
+  }
+
+  private async deleteAuthAdminUser(userId: string): Promise<void> {
+    if (!this.supabaseAdmin || !UUID_REGEX.test(userId)) return;
+    try {
+      await this.supabaseAdmin.auth.admin.deleteUser(userId);
+    } catch {
+      // ignore if user was not created in Supabase Auth
+    }
+  }
+
+  private readLocalFileIfExists(): LocalDatabaseFile | null {
+    try {
+      if (!fs.existsSync(LOCAL_DB_PATH)) return null;
+      const raw = fs.readFileSync(LOCAL_DB_PATH, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<LocalDatabaseFile>;
+      return {
+        users: parsed.users ?? {},
+        dataByUser: parsed.dataByUser ?? {},
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private async syncUserViaRestClient(
+    client: SupabaseClient,
+    user: UserProfile,
+    data: UserFinancialData,
+    passwordHash?: string
+  ): Promise<number> {
+    const nowIso = new Date().toISOString();
+    let synced = 0;
+
+    const { error: userErr } = await client.from('lumen_users').upsert({
+      id: user.id,
+      name: user.name,
+      email: user.email.toLowerCase(),
+      ...(passwordHash ? { password_hash: passwordHash } : {}),
+      avatar_color: user.avatarColor || '#5C2E14',
+      phone: user.phone ?? null,
+      city: user.city ?? null,
+      occupation: user.occupation ?? null,
+      birth_date: user.birthDate ?? null,
+      monthly_income_cents: user.monthlyIncomeCents ?? null,
+      bio: user.bio ?? null,
+      custom_fields: user.customFields ?? [],
+      created_at: user.createdAt,
+      updated_at: nowIso,
+    });
+    if (userErr) {
+      return 0;
+    }
+    synced += 1;
+
+    if (data.accounts.length > 0) {
+      await client.from('lumen_accounts').upsert(
+        data.accounts.map((a) => ({
+          id: a.id,
+          user_id: user.id,
+          name: a.name,
+          institution: a.institution,
+          kind: a.kind,
+          initial_balance_cents: a.initialBalanceCents,
+          yield_label: a.yieldLabel ?? null,
+          updated_at: nowIso,
+        }))
+      );
+      synced += data.accounts.length;
+    }
+    if (data.cards.length > 0) {
+      await client.from('lumen_credit_cards').upsert(
+        data.cards.map((c) => ({
+          id: c.id,
+          user_id: user.id,
+          name: c.name,
+          issuer: c.issuer,
+          last_four: c.lastFour,
+          limit_cents: c.limitCents,
+          closing_day: c.closingDay,
+          due_day: c.dueDay,
+          network: c.network,
+          updated_at: nowIso,
+        }))
+      );
+      synced += data.cards.length;
+    }
+    if (data.transactions.length > 0) {
+      await client.from('lumen_transactions').upsert(
+        data.transactions.map((t) => ({
+          id: t.id,
+          user_id: user.id,
+          title: t.title,
+          amount_cents: t.amountCents,
+          type: t.type,
+          category: t.category,
+          account_id: t.accountId,
+          target_account_id: t.targetAccountId ?? null,
+          card_id: t.cardId ?? null,
+          date: t.date,
+          status: t.status,
+          is_recurring: Boolean(t.isRecurring),
+          installment_current: t.installmentCurrent ?? null,
+          installment_total: t.installmentTotal ?? null,
+          notes: t.notes ?? null,
+          updated_at: nowIso,
+        }))
+      );
+      synced += data.transactions.length;
+    }
+    if (data.subscriptions.length > 0) {
+      await client.from('lumen_subscriptions').upsert(
+        data.subscriptions.map((s) => ({
+          id: s.id,
+          user_id: user.id,
+          name: s.name,
+          category: s.category,
+          amount_cents: s.amountCents,
+          billing_cycle: s.billingCycle,
+          next_billing_date: s.nextBillingDate,
+          card_id: s.cardId ?? null,
+          account_id: s.accountId ?? null,
+          status: s.status,
+          updated_at: nowIso,
+        }))
+      );
+      synced += data.subscriptions.length;
+    }
+    if (data.budgets.length > 0) {
+      await client.from('lumen_budgets').upsert(
+        data.budgets.map((b) => ({
+          id: b.id,
+          user_id: user.id,
+          category: b.category,
+          limit_cents: b.limitCents,
+          updated_at: nowIso,
+        }))
+      );
+      synced += data.budgets.length;
+    }
+    if (data.goals.length > 0) {
+      await client.from('lumen_goals').upsert(
+        data.goals.map((g) => ({
+          id: g.id,
+          user_id: user.id,
+          title: g.title,
+          target_cents: g.targetCents,
+          current_cents: g.currentCents,
+          monthly_target_cents: g.monthlyTargetCents,
+          target_date: g.targetDate,
+          updated_at: nowIso,
+        }))
+      );
+      synced += data.goals.length;
+    }
+
+    return synced;
+  }
+
+  private async upsertLocalRecordsIntoSupabase(userIds?: string[]): Promise<number> {
+    const local = this.readLocalFileIfExists();
+    if (!local) return 0;
+
+    const targetIds = userIds ?? Object.keys(local.users);
+    let syncedRecords = 0;
+
+    for (const uid of targetIds) {
+      const u = local.users[uid];
+      if (!u) continue;
+      const d = local.dataByUser[uid] ?? createEmptyUserData();
+
+      if (this.isPostgresActive() && this.pool) {
+        const client = await this.pool.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(
+            `INSERT INTO public.lumen_users
+              (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, NOW())
+             ON CONFLICT (id) DO UPDATE SET
+               name = EXCLUDED.name,
+               email = EXCLUDED.email,
+               avatar_color = EXCLUDED.avatar_color,
+               phone = COALESCE(EXCLUDED.phone, public.lumen_users.phone),
+               city = COALESCE(EXCLUDED.city, public.lumen_users.city),
+               occupation = COALESCE(EXCLUDED.occupation, public.lumen_users.occupation),
+               birth_date = COALESCE(EXCLUDED.birth_date, public.lumen_users.birth_date),
+               monthly_income_cents = COALESCE(EXCLUDED.monthly_income_cents, public.lumen_users.monthly_income_cents),
+               bio = COALESCE(EXCLUDED.bio, public.lumen_users.bio),
+               custom_fields = CASE
+                 WHEN jsonb_array_length(EXCLUDED.custom_fields) > 0 THEN EXCLUDED.custom_fields
+                 ELSE public.lumen_users.custom_fields
+               END,
+               updated_at = NOW()`,
+            [
+              u.id,
+              u.name,
+              u.email.toLowerCase(),
+              u.passwordHash,
+              u.avatarColor || '#5C2E14',
+              u.phone ?? null,
+              u.city ?? null,
+              u.occupation ?? null,
+              u.birthDate ?? null,
+              u.monthlyIncomeCents ?? null,
+              u.bio ?? null,
+              JSON.stringify(u.customFields ?? []),
+              u.createdAt,
+            ]
+          );
+          syncedRecords += 1;
+
+          for (const acc of d.accounts) {
+            await client.query(
+              `INSERT INTO public.lumen_accounts (id, user_id, name, institution, kind, initial_balance_cents, yield_label, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+               ON CONFLICT (id) DO UPDATE SET
+                 name = EXCLUDED.name,
+                 institution = EXCLUDED.institution,
+                 kind = EXCLUDED.kind,
+                 initial_balance_cents = EXCLUDED.initial_balance_cents,
+                 yield_label = EXCLUDED.yield_label,
+                 updated_at = NOW()`,
+              [
+                acc.id,
+                uid,
+                acc.name,
+                acc.institution,
+                acc.kind,
+                acc.initialBalanceCents,
+                acc.yieldLabel ?? null,
+              ]
+            );
+            syncedRecords += 1;
+          }
+
+          for (const card of d.cards) {
+            await client.query(
+              `INSERT INTO public.lumen_credit_cards (id, user_id, name, issuer, last_four, limit_cents, closing_day, due_day, network, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+               ON CONFLICT (id) DO UPDATE SET
+                 name = EXCLUDED.name,
+                 issuer = EXCLUDED.issuer,
+                 last_four = EXCLUDED.last_four,
+                 limit_cents = EXCLUDED.limit_cents,
+                 closing_day = EXCLUDED.closing_day,
+                 due_day = EXCLUDED.due_day,
+                 network = EXCLUDED.network,
+                 updated_at = NOW()`,
+              [
+                card.id,
+                uid,
+                card.name,
+                card.issuer,
+                card.lastFour,
+                card.limitCents,
+                card.closingDay,
+                card.dueDay,
+                card.network,
+              ]
+            );
+            syncedRecords += 1;
+          }
+
+          for (const tx of d.transactions) {
+            await client.query(
+              `INSERT INTO public.lumen_transactions
+                (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())
+               ON CONFLICT (id) DO UPDATE SET
+                 title = EXCLUDED.title,
+                 amount_cents = EXCLUDED.amount_cents,
+                 type = EXCLUDED.type,
+                 category = EXCLUDED.category,
+                 account_id = EXCLUDED.account_id,
+                 target_account_id = EXCLUDED.target_account_id,
+                 card_id = EXCLUDED.card_id,
+                 date = EXCLUDED.date,
+                 status = EXCLUDED.status,
+                 is_recurring = EXCLUDED.is_recurring,
+                 installment_current = EXCLUDED.installment_current,
+                 installment_total = EXCLUDED.installment_total,
+                 notes = EXCLUDED.notes,
+                 updated_at = NOW()`,
+              [
+                tx.id,
+                uid,
+                tx.title,
+                tx.amountCents,
+                tx.type,
+                tx.category,
+                tx.accountId,
+                tx.targetAccountId ?? null,
+                tx.cardId ?? null,
+                tx.date,
+                tx.status,
+                Boolean(tx.isRecurring),
+                tx.installmentCurrent ?? null,
+                tx.installmentTotal ?? null,
+                tx.notes ?? null,
+              ]
+            );
+            syncedRecords += 1;
+          }
+
+          for (const sub of d.subscriptions) {
+            await client.query(
+              `INSERT INTO public.lumen_subscriptions
+                (id, user_id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
+               ON CONFLICT (id) DO UPDATE SET
+                 name = EXCLUDED.name,
+                 category = EXCLUDED.category,
+                 amount_cents = EXCLUDED.amount_cents,
+                 billing_cycle = EXCLUDED.billing_cycle,
+                 next_billing_date = EXCLUDED.next_billing_date,
+                 card_id = EXCLUDED.card_id,
+                 account_id = EXCLUDED.account_id,
+                 status = EXCLUDED.status,
+                 updated_at = NOW()`,
+              [
+                sub.id,
+                uid,
+                sub.name,
+                sub.category,
+                sub.amountCents,
+                sub.billingCycle,
+                sub.nextBillingDate,
+                sub.cardId ?? null,
+                sub.accountId ?? null,
+                sub.status,
+              ]
+            );
+            syncedRecords += 1;
+          }
+
+          for (const bud of d.budgets) {
+            await client.query(
+              `INSERT INTO public.lumen_budgets (id, user_id, category, limit_cents, updated_at)
+               VALUES ($1, $2, $3, $4, NOW())
+               ON CONFLICT (id) DO UPDATE SET
+                 category = EXCLUDED.category,
+                 limit_cents = EXCLUDED.limit_cents,
+                 updated_at = NOW()`,
+              [bud.id, uid, bud.category, bud.limitCents]
+            );
+            syncedRecords += 1;
+          }
+
+          for (const goal of d.goals) {
+            await client.query(
+              `INSERT INTO public.lumen_goals (id, user_id, title, target_cents, current_cents, monthly_target_cents, target_date, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+               ON CONFLICT (id) DO UPDATE SET
+                 title = EXCLUDED.title,
+                 target_cents = EXCLUDED.target_cents,
+                 current_cents = EXCLUDED.current_cents,
+                 monthly_target_cents = EXCLUDED.monthly_target_cents,
+                 target_date = EXCLUDED.target_date,
+                 updated_at = NOW()`,
+              [
+                goal.id,
+                uid,
+                goal.title,
+                goal.targetCents,
+                goal.currentCents,
+                goal.monthlyTargetCents,
+                goal.targetDate,
+              ]
+            );
+            syncedRecords += 1;
+          }
+
+          await client.query('COMMIT');
+        } catch (err) {
+          await client.query('ROLLBACK');
+          throw err;
+        } finally {
+          client.release();
+        }
+      } else if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        syncedRecords += await this.syncUserViaRestClient(
+          this.supabaseAdmin,
+          toPublicProfile(u),
+          d,
+          u.passwordHash
+        );
+      } else {
+        const rlsClient = await this.getUserRlsClient(uid);
+        if (rlsClient) {
+          syncedRecords += await this.syncUserViaRestClient(
+            rlsClient,
+            toPublicProfile(u),
+            d
+          );
+        }
+      }
+
+      await this.syncAuthProfileForUser(toPublicProfile(u));
+    }
+
+    return syncedRecords;
+  }
+
+  async migrateLocalStoreToSupabase(): Promise<number> {
+    if (!this.isSupabaseActive()) return 0;
+    return this.upsertLocalRecordsIntoSupabase();
+  }
+
+  async syncUserWithRlsIfAvailable(userId: string): Promise<number> {
+    const rlsClient = await this.getUserRlsClient(userId);
+    if (!rlsClient) return 0;
+    const user = await this.findUserById(userId);
+    if (!user) return 0;
+    const data = await this.getUserData(userId);
+    return this.syncUserViaRestClient(rlsClient, user, data);
+  }
+
+  async syncSchema(userId?: string): Promise<SyncResult> {
+    if (!this.isSupabaseActive()) {
+      await this.init();
+    }
+
+    if (this.pool) {
+      await ensureSupabaseSchema(this.pool);
+      this.pgReady = true;
+    }
+
+    const tablesReady = await this.checkSupabaseTablesReady(userId);
+    let syncedRecords = 0;
+    let supabaseAuthSynced = false;
+
+    if (this.isSupabaseActive() || tablesReady) {
+      syncedRecords = await this.upsertLocalRecordsIntoSupabase(
+        userId ? [userId] : undefined
+      );
+    }
+
+    if (userId) {
+      const user = await this.findUserById(userId);
+      if (user) {
+        if (tablesReady && !this.isSupabaseActive()) {
+          const rlsSynced = await this.syncUserWithRlsIfAvailable(userId);
+          syncedRecords = Math.max(syncedRecords, rlsSynced);
+        }
+        if (this.isSupabaseActive()) {
+          const data = await this.getUserData(userId);
+          syncedRecords = Math.max(
+            syncedRecords,
+            1 +
+              data.accounts.length +
+              data.cards.length +
+              data.transactions.length +
+              data.subscriptions.length +
+              data.budgets.length +
+              data.goals.length
+          );
+        }
+        supabaseAuthSynced =
+          UUID_REGEX.test(user.id) &&
+          ((await this.syncAuthProfileForUser(user)) ||
+            this.userSessions.has(user.id) ||
+            this.isSupabaseAuthConfigured());
+      }
+    }
+
+    return {
+      provider: this.getProvider(),
+      synced: true,
+      supabaseAuthConfigured: this.isSupabaseAuthConfigured(),
+      supabaseAuthSynced,
+      tablesReady,
+      tablesCount: 7,
+      syncedRecords,
+      projectHost: this.getProjectHost(),
+      syncedAt: new Date().toISOString(),
+    };
+  }
+
+  private loadLocal(): LocalDatabaseFile {
+    if (this.localCache) return this.localCache;
+    const loaded = this.readLocalFileIfExists();
+    if (loaded) {
+      this.localCache = loaded;
+      return this.localCache;
+    }
+    this.localCache = { users: {}, dataByUser: {} };
+    return this.localCache;
+  }
+
+  private saveLocal(): void {
+    if (!this.localCache) return;
+    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(this.localCache, null, 2), 'utf8');
+  }
+
+  /* ---------------- USERS ---------------- */
+  async findUserByEmail(email: string): Promise<StoredUserRecord | null> {
+    const normalized = email.trim().toLowerCase();
+    if (this.isPostgresActive() && this.pool) {
+      const res = await this.pool.query(
+        `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at
+         FROM public.lumen_users WHERE LOWER(email) = $1 LIMIT 1`,
+        [normalized]
+      );
+      if (res.rows.length === 0) return null;
+      const r = res.rows[0];
+      return {
+        ...mapRowToProfile(r),
+        passwordHash: String(r.password_hash ?? ''),
+      };
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_users')
+        .select(
+          'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+        )
+        .ilike('email', normalized)
+        .limit(1);
+      if (!error && data && data.length > 0) {
+        const r = data[0] as Record<string, unknown>;
+        return {
+          ...mapRowToProfile(r),
+          passwordHash: String(r.password_hash ?? ''),
+        };
+      }
+      return null;
+    }
+
+    const db = this.loadLocal();
+    const match = Object.values(db.users).find(
+      (u) => u.email.toLowerCase() === normalized
+    );
+    return match
+      ? {
+          ...match,
+          customFields: Array.isArray(match.customFields) ? match.customFields : [],
+        }
+      : null;
+  }
+
+  async findUserById(userId: string): Promise<UserProfile | null> {
+    if (this.isPostgresActive() && this.pool) {
+      const res = await this.pool.query(
+        `SELECT id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at
+         FROM public.lumen_users WHERE id = $1 LIMIT 1`,
+        [userId]
+      );
+      if (res.rows.length === 0) return null;
+      return mapRowToProfile(res.rows[0]);
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_users')
+        .select(
+          'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+        )
+        .eq('id', userId)
+        .limit(1);
+      if (!error && data && data.length > 0) {
+        return mapRowToProfile(data[0] as Record<string, unknown>);
+      }
+      return null;
+    }
+
+    const db = this.loadLocal();
+    const u = db.users[userId];
+    if (!u) return null;
+    return toPublicProfile(u);
+  }
+
+  async findUserWithHashById(userId: string): Promise<StoredUserRecord | null> {
+    if (this.isPostgresActive() && this.pool) {
+      const res = await this.pool.query(
+        `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at
+         FROM public.lumen_users WHERE id = $1 LIMIT 1`,
+        [userId]
+      );
+      if (res.rows.length === 0) return null;
+      const r = res.rows[0];
+      return {
+        ...mapRowToProfile(r),
+        passwordHash: String(r.password_hash ?? ''),
+      };
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_users')
+        .select(
+          'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+        )
+        .eq('id', userId)
+        .limit(1);
+      if (!error && data && data.length > 0) {
+        const r = data[0] as Record<string, unknown>;
+        return {
+          ...mapRowToProfile(r),
+          passwordHash: String(r.password_hash ?? ''),
+        };
+      }
+      return null;
+    }
+
+    const db = this.loadLocal();
+    const u = db.users[userId];
+    return u
+      ? { ...u, customFields: Array.isArray(u.customFields) ? u.customFields : [] }
+      : null;
+  }
+
+  async createUser(input: {
+    id?: string;
+    name: string;
+    email: string;
+    passwordHash: string;
+    phone?: string;
+    city?: string;
+    occupation?: string;
+    birthDate?: string;
+    monthlyIncomeCents?: number | null;
+    bio?: string;
+    customFields?: ProfileCustomField[];
+    avatarColor?: string;
+  }): Promise<UserProfile> {
+    const id = input.id ?? `usr_${crypto.randomUUID()}`;
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const avatarColor =
+      input.avatarColor ||
+      AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+    const nowIso = new Date().toISOString();
+    const customFields = parseCustomFields(input.customFields ?? []);
+
+    if (this.isPostgresActive() && this.pool) {
+      const res = await this.pool.query(
+        `INSERT INTO public.lumen_users
+          (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           email = EXCLUDED.email,
+           updated_at = NOW()
+         RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at`,
+        [
+          id,
+          input.name.trim(),
+          normalizedEmail,
+          input.passwordHash,
+          avatarColor,
+          input.phone ?? null,
+          input.city ?? null,
+          input.occupation ?? null,
+          input.birthDate ?? null,
+          input.monthlyIncomeCents ?? null,
+          input.bio ?? null,
+          JSON.stringify(customFields),
+        ]
+      );
+      const profile = mapRowToProfile(res.rows[0]);
+      await this.syncAuthProfileForUser(profile);
+      return profile;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_users')
+        .upsert({
+          id,
+          name: input.name.trim(),
+          email: normalizedEmail,
+          password_hash: input.passwordHash,
+          avatar_color: avatarColor,
+          phone: input.phone ?? null,
+          city: input.city ?? null,
+          occupation: input.occupation ?? null,
+          birth_date: input.birthDate ?? null,
+          monthly_income_cents: input.monthlyIncomeCents ?? null,
+          bio: input.bio ?? null,
+          custom_fields: customFields,
+          created_at: nowIso,
+          updated_at: nowIso,
+        })
+        .select(
+          'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+        )
+        .single();
+      if (error || !data) {
+        throw new Error(error?.message || 'Erro ao criar usuário no Supabase.');
+      }
+      const profile = mapRowToProfile(data as Record<string, unknown>);
+      await this.syncAuthProfileForUser(profile);
+      return profile;
+    }
+
+    const db = this.loadLocal();
+    const record: StoredUserRecord = {
+      id,
+      name: input.name.trim(),
+      email: normalizedEmail,
+      passwordHash: input.passwordHash,
+      avatarColor,
+      phone: input.phone,
+      city: input.city,
+      occupation: input.occupation,
+      birthDate: input.birthDate,
+      monthlyIncomeCents: input.monthlyIncomeCents ?? null,
+      bio: input.bio,
+      customFields,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    db.users[id] = record;
+    db.dataByUser[id] = createEmptyUserData();
+    this.saveLocal();
+    const pub = toPublicProfile(record);
+    await this.syncUserWithRlsIfAvailable(id).catch(() => {});
+    return pub;
+  }
+
+  async updateUserProfile(
+    userId: string,
+    patch: UserProfilePatch
+  ): Promise<UserProfile | null> {
+    const existing = await this.findUserById(userId);
+    if (!existing) return null;
+
+    const nextName =
+      patch.name !== undefined && patch.name.trim()
+        ? patch.name.trim()
+        : existing.name;
+    const nextEmail =
+      patch.email !== undefined && patch.email.trim()
+        ? patch.email.trim().toLowerCase()
+        : existing.email;
+    const nextColor =
+      patch.avatarColor !== undefined && patch.avatarColor.trim()
+        ? patch.avatarColor.trim()
+        : existing.avatarColor;
+    const nextPhone =
+      patch.phone === undefined
+        ? existing.phone ?? null
+        : patch.phone && patch.phone.trim()
+        ? patch.phone.trim()
+        : null;
+    const nextCity =
+      patch.city === undefined
+        ? existing.city ?? null
+        : patch.city && patch.city.trim()
+        ? patch.city.trim()
+        : null;
+    const nextOccupation =
+      patch.occupation === undefined
+        ? existing.occupation ?? null
+        : patch.occupation && patch.occupation.trim()
+        ? patch.occupation.trim()
+        : null;
+    const nextBirthDate =
+      patch.birthDate === undefined
+        ? existing.birthDate ?? null
+        : patch.birthDate && patch.birthDate.trim()
+        ? patch.birthDate.trim()
+        : null;
+    const nextIncome =
+      patch.monthlyIncomeCents === undefined
+        ? existing.monthlyIncomeCents ?? null
+        : patch.monthlyIncomeCents;
+    const nextBio =
+      patch.bio === undefined
+        ? existing.bio ?? null
+        : patch.bio && patch.bio.trim()
+        ? patch.bio.trim()
+        : null;
+    const nextCustomFields =
+      patch.customFields !== undefined
+        ? parseCustomFields(patch.customFields)
+        : existing.customFields;
+
+    if (this.isPostgresActive() && this.pool) {
+      const res = await this.pool.query(
+        `UPDATE public.lumen_users
+         SET name = $1,
+             email = $2,
+             avatar_color = $3,
+             phone = $4,
+             city = $5,
+             occupation = $6,
+             birth_date = $7,
+             monthly_income_cents = $8,
+             bio = $9,
+             custom_fields = $10::jsonb,
+             updated_at = NOW()
+         WHERE id = $11
+         RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at`,
+        [
+          nextName,
+          nextEmail,
+          nextColor,
+          nextPhone,
+          nextCity,
+          nextOccupation,
+          nextBirthDate,
+          nextIncome,
+          nextBio,
+          JSON.stringify(nextCustomFields),
+          userId,
+        ]
+      );
+      if (res.rows.length === 0) return null;
+      const updated = mapRowToProfile(res.rows[0]);
+      await this.syncAuthProfileForUser(updated);
+      return updated;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const nowIso = new Date().toISOString();
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_users')
+        .update({
+          name: nextName,
+          email: nextEmail,
+          avatar_color: nextColor,
+          phone: nextPhone,
+          city: nextCity,
+          occupation: nextOccupation,
+          birth_date: nextBirthDate,
+          monthly_income_cents: nextIncome,
+          bio: nextBio,
+          custom_fields: nextCustomFields,
+          updated_at: nowIso,
+        })
+        .eq('id', userId)
+        .select(
+          'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+        )
+        .single();
+      if (error || !data) return null;
+      const updated = mapRowToProfile(data as Record<string, unknown>);
+      await this.syncAuthProfileForUser(updated);
+      return updated;
+    }
+
+    const db = this.loadLocal();
+    const u = db.users[userId];
+    if (!u) return null;
+    u.name = nextName;
+    u.email = nextEmail;
+    u.avatarColor = nextColor;
+    u.phone = nextPhone ?? undefined;
+    u.city = nextCity ?? undefined;
+    u.occupation = nextOccupation ?? undefined;
+    u.birthDate = nextBirthDate ?? undefined;
+    u.monthlyIncomeCents = nextIncome;
+    u.bio = nextBio ?? undefined;
+    u.customFields = nextCustomFields;
+    u.updatedAt = new Date().toISOString();
+    this.saveLocal();
+    const pub = toPublicProfile(u);
+    await this.syncAuthProfileForUser(pub);
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return pub;
+  }
+
+  async updateUserPassword(
+    userId: string,
+    newPasswordHash: string,
+    plainPasswordForAuthSync?: string
+  ): Promise<boolean> {
+    if (this.isPostgresActive() && this.pool) {
+      const res = await this.pool.query(
+        `UPDATE public.lumen_users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
+        [newPasswordHash, userId]
+      );
+      const profile = await this.findUserById(userId);
+      if (profile && plainPasswordForAuthSync) {
+        await this.syncAuthProfileForUser(profile, plainPasswordForAuthSync);
+      }
+      return (res.rowCount ?? 0) > 0;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { error } = await this.supabaseAdmin
+        .from('lumen_users')
+        .update({
+          password_hash: newPasswordHash,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', userId);
+      if (error) return false;
+      const profile = await this.findUserById(userId);
+      if (profile && plainPasswordForAuthSync) {
+        await this.syncAuthProfileForUser(profile, plainPasswordForAuthSync);
+      }
+      return true;
+    }
+
+    const db = this.loadLocal();
+    const u = db.users[userId];
+    if (!u) return false;
+    u.passwordHash = newPasswordHash;
+    u.updatedAt = new Date().toISOString();
+    this.saveLocal();
+    if (plainPasswordForAuthSync) {
+      await this.syncAuthProfileForUser(toPublicProfile(u), plainPasswordForAuthSync);
+    }
+    return true;
+  }
+
+  async deleteUserAccount(userId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`DELETE FROM public.lumen_transactions WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_credit_cards WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_accounts WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_users WHERE id = $1`, [userId]);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      await this.deleteAuthAdminUser(userId);
+      this.clearUserSupabaseSession(userId);
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await Promise.all([
+        this.supabaseAdmin.from('lumen_transactions').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_subscriptions').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_budgets').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_goals').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_credit_cards').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_accounts').delete().eq('user_id', userId),
+      ]);
+      await this.supabaseAdmin.from('lumen_users').delete().eq('id', userId);
+      await this.deleteAuthAdminUser(userId);
+      this.clearUserSupabaseSession(userId);
+      return;
+    }
+
+    const db = this.loadLocal();
+    delete db.users[userId];
+    delete db.dataByUser[userId];
+    this.clearUserSupabaseSession(userId);
+    this.saveLocal();
+  }
+
+  /* ---------------- USER FINANCIAL DATA (ISOLATED BY userId) ---------------- */
+  async getUserData(userId: string): Promise<UserFinancialData> {
+    if (this.isPostgresActive() && this.pool) {
+      const [accRes, cardRes, txRes, subRes, budRes, goalRes] = await Promise.all([
+        this.pool.query(
+          `SELECT id, name, institution, kind, initial_balance_cents, yield_label
+           FROM public.lumen_accounts WHERE user_id = $1 ORDER BY created_at ASC`,
+          [userId]
+        ),
+        this.pool.query(
+          `SELECT id, name, issuer, last_four, limit_cents, closing_day, due_day, network
+           FROM public.lumen_credit_cards WHERE user_id = $1 ORDER BY created_at ASC`,
+          [userId]
+        ),
+        this.pool.query(
+          `SELECT id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes
+           FROM public.lumen_transactions WHERE user_id = $1 ORDER BY date DESC, created_at DESC`,
+          [userId]
+        ),
+        this.pool.query(
+          `SELECT id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status
+           FROM public.lumen_subscriptions WHERE user_id = $1 ORDER BY created_at ASC`,
+          [userId]
+        ),
+        this.pool.query(
+          `SELECT id, category, limit_cents
+           FROM public.lumen_budgets WHERE user_id = $1 ORDER BY created_at ASC`,
+          [userId]
+        ),
+        this.pool.query(
+          `SELECT id, title, target_cents, current_cents, monthly_target_cents, target_date
+           FROM public.lumen_goals WHERE user_id = $1 ORDER BY created_at ASC`,
+          [userId]
+        ),
+      ]);
+
+      return {
+        accounts: accRes.rows.map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          institution: String(r.institution),
+          kind: r.kind,
+          initialBalanceCents: Number(r.initial_balance_cents),
+          yieldLabel: r.yield_label ? String(r.yield_label) : undefined,
+        })),
+        cards: cardRes.rows.map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          issuer: String(r.issuer),
+          lastFour: String(r.last_four),
+          limitCents: Number(r.limit_cents),
+          closingDay: Number(r.closing_day),
+          dueDay: Number(r.due_day),
+          network: r.network,
+        })),
+        transactions: txRes.rows.map((r) => ({
+          id: String(r.id),
+          title: String(r.title),
+          amountCents: Number(r.amount_cents),
+          type: r.type,
+          category: String(r.category),
+          accountId: String(r.account_id),
+          targetAccountId: r.target_account_id ? String(r.target_account_id) : undefined,
+          cardId: r.card_id ? String(r.card_id) : undefined,
+          date: String(r.date),
+          status: r.status,
+          isRecurring: Boolean(r.is_recurring),
+          installmentCurrent:
+            r.installment_current !== null ? Number(r.installment_current) : undefined,
+          installmentTotal:
+            r.installment_total !== null ? Number(r.installment_total) : undefined,
+          notes: r.notes ? String(r.notes) : undefined,
+        })),
+        subscriptions: subRes.rows.map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          category: String(r.category),
+          amountCents: Number(r.amount_cents),
+          billingCycle: r.billing_cycle,
+          nextBillingDate: String(r.next_billing_date),
+          cardId: r.card_id ? String(r.card_id) : undefined,
+          accountId: r.account_id ? String(r.account_id) : undefined,
+          status: r.status,
+        })),
+        budgets: budRes.rows.map((r) => ({
+          id: String(r.id),
+          category: String(r.category),
+          limitCents: Number(r.limit_cents),
+        })),
+        goals: goalRes.rows.map((r) => ({
+          id: String(r.id),
+          title: String(r.title),
+          targetCents: Number(r.target_cents),
+          currentCents: Number(r.current_cents),
+          monthlyTargetCents: Number(r.monthly_target_cents),
+          targetDate: String(r.target_date),
+        })),
+      };
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const [accRes, cardRes, txRes, subRes, budRes, goalRes] = await Promise.all([
+        this.supabaseAdmin
+          .from('lumen_accounts')
+          .select('id, name, institution, kind, initial_balance_cents, yield_label')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: true }),
+        this.supabaseAdmin
+          .from('lumen_credit_cards')
+          .select('id, name, issuer, last_four, limit_cents, closing_day, due_day, network')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: true }),
+        this.supabaseAdmin
+          .from('lumen_transactions')
+          .select(
+            'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes'
+          )
+          .eq('user_id', userId)
+          .order('date', { ascending: false }),
+        this.supabaseAdmin
+          .from('lumen_subscriptions')
+          .select(
+            'id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status'
+          )
+          .eq('user_id', userId)
+          .order('created_at', { ascending: true }),
+        this.supabaseAdmin
+          .from('lumen_budgets')
+          .select('id, category, limit_cents')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: true }),
+        this.supabaseAdmin
+          .from('lumen_goals')
+          .select('id, title, target_cents, current_cents, monthly_target_cents, target_date')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: true }),
+      ]);
+
+      return {
+        accounts: (accRes.data ?? []).map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          institution: String(r.institution),
+          kind: r.kind,
+          initialBalanceCents: Number(r.initial_balance_cents),
+          yieldLabel: r.yield_label ? String(r.yield_label) : undefined,
+        })),
+        cards: (cardRes.data ?? []).map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          issuer: String(r.issuer),
+          lastFour: String(r.last_four),
+          limitCents: Number(r.limit_cents),
+          closingDay: Number(r.closing_day),
+          dueDay: Number(r.due_day),
+          network: r.network,
+        })),
+        transactions: (txRes.data ?? []).map((r) => ({
+          id: String(r.id),
+          title: String(r.title),
+          amountCents: Number(r.amount_cents),
+          type: r.type,
+          category: String(r.category),
+          accountId: String(r.account_id),
+          targetAccountId: r.target_account_id ? String(r.target_account_id) : undefined,
+          cardId: r.card_id ? String(r.card_id) : undefined,
+          date: String(r.date),
+          status: r.status,
+          isRecurring: Boolean(r.is_recurring),
+          installmentCurrent:
+            r.installment_current !== null && r.installment_current !== undefined
+              ? Number(r.installment_current)
+              : undefined,
+          installmentTotal:
+            r.installment_total !== null && r.installment_total !== undefined
+              ? Number(r.installment_total)
+              : undefined,
+          notes: r.notes ? String(r.notes) : undefined,
+        })),
+        subscriptions: (subRes.data ?? []).map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          category: String(r.category),
+          amountCents: Number(r.amount_cents),
+          billingCycle: r.billing_cycle,
+          nextBillingDate: String(r.next_billing_date),
+          cardId: r.card_id ? String(r.card_id) : undefined,
+          accountId: r.account_id ? String(r.account_id) : undefined,
+          status: r.status,
+        })),
+        budgets: (budRes.data ?? []).map((r) => ({
+          id: String(r.id),
+          category: String(r.category),
+          limitCents: Number(r.limit_cents),
+        })),
+        goals: (goalRes.data ?? []).map((r) => ({
+          id: String(r.id),
+          title: String(r.title),
+          targetCents: Number(r.target_cents),
+          currentCents: Number(r.current_cents),
+          monthlyTargetCents: Number(r.monthly_target_cents),
+          targetDate: String(r.target_date),
+        })),
+      };
+    }
+
+    const db = this.loadLocal();
+    if (!db.dataByUser[userId]) {
+      db.dataByUser[userId] = createEmptyUserData();
+      this.saveLocal();
+    }
+    return db.dataByUser[userId];
+  }
+
+  /* ---------------- ACCOUNTS ---------------- */
+  async upsertAccount(
+    userId: string,
+    account: Account,
+    isEdit: boolean
+  ): Promise<Account> {
+    if (this.isPostgresActive() && this.pool) {
+      if (isEdit) {
+        await this.pool.query(
+          `UPDATE public.lumen_accounts
+           SET name = $1, institution = $2, kind = $3, initial_balance_cents = $4, yield_label = $5, updated_at = NOW()
+           WHERE id = $6 AND user_id = $7`,
+          [
+            account.name,
+            account.institution,
+            account.kind,
+            account.initialBalanceCents,
+            account.yieldLabel ?? null,
+            account.id,
+            userId,
+          ]
+        );
+      } else {
+        await this.pool.query(
+          `INSERT INTO public.lumen_accounts (id, user_id, name, institution, kind, initial_balance_cents, yield_label, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
+          [
+            account.id,
+            userId,
+            account.name,
+            account.institution,
+            account.kind,
+            account.initialBalanceCents,
+            account.yieldLabel ?? null,
+          ]
+        );
+      }
+      return account;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const payload = {
+        id: account.id,
+        user_id: userId,
+        name: account.name,
+        institution: account.institution,
+        kind: account.kind,
+        initial_balance_cents: account.initialBalanceCents,
+        yield_label: account.yieldLabel ?? null,
+        updated_at: new Date().toISOString(),
+      };
+      if (isEdit) {
+        await this.supabaseAdmin
+          .from('lumen_accounts')
+          .update(payload)
+          .eq('id', account.id)
+          .eq('user_id', userId);
+      } else {
+        await this.supabaseAdmin.from('lumen_accounts').insert(payload);
+      }
+      return account;
+    }
+
+    const data = await this.getUserData(userId);
+    if (isEdit) {
+      data.accounts = data.accounts.map((a) => (a.id === account.id ? account : a));
+    } else {
+      data.accounts.push(account);
+    }
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return account;
+  }
+
+  async deleteAccount(userId: string, accountId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `DELETE FROM public.lumen_accounts WHERE id = $1 AND user_id = $2`,
+        [accountId, userId]
+      );
+      await this.pool.query(
+        `DELETE FROM public.lumen_transactions WHERE user_id = $1 AND (account_id = $2 OR target_account_id = $2)`,
+        [userId, accountId]
+      );
+      await this.pool.query(
+        `UPDATE public.lumen_subscriptions SET account_id = NULL, updated_at = NOW() WHERE user_id = $1 AND account_id = $2`,
+        [userId, accountId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await this.supabaseAdmin
+        .from('lumen_accounts')
+        .delete()
+        .eq('id', accountId)
+        .eq('user_id', userId);
+      await this.supabaseAdmin
+        .from('lumen_transactions')
+        .delete()
+        .eq('user_id', userId)
+        .or(`account_id.eq.${accountId},target_account_id.eq.${accountId}`);
+      await this.supabaseAdmin
+        .from('lumen_subscriptions')
+        .update({ account_id: null, updated_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('account_id', accountId);
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.accounts = data.accounts.filter((a) => a.id !== accountId);
+    data.transactions = data.transactions.filter(
+      (t) => t.accountId !== accountId && t.targetAccountId !== accountId
+    );
+    data.subscriptions = data.subscriptions.map((s) =>
+      s.accountId === accountId ? { ...s, accountId: undefined } : s
+    );
+    this.saveLocal();
+
+    const rls = await this.getUserRlsClient(userId);
+    if (rls) {
+      await rls.from('lumen_accounts').delete().eq('id', accountId).eq('user_id', userId);
+    }
+  }
+
+  /* ---------------- CARDS ---------------- */
+  async upsertCard(
+    userId: string,
+    card: CreditCard,
+    isEdit: boolean
+  ): Promise<CreditCard> {
+    if (this.isPostgresActive() && this.pool) {
+      if (isEdit) {
+        await this.pool.query(
+          `UPDATE public.lumen_credit_cards
+           SET name = $1, issuer = $2, last_four = $3, limit_cents = $4, closing_day = $5, due_day = $6, network = $7, updated_at = NOW()
+           WHERE id = $8 AND user_id = $9`,
+          [
+            card.name,
+            card.issuer,
+            card.lastFour,
+            card.limitCents,
+            card.closingDay,
+            card.dueDay,
+            card.network,
+            card.id,
+            userId,
+          ]
+        );
+      } else {
+        await this.pool.query(
+          `INSERT INTO public.lumen_credit_cards (id, user_id, name, issuer, last_four, limit_cents, closing_day, due_day, network, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())`,
+          [
+            card.id,
+            userId,
+            card.name,
+            card.issuer,
+            card.lastFour,
+            card.limitCents,
+            card.closingDay,
+            card.dueDay,
+            card.network,
+          ]
+        );
+      }
+      return card;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const payload = {
+        id: card.id,
+        user_id: userId,
+        name: card.name,
+        issuer: card.issuer,
+        last_four: card.lastFour,
+        limit_cents: card.limitCents,
+        closing_day: card.closingDay,
+        due_day: card.dueDay,
+        network: card.network,
+        updated_at: new Date().toISOString(),
+      };
+      if (isEdit) {
+        await this.supabaseAdmin
+          .from('lumen_credit_cards')
+          .update(payload)
+          .eq('id', card.id)
+          .eq('user_id', userId);
+      } else {
+        await this.supabaseAdmin.from('lumen_credit_cards').insert(payload);
+      }
+      return card;
+    }
+
+    const data = await this.getUserData(userId);
+    if (isEdit) {
+      data.cards = data.cards.map((c) => (c.id === card.id ? card : c));
+    } else {
+      data.cards.push(card);
+    }
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return card;
+  }
+
+  async deleteCard(userId: string, cardId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `DELETE FROM public.lumen_credit_cards WHERE id = $1 AND user_id = $2`,
+        [cardId, userId]
+      );
+      await this.pool.query(
+        `DELETE FROM public.lumen_transactions WHERE user_id = $1 AND card_id = $2`,
+        [userId, cardId]
+      );
+      await this.pool.query(
+        `UPDATE public.lumen_subscriptions SET card_id = NULL, updated_at = NOW() WHERE user_id = $1 AND card_id = $2`,
+        [userId, cardId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await this.supabaseAdmin
+        .from('lumen_credit_cards')
+        .delete()
+        .eq('id', cardId)
+        .eq('user_id', userId);
+      await this.supabaseAdmin
+        .from('lumen_transactions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('card_id', cardId);
+      await this.supabaseAdmin
+        .from('lumen_subscriptions')
+        .update({ card_id: null, updated_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('card_id', cardId);
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.cards = data.cards.filter((c) => c.id !== cardId);
+    data.transactions = data.transactions.filter((t) => t.cardId !== cardId);
+    data.subscriptions = data.subscriptions.map((s) =>
+      s.cardId === cardId ? { ...s, cardId: undefined } : s
+    );
+    this.saveLocal();
+
+    const rls = await this.getUserRlsClient(userId);
+    if (rls) {
+      await rls.from('lumen_credit_cards').delete().eq('id', cardId).eq('user_id', userId);
+    }
+  }
+
+  async payCardInvoice(
+    userId: string,
+    cardId: string,
+    paymentTx: Transaction
+  ): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `UPDATE public.lumen_transactions
+           SET status = 'paid', updated_at = NOW()
+           WHERE user_id = $1 AND card_id = $2 AND type = 'expense' AND status = 'pending'`,
+          [userId, cardId]
+        );
+        await client.query(
+          `INSERT INTO public.lumen_transactions (id, user_id, title, amount_cents, type, category, account_id, date, status, is_recurring, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, NOW())`,
+          [
+            paymentTx.id,
+            userId,
+            paymentTx.title,
+            paymentTx.amountCents,
+            paymentTx.type,
+            paymentTx.category,
+            paymentTx.accountId,
+            paymentTx.date,
+            paymentTx.status,
+          ]
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const nowIso = new Date().toISOString();
+      await this.supabaseAdmin
+        .from('lumen_transactions')
+        .update({ status: 'paid', updated_at: nowIso })
+        .eq('user_id', userId)
+        .eq('card_id', cardId)
+        .eq('type', 'expense')
+        .eq('status', 'pending');
+      await this.supabaseAdmin.from('lumen_transactions').insert({
+        id: paymentTx.id,
+        user_id: userId,
+        title: paymentTx.title,
+        amount_cents: paymentTx.amountCents,
+        type: paymentTx.type,
+        category: paymentTx.category,
+        account_id: paymentTx.accountId,
+        date: paymentTx.date,
+        status: paymentTx.status,
+        is_recurring: false,
+        updated_at: nowIso,
+      });
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.transactions = [
+      paymentTx,
+      ...data.transactions.map((t) =>
+        t.cardId === cardId && t.type === 'expense' && t.status === 'pending'
+          ? { ...t, status: 'paid' as const }
+          : t
+      ),
+    ];
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+  }
+
+  /* ---------------- TRANSACTIONS ---------------- */
+  async upsertTransaction(
+    userId: string,
+    tx: Transaction,
+    isEdit: boolean
+  ): Promise<Transaction> {
+    if (this.isPostgresActive() && this.pool) {
+      if (isEdit) {
+        await this.pool.query(
+          `UPDATE public.lumen_transactions
+           SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
+               target_account_id = $6, card_id = $7, date = $8, status = $9,
+               is_recurring = $10, installment_current = $11, installment_total = $12, notes = $13, updated_at = NOW()
+           WHERE id = $14 AND user_id = $15`,
+          [
+            tx.title,
+            tx.amountCents,
+            tx.type,
+            tx.category,
+            tx.accountId,
+            tx.targetAccountId ?? null,
+            tx.cardId ?? null,
+            tx.date,
+            tx.status,
+            Boolean(tx.isRecurring),
+            tx.installmentCurrent ?? null,
+            tx.installmentTotal ?? null,
+            tx.notes ?? null,
+            tx.id,
+            userId,
+          ]
+        );
+      } else {
+        await this.pool.query(
+          `INSERT INTO public.lumen_transactions
+           (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())`,
+          [
+            tx.id,
+            userId,
+            tx.title,
+            tx.amountCents,
+            tx.type,
+            tx.category,
+            tx.accountId,
+            tx.targetAccountId ?? null,
+            tx.cardId ?? null,
+            tx.date,
+            tx.status,
+            Boolean(tx.isRecurring),
+            tx.installmentCurrent ?? null,
+            tx.installmentTotal ?? null,
+            tx.notes ?? null,
+          ]
+        );
+      }
+      return tx;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const payload = {
+        id: tx.id,
+        user_id: userId,
+        title: tx.title,
+        amount_cents: tx.amountCents,
+        type: tx.type,
+        category: tx.category,
+        account_id: tx.accountId,
+        target_account_id: tx.targetAccountId ?? null,
+        card_id: tx.cardId ?? null,
+        date: tx.date,
+        status: tx.status,
+        is_recurring: Boolean(tx.isRecurring),
+        installment_current: tx.installmentCurrent ?? null,
+        installment_total: tx.installmentTotal ?? null,
+        notes: tx.notes ?? null,
+        updated_at: new Date().toISOString(),
+      };
+      if (isEdit) {
+        await this.supabaseAdmin
+          .from('lumen_transactions')
+          .update(payload)
+          .eq('id', tx.id)
+          .eq('user_id', userId);
+      } else {
+        await this.supabaseAdmin.from('lumen_transactions').insert(payload);
+      }
+      return tx;
+    }
+
+    const data = await this.getUserData(userId);
+    if (isEdit) {
+      data.transactions = data.transactions.map((t) => (t.id === tx.id ? tx : t));
+    } else {
+      data.transactions.unshift(tx);
+    }
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return tx;
+  }
+
+  async toggleTransactionStatus(userId: string, txId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `UPDATE public.lumen_transactions
+         SET status = CASE WHEN status = 'paid' THEN 'pending' ELSE 'paid' END, updated_at = NOW()
+         WHERE id = $1 AND user_id = $2`,
+        [txId, userId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data } = await this.supabaseAdmin
+        .from('lumen_transactions')
+        .select('status')
+        .eq('id', txId)
+        .eq('user_id', userId)
+        .single();
+      if (data) {
+        const nextStatus = data.status === 'paid' ? 'pending' : 'paid';
+        await this.supabaseAdmin
+          .from('lumen_transactions')
+          .update({ status: nextStatus, updated_at: new Date().toISOString() })
+          .eq('id', txId)
+          .eq('user_id', userId);
+      }
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.transactions = data.transactions.map((t) =>
+      t.id === txId
+        ? { ...t, status: t.status === 'paid' ? 'pending' : 'paid' }
+        : t
+    );
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+  }
+
+  async deleteTransaction(userId: string, txId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `DELETE FROM public.lumen_transactions WHERE id = $1 AND user_id = $2`,
+        [txId, userId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await this.supabaseAdmin
+        .from('lumen_transactions')
+        .delete()
+        .eq('id', txId)
+        .eq('user_id', userId);
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.transactions = data.transactions.filter((t) => t.id !== txId);
+    this.saveLocal();
+
+    const rls = await this.getUserRlsClient(userId);
+    if (rls) {
+      await rls.from('lumen_transactions').delete().eq('id', txId).eq('user_id', userId);
+    }
+  }
+
+  /* ---------------- SUBSCRIPTIONS ---------------- */
+  async upsertSubscription(
+    userId: string,
+    sub: Subscription,
+    isEdit: boolean
+  ): Promise<Subscription> {
+    if (this.isPostgresActive() && this.pool) {
+      if (isEdit) {
+        await this.pool.query(
+          `UPDATE public.lumen_subscriptions
+           SET name = $1, category = $2, amount_cents = $3, billing_cycle = $4,
+               next_billing_date = $5, card_id = $6, account_id = $7, status = $8, updated_at = NOW()
+           WHERE id = $9 AND user_id = $10`,
+          [
+            sub.name,
+            sub.category,
+            sub.amountCents,
+            sub.billingCycle,
+            sub.nextBillingDate,
+            sub.cardId ?? null,
+            sub.accountId ?? null,
+            sub.status,
+            sub.id,
+            userId,
+          ]
+        );
+      } else {
+        await this.pool.query(
+          `INSERT INTO public.lumen_subscriptions
+           (id, user_id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
+          [
+            sub.id,
+            userId,
+            sub.name,
+            sub.category,
+            sub.amountCents,
+            sub.billingCycle,
+            sub.nextBillingDate,
+            sub.cardId ?? null,
+            sub.accountId ?? null,
+            sub.status,
+          ]
+        );
+      }
+      return sub;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const payload = {
+        id: sub.id,
+        user_id: userId,
+        name: sub.name,
+        category: sub.category,
+        amount_cents: sub.amountCents,
+        billing_cycle: sub.billingCycle,
+        next_billing_date: sub.nextBillingDate,
+        card_id: sub.cardId ?? null,
+        account_id: sub.accountId ?? null,
+        status: sub.status,
+        updated_at: new Date().toISOString(),
+      };
+      if (isEdit) {
+        await this.supabaseAdmin
+          .from('lumen_subscriptions')
+          .update(payload)
+          .eq('id', sub.id)
+          .eq('user_id', userId);
+      } else {
+        await this.supabaseAdmin.from('lumen_subscriptions').insert(payload);
+      }
+      return sub;
+    }
+
+    const data = await this.getUserData(userId);
+    if (isEdit) {
+      data.subscriptions = data.subscriptions.map((s) => (s.id === sub.id ? sub : s));
+    } else {
+      data.subscriptions.push(sub);
+    }
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return sub;
+  }
+
+  async toggleSubscriptionStatus(userId: string, subId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `UPDATE public.lumen_subscriptions
+         SET status = CASE WHEN status = 'active' THEN 'canceled' ELSE 'active' END, updated_at = NOW()
+         WHERE id = $1 AND user_id = $2`,
+        [subId, userId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data } = await this.supabaseAdmin
+        .from('lumen_subscriptions')
+        .select('status')
+        .eq('id', subId)
+        .eq('user_id', userId)
+        .single();
+      if (data) {
+        const nextStatus = data.status === 'active' ? 'canceled' : 'active';
+        await this.supabaseAdmin
+          .from('lumen_subscriptions')
+          .update({ status: nextStatus, updated_at: new Date().toISOString() })
+          .eq('id', subId)
+          .eq('user_id', userId);
+      }
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.subscriptions = data.subscriptions.map((s) =>
+      s.id === subId
+        ? { ...s, status: s.status === 'active' ? 'canceled' : 'active' }
+        : s
+    );
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+  }
+
+  async deleteSubscription(userId: string, subId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `DELETE FROM public.lumen_subscriptions WHERE id = $1 AND user_id = $2`,
+        [subId, userId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await this.supabaseAdmin
+        .from('lumen_subscriptions')
+        .delete()
+        .eq('id', subId)
+        .eq('user_id', userId);
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.subscriptions = data.subscriptions.filter((s) => s.id !== subId);
+    this.saveLocal();
+
+    const rls = await this.getUserRlsClient(userId);
+    if (rls) {
+      await rls.from('lumen_subscriptions').delete().eq('id', subId).eq('user_id', userId);
+    }
+  }
+
+  /* ---------------- BUDGETS ---------------- */
+  async upsertBudget(
+    userId: string,
+    budget: Budget,
+    isEdit: boolean
+  ): Promise<Budget> {
+    if (this.isPostgresActive() && this.pool) {
+      if (isEdit) {
+        await this.pool.query(
+          `UPDATE public.lumen_budgets SET category = $1, limit_cents = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4`,
+          [budget.category, budget.limitCents, budget.id, userId]
+        );
+      } else {
+        await this.pool.query(
+          `INSERT INTO public.lumen_budgets (id, user_id, category, limit_cents, updated_at) VALUES ($1, $2, $3, $4, NOW())`,
+          [budget.id, userId, budget.category, budget.limitCents]
+        );
+      }
+      return budget;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const payload = {
+        id: budget.id,
+        user_id: userId,
+        category: budget.category,
+        limit_cents: budget.limitCents,
+        updated_at: new Date().toISOString(),
+      };
+      if (isEdit) {
+        await this.supabaseAdmin
+          .from('lumen_budgets')
+          .update(payload)
+          .eq('id', budget.id)
+          .eq('user_id', userId);
+      } else {
+        await this.supabaseAdmin.from('lumen_budgets').insert(payload);
+      }
+      return budget;
+    }
+
+    const data = await this.getUserData(userId);
+    if (isEdit) {
+      data.budgets = data.budgets.map((b) => (b.id === budget.id ? budget : b));
+    } else {
+      data.budgets.push(budget);
+    }
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return budget;
+  }
+
+  async deleteBudget(userId: string, budgetId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `DELETE FROM public.lumen_budgets WHERE id = $1 AND user_id = $2`,
+        [budgetId, userId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await this.supabaseAdmin
+        .from('lumen_budgets')
+        .delete()
+        .eq('id', budgetId)
+        .eq('user_id', userId);
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.budgets = data.budgets.filter((b) => b.id !== budgetId);
+    this.saveLocal();
+
+    const rls = await this.getUserRlsClient(userId);
+    if (rls) {
+      await rls.from('lumen_budgets').delete().eq('id', budgetId).eq('user_id', userId);
+    }
+  }
+
+  /* ---------------- GOALS ---------------- */
+  async upsertGoal(userId: string, goal: Goal, isEdit: boolean): Promise<Goal> {
+    if (this.isPostgresActive() && this.pool) {
+      if (isEdit) {
+        await this.pool.query(
+          `UPDATE public.lumen_goals
+           SET title = $1, target_cents = $2, current_cents = $3, monthly_target_cents = $4, target_date = $5, updated_at = NOW()
+           WHERE id = $6 AND user_id = $7`,
+          [
+            goal.title,
+            goal.targetCents,
+            goal.currentCents,
+            goal.monthlyTargetCents,
+            goal.targetDate,
+            goal.id,
+            userId,
+          ]
+        );
+      } else {
+        await this.pool.query(
+          `INSERT INTO public.lumen_goals (id, user_id, title, target_cents, current_cents, monthly_target_cents, target_date, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
+          [
+            goal.id,
+            userId,
+            goal.title,
+            goal.targetCents,
+            goal.currentCents,
+            goal.monthlyTargetCents,
+            goal.targetDate,
+          ]
+        );
+      }
+      return goal;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const payload = {
+        id: goal.id,
+        user_id: userId,
+        title: goal.title,
+        target_cents: goal.targetCents,
+        current_cents: goal.currentCents,
+        monthly_target_cents: goal.monthlyTargetCents,
+        target_date: goal.targetDate,
+        updated_at: new Date().toISOString(),
+      };
+      if (isEdit) {
+        await this.supabaseAdmin
+          .from('lumen_goals')
+          .update(payload)
+          .eq('id', goal.id)
+          .eq('user_id', userId);
+      } else {
+        await this.supabaseAdmin.from('lumen_goals').insert(payload);
+      }
+      return goal;
+    }
+
+    const data = await this.getUserData(userId);
+    if (isEdit) {
+      data.goals = data.goals.map((g) => (g.id === goal.id ? goal : g));
+    } else {
+      data.goals.push(goal);
+    }
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return goal;
+  }
+
+  async contributeGoal(
+    userId: string,
+    goalId: string,
+    amountCents: number
+  ): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `UPDATE public.lumen_goals
+         SET current_cents = LEAST(target_cents, current_cents + $1), updated_at = NOW()
+         WHERE id = $2 AND user_id = $3`,
+        [amountCents, goalId, userId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data } = await this.supabaseAdmin
+        .from('lumen_goals')
+        .select('target_cents, current_cents')
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .single();
+      if (data) {
+        const nextCurrent = Math.min(
+          Number(data.target_cents),
+          Number(data.current_cents) + amountCents
+        );
+        await this.supabaseAdmin
+          .from('lumen_goals')
+          .update({ current_cents: nextCurrent, updated_at: new Date().toISOString() })
+          .eq('id', goalId)
+          .eq('user_id', userId);
+      }
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.goals = data.goals.map((g) =>
+      g.id === goalId
+        ? { ...g, currentCents: Math.min(g.targetCents, g.currentCents + amountCents) }
+        : g
+    );
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+  }
+
+  async deleteGoal(userId: string, goalId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      await this.pool.query(
+        `DELETE FROM public.lumen_goals WHERE id = $1 AND user_id = $2`,
+        [goalId, userId]
+      );
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await this.supabaseAdmin
+        .from('lumen_goals')
+        .delete()
+        .eq('id', goalId)
+        .eq('user_id', userId);
+      return;
+    }
+
+    const data = await this.getUserData(userId);
+    data.goals = data.goals.filter((g) => g.id !== goalId);
+    this.saveLocal();
+
+    const rls = await this.getUserRlsClient(userId);
+    if (rls) {
+      await rls.from('lumen_goals').delete().eq('id', goalId).eq('user_id', userId);
+    }
+  }
+
+  async clearUserData(userId: string): Promise<void> {
+    if (this.isPostgresActive() && this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`DELETE FROM public.lumen_transactions WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_credit_cards WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_accounts WHERE user_id = $1`, [userId]);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      await Promise.all([
+        this.supabaseAdmin.from('lumen_transactions').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_subscriptions').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_budgets').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_goals').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_credit_cards').delete().eq('user_id', userId),
+        this.supabaseAdmin.from('lumen_accounts').delete().eq('user_id', userId),
+      ]);
+      return;
+    }
+
+    const db = this.loadLocal();
+    db.dataByUser[userId] = createEmptyUserData();
+    this.saveLocal();
+  }
+}
+
+export const lumenDb = new LumenDatabase();

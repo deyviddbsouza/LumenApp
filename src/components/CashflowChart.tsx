@@ -6,12 +6,14 @@ interface CashflowChartProps {
   points: CashflowPoint[];
   horizonDays: 30 | 60 | 90;
   onHorizonChange: (days: 30 | 60 | 90) => void;
+  privacyHidden?: boolean;
 }
 
 export const CashflowChart: React.FC<CashflowChartProps> = ({
   points,
   horizonDays,
   onHorizonChange,
+  privacyHidden = false,
 }) => {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
@@ -85,16 +87,16 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
         <div>
-          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-base font-semibold text-[#2B170C]">
             Projeção de Fluxo de Caixa
           </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-[#7A5E4B]">
             Horizonte de {horizonDays} dias · Contas, faturas e recorrências
           </p>
         </div>
 
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+          className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F5EFE8] border border-[#E6DDD3]"
           role="group"
           aria-label="Horizonte de projeção"
         >
@@ -103,10 +105,10 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
               key={days}
               type="button"
               onClick={() => onHorizonChange(days)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 horizonDays === days
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-[#5C2E14] text-white shadow-xs'
+                  : 'text-[#6B5444] hover:text-[#2B170C]'
               }`}
             >
               {days} dias
@@ -115,26 +117,26 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
         </div>
       </div>
 
-      {/* Hover telemetry readout */}
+      {/* Hover readout */}
       <div className="min-h-[28px] mb-2 flex flex-wrap items-center justify-between gap-3 text-xs">
         {activePoint ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-medium text-slate-700 dark:text-slate-300">
+            <span className="font-semibold text-[#3E1E0C]">
               {activePoint.label}
             </span>
-            <span className="font-mono tabular-nums text-cyan-700 dark:text-cyan-400 font-medium">
-              Saldo: {formatBRL(activePoint.balanceCents)}
+            <span className="font-mono tabular-nums text-[#5C2E14] font-semibold">
+              Saldo: {privacyHidden ? '••••••' : formatBRL(activePoint.balanceCents)}
             </span>
             {activePoint.dayEvents.length > 0 && (
-              <span className="text-slate-500 dark:text-slate-400 truncate max-w-md">
+              <span className="text-[#7A5E4B] truncate max-w-md">
                 · {activePoint.dayEvents.join(' · ')}
               </span>
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-            <span className="w-3 h-0.5 bg-cyan-500 inline-block" />
-            <span>Saldo projetado</span>
+          <div className="flex items-center gap-2 text-[#7A5E4B]">
+            <span className="w-3 h-0.5 bg-[#5C2E14] inline-block" />
+            <span>Saldo projetado (passe o cursor para detalhar)</span>
           </div>
         )}
       </div>
@@ -154,8 +156,8 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
         >
           <defs>
             <linearGradient id="lumenBaselineFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#06B6D4" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#06B6D4" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#5C2E14" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#5C2E14" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
@@ -168,16 +170,16 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                   y1={y}
                   x2={width - padRight}
                   y2={y}
-                  className="stroke-slate-200 dark:stroke-slate-800/80"
+                  stroke="#EFE7DE"
                   strokeWidth={1}
                 />
                 <text
                   x={padLeft - 10}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-slate-400 dark:fill-slate-500 font-mono text-[10px] tabular-nums"
+                  className="fill-[#8C715E] font-mono text-[10px] tabular-nums"
                 >
-                  {formatCompactBRL(val)}
+                  {privacyHidden ? '•••' : formatCompactBRL(val)}
                 </text>
               </g>
             );
@@ -216,7 +218,7 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                       ? 'end'
                       : 'middle'
                   }
-                  className="fill-slate-400 dark:fill-slate-500 font-mono text-[10px]"
+                  className="fill-[#8C715E] font-mono text-[10px]"
                 >
                   {pt.label}
                 </text>
@@ -227,8 +229,8 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
           <path
             d={linePath}
             fill="none"
-            stroke="#06B6D4"
-            strokeWidth={2}
+            stroke="#5C2E14"
+            strokeWidth={2.25}
             strokeLinejoin="round"
           />
 
@@ -238,8 +240,9 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                 key={pt.date}
                 cx={xForIndex(i)}
                 cy={yForValue(pt.balanceCents)}
-                r={3}
-                className="fill-cyan-400 stroke-white dark:stroke-[#0D111A]"
+                r={3.2}
+                fill="#9A5B25"
+                stroke="#FFFFFF"
                 strokeWidth={1.5}
               />
             ) : null
@@ -252,14 +255,15 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                 y1={padTop}
                 x2={xForIndex(activeIndex)}
                 y2={padTop + innerH}
-                className="stroke-slate-400/50 dark:stroke-slate-500/60"
+                stroke="#A88E7B"
                 strokeWidth={1}
               />
               <circle
                 cx={xForIndex(activeIndex)}
                 cy={yForValue(activePoint.balanceCents)}
-                r={4.5}
-                className="fill-cyan-500 stroke-white dark:stroke-slate-950"
+                r={5}
+                fill="#5C2E14"
+                stroke="#FFFFFF"
                 strokeWidth={2}
               />
             </g>

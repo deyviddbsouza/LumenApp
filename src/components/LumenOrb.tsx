@@ -5,12 +5,14 @@ interface LumenOrbProps {
   healthRatio: number; // 0 to 1
   liquidBalanceCents: number;
   runwayMonths: number;
+  privacyHidden?: boolean;
 }
 
 export const LumenOrb: React.FC<LumenOrbProps> = ({
   healthRatio,
   liquidBalanceCents,
   runwayMonths,
+  privacyHidden = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
@@ -30,33 +32,33 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let animId = 0;
-    let startTime = performance.now();
+    const startTime = performance.now();
 
     const getPalette = () => {
       if (healthRatio >= 0.72) {
         return {
-          primary: '34, 211, 238', // Cyan 400
-          secondary: '16, 185, 129', // Emerald 500
-          ring: '56, 189, 248',
+          primary: '92, 46, 20', // Strong Bank Brown (#5C2E14)
+          secondary: '180, 118, 52', // Warm Bronze / Gold
+          ring: '138, 72, 28',
         };
       }
       if (healthRatio >= 0.45) {
         return {
-          primary: '245, 158, 11', // Amber 500
-          secondary: '34, 211, 238',
-          ring: '251, 191, 36',
+          primary: '140, 74, 31', // Medium Mahogany
+          secondary: '217, 119, 6', // Warm Amber
+          ring: '180, 100, 40',
         };
       }
       return {
-        primary: '239, 68, 68', // Red 500
-        secondary: '245, 158, 11',
-        ring: '248, 113, 113',
+        primary: '190, 18, 60', // Alert Crimson
+        secondary: '140, 74, 31',
+        ring: '225, 29, 72',
       };
     };
 
     const drawFrame = (now: number) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const size = 260;
+      const size = 250;
       if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
         canvas.width = size * dpr;
         canvas.height = size * dpr;
@@ -70,9 +72,8 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
       const cy = size / 2 + (pointerRef.current.active ? pointerRef.current.y * 6 : 0);
       const palette = getPalette();
 
-      // 1. Subtle outer precision dial ticks
       const tickCount = 72;
-      const outerRadius = 114;
+      const outerRadius = 110;
       for (let i = 0; i < tickCount; i++) {
         const angle = (i / tickCount) * Math.PI * 2 + elapsed * 0.04;
         const isMajor = i % 6 === 0;
@@ -87,26 +88,24 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
         ctx.lineTo(x2, y2);
         ctx.strokeStyle = isMajor
           ? `rgba(${palette.primary}, 0.55)`
-          : 'rgba(148, 163, 184, 0.22)';
+          : 'rgba(130, 96, 72, 0.22)';
         ctx.lineWidth = isMajor ? 1.5 : 1;
         ctx.stroke();
       }
 
-      // 2. Ambient core field glow
-      const ambientGrad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 102);
-      ambientGrad.addColorStop(0, `rgba(${palette.primary}, 0.34)`);
-      ambientGrad.addColorStop(0.45, `rgba(${palette.secondary}, 0.14)`);
+      const ambientGrad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 98);
+      ambientGrad.addColorStop(0, `rgba(${palette.primary}, 0.28)`);
+      ambientGrad.addColorStop(0.45, `rgba(${palette.secondary}, 0.16)`);
       ambientGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = ambientGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, 102, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 98, 0, Math.PI * 2);
       ctx.fill();
 
-      // 3. Harmonic concentric orbital rings
       const rings = [
-        { r: 88, speed: 0.22, dash: [18, 10, 4, 10], width: 1.25, alpha: 0.55 },
-        { r: 74, speed: -0.34, dash: [32, 16], width: 1.5, alpha: 0.7 },
-        { r: 60, speed: 0.48, dash: [6, 8], width: 1, alpha: 0.45 },
+        { r: 84, speed: 0.22, dash: [18, 10, 4, 10], width: 1.25, alpha: 0.55 },
+        { r: 70, speed: -0.34, dash: [32, 16], width: 1.5, alpha: 0.7 },
+        { r: 56, speed: 0.48, dash: [6, 8], width: 1, alpha: 0.45 },
       ];
 
       rings.forEach((ring, idx) => {
@@ -122,10 +121,9 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
         ctx.restore();
       });
 
-      // 4. Organic harmonic waveform contour (Lumen Core signature)
       const wavePoints = 96;
-      const baseRadius = 46;
-      const amp = 2.5;
+      const baseRadius = 44;
+      const amp = 2.4;
       ctx.beginPath();
       for (let i = 0; i <= wavePoints; i++) {
         const theta = (i / wavePoints) * Math.PI * 2;
@@ -148,10 +146,10 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
         cy,
         baseRadius + 10
       );
-      coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-      coreGrad.addColorStop(0.28, `rgba(${palette.primary}, 0.78)`);
+      coreGrad.addColorStop(0, 'rgba(255, 252, 247, 0.94)');
+      coreGrad.addColorStop(0.28, `rgba(${palette.primary}, 0.82)`);
       coreGrad.addColorStop(0.75, `rgba(${palette.secondary}, 0.35)`);
-      coreGrad.addColorStop(1, `rgba(${palette.primary}, 0.08)`);
+      coreGrad.addColorStop(1, `rgba(${palette.primary}, 0.1)`);
 
       ctx.fillStyle = coreGrad;
       ctx.fill();
@@ -178,7 +176,7 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
   return (
     <div className="relative flex flex-col items-center justify-center select-none">
       <div
-        className="relative w-[260px] h-[260px] flex items-center justify-center"
+        className="relative w-[250px] h-[250px] flex items-center justify-center"
         onMouseMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
@@ -191,23 +189,23 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
       >
         <canvas
           ref={canvasRef}
-          className="w-[260px] h-[260px] block"
+          className="w-[250px] h-[250px] block"
           aria-label={`Núcleo Lumen: ${statusLabel}, autonomia de ${runwayMonths.toFixed(1)} meses`}
         />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-[11px] font-medium tracking-wide text-slate-900 dark:text-slate-950/90 bg-white/75 dark:bg-white/85 px-2 py-0.5 rounded">
+          <span className="text-[11px] font-semibold tracking-wide text-[#3E1E0C] bg-white/85 px-2.5 py-0.5 rounded shadow-2xs">
             {runwayMonths.toFixed(1)} meses
           </span>
         </div>
       </div>
 
-      <div className="mt-3 text-center">
-        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="mt-2 text-center">
+        <p className="text-xs font-medium text-[#7A5E4B]">
           Núcleo Lumen · {statusLabel}
         </p>
-        <p className="mt-0.5 font-mono tabular-nums text-lg font-semibold text-slate-900 dark:text-slate-100">
-          {formatCompactBRL(liquidBalanceCents)}{' '}
-          <span className="text-xs font-normal font-sans text-slate-500 dark:text-slate-400">
+        <p className="mt-0.5 font-mono tabular-nums text-lg font-bold text-[#2B170C]">
+          {privacyHidden ? '••••••' : formatCompactBRL(liquidBalanceCents)}{' '}
+          <span className="text-xs font-normal font-sans text-[#7A5E4B]">
             líquidos
           </span>
         </p>

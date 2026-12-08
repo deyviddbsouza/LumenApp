@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   buildCashflowProjection,
-  getCardOpenInvoiceCents,
-  lumenRepository,
+  createEmptyState,
   type LumenState,
 } from './data/lumenRepository';
+import { lumenApi, setAuthToken, type AuthUser } from './data/apiClient';
 import type {
   Account,
   Budget,
@@ -25,6 +25,7 @@ import {
   getTodayISO,
   shiftMonthKey,
 } from './utils/formatters';
+import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { TransactionModal } from './components/TransactionModal';
@@ -39,20 +40,26 @@ import { OverviewView } from './components/views/OverviewView';
 import { TransactionsView } from './components/views/TransactionsView';
 import { AccountsAndCardsView } from './components/views/AccountsAndCardsView';
 import { BudgetsAndGoalsView } from './components/views/BudgetsAndGoalsView';
+import { ProfileView } from './components/views/ProfileView';
 
 export default function App() {
-  const [state, setState] = useState<LumenState>(() => lumenRepository.load());
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [state, setState] = useState<LumenState>(() => createEmptyState());
+  const [loadingData, setLoadingData] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey()
   );
   const [horizonDays, setHorizonDays] = useState<30 | 60 | 90>(60);
-  const [isDark, setIsDark] = useState<boolean>(true);
+  const [privacyHidden, setPrivacyHidden] = useState(false);
+  const [txCategoryFilter, setTxCategoryFilter] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Modal States for Full CRUD
   const [txModalOpen, setTxModalOpen] = useState(false);
-  const [txModalMode, setTxModalMode] = useState<'expense' | 'income' | 'card' | 'transfer'>('expense');
+  const [txModalMode, setTxModalMode] = useState<
+    'expense' | 'income' | 'card' | 'transfer'
+  >('expense');
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const [accountModalOpen, setAccountModalOpen] = useState(false);
@@ -71,19 +78,42 @@ export default function App() {
   const [editingSub, setEditingSub] = useState<Subscription | null>(null);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) root.classList.add('dark');
-    else root.classList.remove('dark');
-  }, [isDark]);
+    document.documentElement.classList.remove('dark');
+  }, []);
 
-  useEffect(() => {
-    lumenRepository.save(state);
-  }, [state]);
+  const refreshData = useCallback(async () => {
+    setLoadingData(true);
+    try {
+      const data = await lumenApi.loadData();
+      setState(data);
+    } finally {
+      setLoadingData(false);
+    }
+  }, []);
+
+  const handleAuthenticated = async (authedUser: AuthUser) => {
+    setUser(authedUser);
+    setActiveSection('overview');
+    setTxCategoryFilter('all');
+    await refreshData();
+  };
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    setUser(null);
+    setState(createEmptyState());
+    setActiveSection('overview');
+    setTxCategoryFilter('all');
+  };
 
   const projection = useMemo(
     () => buildCashflowProjection(state, horizonDays),
     [state, horizonDays]
   );
+
+  if (!user) {
+    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+  }
 
   /* ---------------- TRANSACTIONS CRUD ---------------- */
   const openCreateTransaction = (
@@ -99,30 +129,22 @@ export default function App() {
     setTxModalOpen(true);
   };
 
-  const handleSaveTransaction = (
+  const handleSaveTransaction = async (
     txInput: Omit<Transaction, 'id'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      if (existingId) {
-        return {
-          ...prev,
-          transactions: prev.transactions.map((t) =>
-            t.id === existingId ? { ...txInput, id: existingId } : t
-          ),
-        };
-      }
-      const newTx: Transaction = { ...txInput, id: `tx_${Date.now()}` };
-      return {
-        ...prev,
-        transactions: [newTx, ...prev.transactions],
-      };
-    });
+    const saved = await lumenApi.saveTransaction(txInput, existingId);
+    setState((prev) => ({
+      ...prev,
+      transactions: existingId
+        ? prev.transactions.map((t) => (t.id === existingId ? saved : t))
+        : [saved, ...prev.transactions],
+    }));
   };
 
-  const handleQuickCommit = (entry: ParsedQuickEntry) => {
+  const handleQuickCommit = async (entry: ParsedQuickEntry) => {
     if (state.accounts.length === 0) return;
-    handleSaveTransaction({
+    await handleSaveTransaction({
       title: entry.title,
       amountCents: entry.amountCents,
       type: entry.type,
@@ -137,7 +159,8 @@ export default function App() {
     });
   };
 
-  const handleTogglePaid = (txId: string) => {
+  const handleTogglePaid = async (txId: string) => {
+    await lumenApi.toggleTransaction(txId);
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) =>
@@ -148,7 +171,8 @@ export default function App() {
     }));
   };
 
-  const handleDeleteTransaction = (txId: string) => {
+  const handleDeleteTransaction = async (txId: string) => {
+    await lumenApi.deleteTransaction(txId);
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((tx) => tx.id !== txId),
@@ -156,25 +180,21 @@ export default function App() {
   };
 
   /* ---------------- ACCOUNTS CRUD ---------------- */
-  const handleSaveAccount = (
+  const handleSaveAccount = async (
     accInput: Omit<Account, 'id'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      if (existingId) {
-        return {
-          ...prev,
-          accounts: prev.accounts.map((a) =>
-            a.id === existingId ? { ...accInput, id: existingId } : a
-          ),
-        };
-      }
-      const newAcc: Account = { ...accInput, id: `acc_${Date.now()}` };
-      return { ...prev, accounts: [...prev.accounts, newAcc] };
-    });
+    const saved = await lumenApi.saveAccount(accInput, existingId);
+    setState((prev) => ({
+      ...prev,
+      accounts: existingId
+        ? prev.accounts.map((a) => (a.id === existingId ? saved : a))
+        : [...prev.accounts, saved],
+    }));
   };
 
-  const handleDeleteAccount = (accId: string) => {
+  const handleDeleteAccount = async (accId: string) => {
+    await lumenApi.deleteAccount(accId);
     setState((prev) => ({
       ...prev,
       accounts: prev.accounts.filter((a) => a.id !== accId),
@@ -188,25 +208,21 @@ export default function App() {
   };
 
   /* ---------------- CARDS CRUD ---------------- */
-  const handleSaveCard = (
+  const handleSaveCard = async (
     cardInput: Omit<CreditCard, 'id'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      if (existingId) {
-        return {
-          ...prev,
-          cards: prev.cards.map((c) =>
-            c.id === existingId ? { ...cardInput, id: existingId } : c
-          ),
-        };
-      }
-      const newCard: CreditCard = { ...cardInput, id: `card_${Date.now()}` };
-      return { ...prev, cards: [...prev.cards, newCard] };
-    });
+    const saved = await lumenApi.saveCard(cardInput, existingId);
+    setState((prev) => ({
+      ...prev,
+      cards: existingId
+        ? prev.cards.map((c) => (c.id === existingId ? saved : c))
+        : [...prev.cards, saved],
+    }));
   };
 
-  const handleDeleteCard = (cardId: string) => {
+  const handleDeleteCard = async (cardId: string) => {
+    await lumenApi.deleteCard(cardId);
     setState((prev) => ({
       ...prev,
       cards: prev.cards.filter((c) => c.id !== cardId),
@@ -217,57 +233,27 @@ export default function App() {
     }));
   };
 
-  const handlePayCardInvoice = (cardId: string, accountId: string) => {
-    setState((prev) => {
-      const targetCard = prev.cards.find((c) => c.id === cardId);
-      if (!targetCard) return prev;
-      const openAmount = getCardOpenInvoiceCents(targetCard, prev.transactions);
-      if (openAmount <= 0) return prev;
-
-      const updatedTransactions = prev.transactions.map((tx) =>
-        tx.cardId === cardId && tx.type === 'expense' && tx.status === 'pending'
-          ? { ...tx, status: 'paid' as const }
-          : tx
-      );
-
-      const paymentTx: Transaction = {
-        id: `tx_${Date.now()}`,
-        title: `Pagamento Fatura ${targetCard.issuer} ${targetCard.name}`,
-        amountCents: openAmount,
-        type: 'expense',
-        category: 'Cartão de Crédito',
-        accountId,
-        date: getTodayISO(),
-        status: 'paid',
-      };
-
-      return {
-        ...prev,
-        transactions: [paymentTx, ...updatedTransactions],
-      };
-    });
+  const handlePayCardInvoice = async (cardId: string, accountId: string) => {
+    await lumenApi.payCardInvoice(cardId, accountId);
+    await refreshData();
   };
 
   /* ---------------- SUBSCRIPTIONS CRUD ---------------- */
-  const handleSaveSubscription = (
+  const handleSaveSubscription = async (
     subInput: Omit<Subscription, 'id'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      if (existingId) {
-        return {
-          ...prev,
-          subscriptions: prev.subscriptions.map((s) =>
-            s.id === existingId ? { ...subInput, id: existingId } : s
-          ),
-        };
-      }
-      const newSub: Subscription = { ...subInput, id: `sub_${Date.now()}` };
-      return { ...prev, subscriptions: [...prev.subscriptions, newSub] };
-    });
+    const saved = await lumenApi.saveSubscription(subInput, existingId);
+    setState((prev) => ({
+      ...prev,
+      subscriptions: existingId
+        ? prev.subscriptions.map((s) => (s.id === existingId ? saved : s))
+        : [...prev.subscriptions, saved],
+    }));
   };
 
-  const handleToggleSubscription = (subId: string) => {
+  const handleToggleSubscription = async (subId: string) => {
+    await lumenApi.toggleSubscription(subId);
     setState((prev) => ({
       ...prev,
       subscriptions: prev.subscriptions.map((sub) =>
@@ -278,7 +264,8 @@ export default function App() {
     }));
   };
 
-  const handleDeleteSubscription = (subId: string) => {
+  const handleDeleteSubscription = async (subId: string) => {
+    await lumenApi.deleteSubscription(subId);
     setState((prev) => ({
       ...prev,
       subscriptions: prev.subscriptions.filter((s) => s.id !== subId),
@@ -286,25 +273,21 @@ export default function App() {
   };
 
   /* ---------------- BUDGETS CRUD ---------------- */
-  const handleSaveBudget = (
+  const handleSaveBudget = async (
     budInput: Omit<Budget, 'id'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      if (existingId) {
-        return {
-          ...prev,
-          budgets: prev.budgets.map((b) =>
-            b.id === existingId ? { ...budInput, id: existingId } : b
-          ),
-        };
-      }
-      const newBud: Budget = { ...budInput, id: `bud_${Date.now()}` };
-      return { ...prev, budgets: [...prev.budgets, newBud] };
-    });
+    const saved = await lumenApi.saveBudget(budInput, existingId);
+    setState((prev) => ({
+      ...prev,
+      budgets: existingId
+        ? prev.budgets.map((b) => (b.id === existingId ? saved : b))
+        : [...prev.budgets, saved],
+    }));
   };
 
-  const handleDeleteBudget = (budId: string) => {
+  const handleDeleteBudget = async (budId: string) => {
+    await lumenApi.deleteBudget(budId);
     setState((prev) => ({
       ...prev,
       budgets: prev.budgets.filter((b) => b.id !== budId),
@@ -312,32 +295,29 @@ export default function App() {
   };
 
   /* ---------------- GOALS CRUD ---------------- */
-  const handleSaveGoal = (
+  const handleSaveGoal = async (
     goalInput: Omit<Goal, 'id'>,
     existingId?: string
   ) => {
-    setState((prev) => {
-      if (existingId) {
-        return {
-          ...prev,
-          goals: prev.goals.map((g) =>
-            g.id === existingId ? { ...goalInput, id: existingId } : g
-          ),
-        };
-      }
-      const newGoal: Goal = { ...goalInput, id: `goal_${Date.now()}` };
-      return { ...prev, goals: [...prev.goals, newGoal] };
-    });
+    const saved = await lumenApi.saveGoal(goalInput, existingId);
+    setState((prev) => ({
+      ...prev,
+      goals: existingId
+        ? prev.goals.map((g) => (g.id === existingId ? saved : g))
+        : [...prev.goals, saved],
+    }));
   };
 
-  const handleDeleteGoal = (goalId: string) => {
+  const handleDeleteGoal = async (goalId: string) => {
+    await lumenApi.deleteGoal(goalId);
     setState((prev) => ({
       ...prev,
       goals: prev.goals.filter((g) => g.id !== goalId),
     }));
   };
 
-  const handleContributeGoal = (goalId: string, amountCents: number) => {
+  const handleContributeGoal = async (goalId: string, amountCents: number) => {
+    await lumenApi.contributeGoal(goalId, amountCents);
     setState((prev) => ({
       ...prev,
       goals: prev.goals.map((g) =>
@@ -351,18 +331,23 @@ export default function App() {
     }));
   };
 
-  const handleClearAllData = () => {
-    const empty = lumenRepository.clear();
-    setState(empty);
+  const handleClearAllData = async () => {
+    await lumenApi.clearData();
+    setState(createEmptyState());
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F4F6FA] dark:bg-[#07090E] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex bg-[#F7F3EE] text-[#231710]">
       <Sidebar
+        user={user}
         activeSection={activeSection}
-        onSelectSection={setActiveSection}
-        isDark={isDark}
-        onToggleTheme={() => setIsDark((d) => !d)}
+        onSelectSection={(sec) => {
+          setActiveSection(sec);
+          if (sec !== 'transactions') {
+            setTxCategoryFilter('all');
+          }
+        }}
+        onLogout={handleLogout}
         onClearAllData={handleClearAllData}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -370,109 +355,151 @@ export default function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <TopBar
+          user={user}
           activeSection={activeSection}
           selectedMonth={selectedMonth}
+          privacyHidden={privacyHidden}
+          onTogglePrivacy={() => setPrivacyHidden((v) => !v)}
           onShiftMonth={(delta) =>
             setSelectedMonth((m) => shiftMonthKey(m, delta))
           }
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenNewTransaction={() => openCreateTransaction('expense')}
+          onOpenProfile={() => setActiveSection('profile')}
         />
 
         <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-8 py-6">
-          {activeSection === 'overview' && (
-            <OverviewView
-              state={state}
-              selectedMonth={selectedMonth}
-              projection={projection}
-              horizonDays={horizonDays}
-              onHorizonChange={setHorizonDays}
-              onQuickCommit={handleQuickCommit}
-              onNavigate={setActiveSection}
-              onOpenNewTransaction={openCreateTransaction}
-              onEditTransaction={openEditTransaction}
-              onDeleteTransaction={handleDeleteTransaction}
-              onOpenNewAccount={() => {
-                setEditingAccount(null);
-                setAccountModalOpen(true);
-              }}
-              onOpenNewCard={() => {
-                setEditingCard(null);
-                setCardModalOpen(true);
-              }}
-            />
-          )}
+          {loadingData ? (
+            <div className="space-y-4">
+              <div className="h-32 rounded-2xl bg-[#3E1E0C]/20 animate-pulse" />
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-28 rounded-xl bg-white border border-[#E6DDD3] animate-pulse"
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {activeSection === 'overview' && (
+                <OverviewView
+                  user={user}
+                  state={state}
+                  selectedMonth={selectedMonth}
+                  projection={projection}
+                  horizonDays={horizonDays}
+                  privacyHidden={privacyHidden}
+                  onHorizonChange={setHorizonDays}
+                  onQuickCommit={handleQuickCommit}
+                  onNavigate={setActiveSection}
+                  onFilterByCategory={(cat) => {
+                    setTxCategoryFilter(cat);
+                    setActiveSection('transactions');
+                  }}
+                  onOpenNewTransaction={openCreateTransaction}
+                  onEditTransaction={openEditTransaction}
+                  onTogglePaid={handleTogglePaid}
+                  onDeleteTransaction={handleDeleteTransaction}
+                  onOpenNewAccount={() => {
+                    setEditingAccount(null);
+                    setAccountModalOpen(true);
+                  }}
+                  onOpenNewCard={() => {
+                    setEditingCard(null);
+                    setCardModalOpen(true);
+                  }}
+                />
+              )}
 
-          {activeSection === 'transactions' && (
-            <TransactionsView
-              state={state}
-              selectedMonth={selectedMonth}
-              onAddTransaction={() => openCreateTransaction('expense')}
-              onEditTransaction={openEditTransaction}
-              onTogglePaid={handleTogglePaid}
-              onDeleteTransaction={handleDeleteTransaction}
-            />
-          )}
+              {activeSection === 'transactions' && (
+                <TransactionsView
+                  state={state}
+                  selectedMonth={selectedMonth}
+                  categoryFilter={txCategoryFilter}
+                  privacyHidden={privacyHidden}
+                  onCategoryFilterChange={setTxCategoryFilter}
+                  onAddTransaction={() => openCreateTransaction('expense')}
+                  onEditTransaction={openEditTransaction}
+                  onTogglePaid={handleTogglePaid}
+                  onDeleteTransaction={handleDeleteTransaction}
+                />
+              )}
 
-          {activeSection === 'accounts' && (
-            <AccountsAndCardsView
-              state={state}
-              onAddAccount={() => {
-                setEditingAccount(null);
-                setAccountModalOpen(true);
-              }}
-              onEditAccount={(acc) => {
-                setEditingAccount(acc);
-                setAccountModalOpen(true);
-              }}
-              onDeleteAccount={handleDeleteAccount}
-              onAddCard={() => {
-                setEditingCard(null);
-                setCardModalOpen(true);
-              }}
-              onEditCard={(card) => {
-                setEditingCard(card);
-                setCardModalOpen(true);
-              }}
-              onDeleteCard={handleDeleteCard}
-              onPayCardInvoice={handlePayCardInvoice}
-              onAddSubscription={() => {
-                setEditingSub(null);
-                setSubModalOpen(true);
-              }}
-              onEditSubscription={(sub) => {
-                setEditingSub(sub);
-                setSubModalOpen(true);
-              }}
-              onToggleSubscription={handleToggleSubscription}
-              onDeleteSubscription={handleDeleteSubscription}
-            />
-          )}
+              {activeSection === 'accounts' && (
+                <AccountsAndCardsView
+                  state={state}
+                  privacyHidden={privacyHidden}
+                  onAddAccount={() => {
+                    setEditingAccount(null);
+                    setAccountModalOpen(true);
+                  }}
+                  onEditAccount={(acc) => {
+                    setEditingAccount(acc);
+                    setAccountModalOpen(true);
+                  }}
+                  onDeleteAccount={handleDeleteAccount}
+                  onAddCard={() => {
+                    setEditingCard(null);
+                    setCardModalOpen(true);
+                  }}
+                  onEditCard={(card) => {
+                    setEditingCard(card);
+                    setCardModalOpen(true);
+                  }}
+                  onDeleteCard={handleDeleteCard}
+                  onPayCardInvoice={handlePayCardInvoice}
+                  onAddSubscription={() => {
+                    setEditingSub(null);
+                    setSubModalOpen(true);
+                  }}
+                  onEditSubscription={(sub) => {
+                    setEditingSub(sub);
+                    setSubModalOpen(true);
+                  }}
+                  onToggleSubscription={handleToggleSubscription}
+                  onDeleteSubscription={handleDeleteSubscription}
+                />
+              )}
 
-          {activeSection === 'budgets' && (
-            <BudgetsAndGoalsView
-              state={state}
-              selectedMonth={selectedMonth}
-              onAddBudget={() => {
-                setEditingBudget(null);
-                setBudgetModalOpen(true);
-              }}
-              onEditBudget={(bud) => {
-                setEditingBudget(bud);
-                setBudgetModalOpen(true);
-              }}
-              onDeleteBudget={handleDeleteBudget}
-              onAddGoal={() => {
-                setEditingGoal(null);
-                setGoalModalOpen(true);
-              }}
-              onEditGoal={(goal) => {
-                setEditingGoal(goal);
-                setGoalModalOpen(true);
-              }}
-              onDeleteGoal={handleDeleteGoal}
-              onContributeGoal={handleContributeGoal}
-            />
+              {activeSection === 'budgets' && (
+                <BudgetsAndGoalsView
+                  state={state}
+                  selectedMonth={selectedMonth}
+                  privacyHidden={privacyHidden}
+                  onAddBudget={() => {
+                    setEditingBudget(null);
+                    setBudgetModalOpen(true);
+                  }}
+                  onEditBudget={(bud) => {
+                    setEditingBudget(bud);
+                    setBudgetModalOpen(true);
+                  }}
+                  onDeleteBudget={handleDeleteBudget}
+                  onAddGoal={() => {
+                    setEditingGoal(null);
+                    setGoalModalOpen(true);
+                  }}
+                  onEditGoal={(goal) => {
+                    setEditingGoal(goal);
+                    setGoalModalOpen(true);
+                  }}
+                  onDeleteGoal={handleDeleteGoal}
+                  onContributeGoal={handleContributeGoal}
+                />
+              )}
+
+              {activeSection === 'profile' && (
+                <ProfileView
+                  user={user}
+                  state={state}
+                  onUserUpdated={setUser}
+                  onClearFinancialData={handleClearAllData}
+                  onLogout={handleLogout}
+                />
+              )}
+            </>
           )}
         </main>
       </div>

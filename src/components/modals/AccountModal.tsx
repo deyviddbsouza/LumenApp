@@ -70,16 +70,16 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F0E05]/60 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-acc-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D111A] p-6 shadow-2xl">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+      <div className="w-full max-w-md rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xl">
+        <div className="flex items-center justify-between pb-4 border-b border-[#EFE7DE]">
           <h2
             id="modal-acc-title"
-            className="font-display text-lg font-semibold text-slate-900 dark:text-white"
+            className="font-display text-lg font-bold text-[#2B170C]"
           >
             {editingAccount ? 'Editar Conta' : 'Nova Conta'}
           </h2>
@@ -87,7 +87,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="p-1.5 rounded-lg text-[#8C6D56] hover:text-[#2B170C] hover:bg-[#FAF7F3] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -97,7 +97,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <div>
             <label
               htmlFor="acc-inst"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
             >
               Banco ou Instituição
             </label>
@@ -107,14 +107,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
               placeholder="Ex: Nubank, Itaú, Inter, Carteira"
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
             />
           </div>
 
           <div>
             <label
               htmlFor="acc-name"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
             >
               Nome da Conta
             </label>
@@ -124,7 +124,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex: Conta Principal, Reserva"
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
             />
           </div>
 
@@ -132,7 +132,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <div>
               <label
                 htmlFor="acc-kind"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
               >
                 Tipo
               </label>
@@ -140,7 +140,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 id="acc-kind"
                 value={kind}
                 onChange={(e) => setKind(e.target.value as AccountKind)}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
               >
                 <option value="checking">Conta Corrente</option>
                 <option value="savings">Poupança / Reserva</option>
@@ -152,7 +152,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <div>
               <label
                 htmlFor="acc-balance"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
               >
                 Saldo Inicial (R$)
               </label>
@@ -162,7 +162,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 value={initialBalanceInput}
                 onChange={(e) => setInitialBalanceInput(e.target.value)}
                 placeholder="0,00"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
               />
             </div>
           </div>
@@ -170,7 +170,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <div>
             <label
               htmlFor="acc-yield"
-              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
             >
               Rendimento ou observação (opcional)
             </label>
@@ -180,23 +180,23 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={yieldLabel}
               onChange={(e) => setYieldLabel(e.target.value)}
               placeholder="Ex: 100% CDI"
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
             />
           </div>
 
-          {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+          {error && <p className="text-xs text-rose-700">{error}</p>}
 
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[#EFE7DE] flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-4 py-2 rounded-lg text-xs font-semibold text-[#5C4636] hover:bg-[#FAF7F3] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-medium text-white transition-colors cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               {editingAccount ? 'Salvar conta' : 'Criar conta'}
             </button>

@@ -44,20 +44,20 @@ export const ALL_CATEGORIES = Array.from(
 
 export const CATEGORY_COLORS: Record<string, string> = {
   Alimentação: '#10B981',
-  Moradia: '#6366F1',
+  Moradia: '#5C2E14',
   Transporte: '#0EA5E9',
-  Saúde: '#EC4899',
-  Educação: '#8B5CF6',
+  Saúde: '#E11D48',
+  Educação: '#9A5B25',
   Lazer: '#F59E0B',
-  Assinaturas: '#06B6D4',
-  Compras: '#F97316',
-  Equipamentos: '#64748B',
-  Serviços: '#14B8A6',
-  'Cartão de Crédito': '#7C3AED',
+  Assinaturas: '#783B17',
+  Compras: '#D97706',
+  Equipamentos: '#475569',
+  Serviços: '#0D9488',
+  'Cartão de Crédito': '#4A2511',
   Salário: '#16A34A',
-  Freelance: '#22D3EE',
-  Investimentos: '#3B82F6',
-  Outros: '#94A3B8',
+  Freelance: '#0284C7',
+  Investimentos: '#B45309',
+  Outros: '#78716C',
 };
 
 export function getCategoryColor(category: string): string {

@@ -2,7 +2,14 @@ export type SectionId =
   | 'overview'
   | 'transactions'
   | 'accounts'
-  | 'budgets';
+  | 'budgets'
+  | 'profile';
+
+export interface ProfileCustomField {
+  id: string;
+  label: string;
+  value: string;
+}
 
 export type TransactionType = 'income' | 'expense' | 'transfer';
 

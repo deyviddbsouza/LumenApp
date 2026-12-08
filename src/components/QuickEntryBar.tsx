@@ -44,10 +44,10 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
     : undefined;
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D111A] p-3.5 sm:p-4">
+    <div className="rounded-xl border border-[#E6DDD3] bg-white p-3.5 sm:p-4 shadow-2xs">
       <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#5C2E14]/10 text-[#5C2E14]">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           </div>
           <input
@@ -60,13 +60,13 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 : 'Crie uma conta para habilitar lançamentos rápidos por texto...'
             }
             aria-label="Lançamento rápido por texto"
-            className="w-full bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
+            className="w-full bg-transparent text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none"
           />
           {!hasAccount ? (
             <button
               type="button"
               onClick={onRequireAccount}
-              className="rounded-lg bg-violet-600 hover:bg-violet-500 px-3.5 py-2 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Criar primeira conta
             </button>
@@ -74,7 +74,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             <button
               type="submit"
               disabled={!parsed}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 px-3.5 py-2 text-xs font-medium text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:bg-[#EDE5DC] disabled:text-[#A38F7E] px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               <span>Lançar</span>
               <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -83,21 +83,17 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
         </div>
 
         {parsed && hasAccount && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
-            <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFE7DE] text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-[#5C4636]">
               <span
-                className={`font-medium ${
-                  parsed.type === 'income'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                className={`font-semibold ${
+                  parsed.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
                 }`}
               >
                 {parsed.type === 'income' ? 'Receita' : 'Despesa'}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-medium text-slate-900 dark:text-white">
-                {parsed.title}
-              </span>
+              <span className="font-semibold text-[#231710]">{parsed.title}</span>
               <span aria-hidden="true">·</span>
               <span>{parsed.category}</span>
               <span aria-hidden="true">·</span>
@@ -113,7 +109,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 </>
               )}
             </div>
-            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+            <span className="font-mono tabular-nums font-semibold text-[#231710]">
               {formatBRL(
                 parsed.type === 'income' ? parsed.amountCents : -parsed.amountCents,
                 true
