@@ -1,0 +1,42 @@
+name: Lumen CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  flutter-quality:
+    name: Analise, Testes e Build Flutter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Instalar dependencias
+        run: flutter pub get
+      - name: Gerar localizacoes
+        run: flutter gen-l10n
+      - name: Analise estatica
+        run: flutter analyze --fatal-infos --fatal-warnings
+      - name: Testes unitarios e de widget
+        run: flutter test --coverage
+      - name: Compilar Web (smoke build)
+        run: flutter build web --release
+      - name: Compilar Android APK (debug smoke)
+        run: flutter build apk --debug
+
+  supabase-sql-check:
+    name: Validar estrutura SQL Supabase
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar existencia de migrations, seed e testes RLS
+        run: |
+          test -f supabase/migrations/202612080001_initial_schema.sql
+          test -f supabase/migrations/202612080002_indexes_and_secret_policy.sql
+          test -f supabase/migrations/202612080003_tx_categoria_index.sql
+          test -f supabase/seed.sql
+          test -f supabase/tests/rls_isolation_test.sql
