@@ -1,0 +1,289 @@
+import type { Account, CreditCard, ParsedQuickEntry, TransactionType } from '../types/lumen';
+
+const brlFormatter = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const brlCompactFormatter = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+export const EXPENSE_CATEGORIES = [
+  'Alimentação',
+  'Moradia',
+  'Transporte',
+  'Saúde',
+  'Educação',
+  'Lazer',
+  'Assinaturas',
+  'Compras',
+  'Equipamentos',
+  'Serviços',
+  'Cartão de Crédito',
+  'Outros',
+];
+
+export const INCOME_CATEGORIES = [
+  'Salário',
+  'Freelance',
+  'Investimentos',
+  'Vendas',
+  'Reembolso',
+  'Receitas',
+];
+
+export const ALL_CATEGORIES = Array.from(
+  new Set([...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES, 'Transferência'])
+);
+
+export const CATEGORY_COLORS: Record<string, string> = {
+  Alimentação: '#10B981',
+  Moradia: '#6366F1',
+  Transporte: '#0EA5E9',
+  Saúde: '#EC4899',
+  Educação: '#8B5CF6',
+  Lazer: '#F59E0B',
+  Assinaturas: '#06B6D4',
+  Compras: '#F97316',
+  Equipamentos: '#64748B',
+  Serviços: '#14B8A6',
+  'Cartão de Crédito': '#7C3AED',
+  Salário: '#16A34A',
+  Freelance: '#22D3EE',
+  Investimentos: '#3B82F6',
+  Outros: '#94A3B8',
+};
+
+export function getCategoryColor(category: string): string {
+  return CATEGORY_COLORS[category] ?? '#64748B';
+}
+
+export function formatBRL(cents: number, showSign = false): string {
+  const value = cents / 100;
+  const formatted = brlFormatter.format(Math.abs(value));
+  if (cents < 0) return `-${formatted}`;
+  if (showSign && cents > 0) return `+${formatted}`;
+  return formatted;
+}
+
+export function formatCompactBRL(cents: number): string {
+  return brlCompactFormatter.format(cents / 100);
+}
+
+export function formatCentsToInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace('.', ',');
+}
+
+export function parseBRLInputToCents(raw: string): number | null {
+  const cleaned = raw.replace(/[R$\s]/g, '').trim();
+  if (!cleaned) return null;
+  // Handle Brazilian formatting "1.250,90" or "1250.90"
+  const hasComma = cleaned.includes(',');
+  const normalized = hasComma
+    ? cleaned.replace(/\./g, '').replace(',', '.')
+    : cleaned;
+  const num = Number(normalized);
+  if (!Number.isFinite(num)) return null;
+  return Math.round(num * 100);
+}
+
+export function formatDateBR(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  if (!year || !month || !day) return isoDate;
+  const date = new Date(year, month - 1, day);
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+  })
+    .format(date)
+    .replace('.', '');
+}
+
+export function formatFullDateBR(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  if (!year || !month || !day) return isoDate;
+  const date = new Date(year, month - 1, day);
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function getCurrentMonthKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function shiftMonthKey(monthKey: string, deltaMonths: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const dt = new Date(y, m - 1 + deltaMonths, 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function formatMonthLabel(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  if (!y || !m) return monthKey;
+  const dt = new Date(y, m - 1, 1);
+  const label = new Intl.DateTimeFormat('pt-BR', {
+    month: 'long',
+    year: 'numeric',
+  }).format(dt);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+export function addDaysISO(baseIso: string, days: number): string {
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + days);
+  const yyyy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getTodayISO(): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+const CATEGORY_KEYWORDS: Array<{ category: string; keywords: string[] }> = [
+  { category: 'Alimentação', keywords: ['almoço', 'almoco', 'jantar', 'ifood', 'restaurante', 'padaria', 'café', 'cafe', 'mercado', 'supermercado', 'lanche', 'pizza'] },
+  { category: 'Transporte', keywords: ['uber', '99', 'combustível', 'combustivel', 'gasolina', 'estacionamento', 'metrô', 'metro', 'passagem', 'pedágio'] },
+  { category: 'Assinaturas', keywords: ['netflix', 'spotify', 'icloud', 'youtube', 'prime', 'chatgpt', 'claude', 'adobe', 'assinatura', 'mensal'] },
+  { category: 'Moradia', keywords: ['aluguel', 'condomínio', 'condominio', 'luz', 'energia', 'água', 'agua', 'internet', 'fibra', 'gás'] },
+  { category: 'Saúde', keywords: ['farmácia', 'farmacia', 'academia', 'consulta', 'médico', 'exame', 'plano'] },
+  { category: 'Equipamentos', keywords: ['notebook', 'iphone', 'macbook', 'monitor', 'teclado', 'setup', 'eletrônico'] },
+  { category: 'Educação', keywords: ['curso', 'livro', 'faculdade', 'mentoria', 'inglês'] },
+  { category: 'Salário', keywords: ['salário', 'salario', 'pagamento', 'holerite', 'pró-labore'] },
+  { category: 'Freelance', keywords: ['freelance', 'freela', 'projeto', 'consultoria', 'pix recebido'] },
+  { category: 'Investimentos', keywords: ['dividendo', 'rendimento', 'cdb', 'tesouro', 'aporte'] },
+];
+
+export function parseNaturalEntry(
+  rawInput: string,
+  accounts: Account[],
+  cards: CreditCard[]
+): ParsedQuickEntry | null {
+  const trimmed = rawInput.trim();
+  if (trimmed.length < 2) return null;
+
+  const lower = trimmed.toLowerCase();
+
+  const amountRegex = /([+-]?\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*|\d+)(?:[.,](\d{1,2}))?)/i;
+  const amountMatch = trimmed.match(amountRegex);
+  if (!amountMatch) return null;
+
+  const rawToken = amountMatch[0];
+  const integerPart = amountMatch[2].replace(/\./g, '');
+  const decimalPart = (amountMatch[3] ?? '00').padEnd(2, '0');
+  const amountCents = Number(integerPart) * 100 + Number(decimalPart);
+  if (!Number.isFinite(amountCents) || amountCents <= 0) return null;
+
+  const installmentMatch = lower.match(/(?:em\s+)?(\d{1,2})\s*x\b/);
+  const installmentTotal = installmentMatch
+    ? Math.min(36, Math.max(2, Number(installmentMatch[1])))
+    : undefined;
+
+  const isRecurring = /\b(mensal|todo mês|todo mes|recorrente|assinatura)\b/.test(lower);
+
+  let type: TransactionType = 'expense';
+  if (
+    rawToken.trim().startsWith('+') ||
+    /\b(salário|salario|recebi|freelance|freela|dividendo|rendimento|reembolso|pix recebido)\b/.test(
+      lower
+    )
+  ) {
+    type = 'income';
+  }
+
+  let category = type === 'income' ? 'Receitas' : 'Outros';
+  for (const entry of CATEGORY_KEYWORDS) {
+    if (entry.keywords.some((kw) => lower.includes(kw))) {
+      category = entry.category;
+      break;
+    }
+  }
+
+  let matchedCard: CreditCard | undefined;
+  for (const card of cards) {
+    const tokens = [card.name.toLowerCase(), card.issuer.toLowerCase()];
+    if (
+      tokens.some(
+        (t) =>
+          t.length > 0 &&
+          (lower.includes(t) ||
+            t.split(' ').some((w) => w.length > 2 && lower.includes(w)))
+      )
+    ) {
+      matchedCard = card;
+      break;
+    }
+  }
+
+  let matchedAccount = accounts[0];
+  for (const acc of accounts) {
+    const tokens = [acc.name.toLowerCase(), acc.institution.toLowerCase()];
+    if (
+      tokens.some(
+        (t) =>
+          t.length > 0 &&
+          (lower.includes(t) ||
+            t.split(' ').some((w) => w.length > 2 && lower.includes(w)))
+      )
+    ) {
+      matchedAccount = acc;
+      break;
+    }
+  }
+
+  let title = trimmed
+    .replace(amountMatch[0], '')
+    .replace(/(?:em\s+)?\d{1,2}\s*x\b/gi, '')
+    .replace(/\b(no|na|em|via|pelo|pela|dia\s+\d{1,2}|mensal|recorrente)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (matchedCard) {
+    for (const w of [...matchedCard.name.split(' '), matchedCard.issuer]) {
+      if (w.length > 2) {
+        title = title.replace(new RegExp(`\\b${w}\\b`, 'gi'), '').trim();
+      }
+    }
+  } else if (matchedAccount) {
+    for (const w of [...matchedAccount.name.split(' '), matchedAccount.institution]) {
+      if (w.length > 2) {
+        title = title.replace(new RegExp(`\\b${w}\\b`, 'gi'), '').trim();
+      }
+    }
+  }
+
+  title = title.replace(/\s+/g, ' ').trim();
+  if (!title) {
+    title = category;
+  } else {
+    title = title.charAt(0).toUpperCase() + title.slice(1);
+  }
+
+  return {
+    title,
+    amountCents,
+    type,
+    category,
+    accountId: matchedAccount?.id ?? '',
+    cardId: type === 'expense' ? matchedCard?.id : undefined,
+    installmentTotal,
+    isRecurring,
+  };
+}

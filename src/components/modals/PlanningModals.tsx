@@ -1,0 +1,600 @@
+import React, { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import type { Account, Budget, CreditCard, Goal, Subscription } from '../../types/lumen';
+import {
+  EXPENSE_CATEGORIES,
+  formatCentsToInput,
+  getTodayISO,
+  parseBRLInputToCents,
+} from '../../utils/formatters';
+
+/* ---------------- BUDGET MODAL ---------------- */
+interface BudgetModalProps {
+  open: boolean;
+  editingBudget?: Budget | null;
+  existingCategories: string[];
+  onClose: () => void;
+  onSave: (budget: Omit<Budget, 'id'>, existingId?: string) => void;
+}
+
+export const BudgetModal: React.FC<BudgetModalProps> = ({
+  open,
+  editingBudget,
+  existingCategories,
+  onClose,
+  onSave,
+}) => {
+  const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
+  const [limitInput, setLimitInput] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingBudget) {
+      setCategory(editingBudget.category);
+      setLimitInput(formatCentsToInput(editingBudget.limitCents));
+    } else {
+      const available =
+        EXPENSE_CATEGORIES.find((c) => !existingCategories.includes(c)) ??
+        EXPENSE_CATEGORIES[0];
+      setCategory(available);
+      setLimitInput('');
+    }
+    setError('');
+  }, [open, editingBudget, existingCategories]);
+
+  if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const limitCents = parseBRLInputToCents(limitInput);
+    if (!limitCents || limitCents <= 0) {
+      setError('Informe um limite mensal maior que zero.');
+      return;
+    }
+    onSave({ category, limitCents }, editingBudget?.id);
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D111A] p-6 shadow-2xl">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+            {editingBudget ? 'Editar Orçamento' : 'Novo Orçamento'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar modal"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="bud-cat"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Categoria
+            </label>
+            <select
+              id="bud-cat"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none"
+            >
+              {EXPENSE_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="bud-limit"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Limite Mensal (R$)
+            </label>
+            <input
+              id="bud-limit"
+              type="text"
+              value={limitInput}
+              onChange={(e) => setLimitInput(e.target.value)}
+              placeholder="1.500,00"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none"
+            />
+          </div>
+
+          {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-medium text-white cursor-pointer"
+            >
+              Salvar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+/* ---------------- GOAL MODAL ---------------- */
+interface GoalModalProps {
+  open: boolean;
+  editingGoal?: Goal | null;
+  onClose: () => void;
+  onSave: (goal: Omit<Goal, 'id'>, existingId?: string) => void;
+}
+
+export const GoalModal: React.FC<GoalModalProps> = ({
+  open,
+  editingGoal,
+  onClose,
+  onSave,
+}) => {
+  const [title, setTitle] = useState('');
+  const [targetInput, setTargetInput] = useState('');
+  const [currentInput, setCurrentInput] = useState('0,00');
+  const [monthlyInput, setMonthlyInput] = useState('');
+  const [targetDate, setTargetDate] = useState(getTodayISO());
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingGoal) {
+      setTitle(editingGoal.title);
+      setTargetInput(formatCentsToInput(editingGoal.targetCents));
+      setCurrentInput(formatCentsToInput(editingGoal.currentCents));
+      setMonthlyInput(formatCentsToInput(editingGoal.monthlyTargetCents));
+      setTargetDate(editingGoal.targetDate);
+    } else {
+      setTitle('');
+      setTargetInput('');
+      setCurrentInput('0,00');
+      setMonthlyInput('');
+      setTargetDate(getTodayISO());
+    }
+    setError('');
+  }, [open, editingGoal]);
+
+  if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetCents = parseBRLInputToCents(targetInput);
+    const currentCents = parseBRLInputToCents(currentInput) ?? 0;
+    const monthlyTargetCents = parseBRLInputToCents(monthlyInput) ?? 0;
+
+    if (!title.trim()) {
+      setError('Informe o nome da meta.');
+      return;
+    }
+    if (!targetCents || targetCents <= 0) {
+      setError('Informe um valor alvo maior que zero.');
+      return;
+    }
+
+    onSave(
+      {
+        title: title.trim(),
+        targetCents,
+        currentCents: Math.max(0, currentCents),
+        monthlyTargetCents: Math.max(0, monthlyTargetCents),
+        targetDate,
+      },
+      editingGoal?.id
+    );
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D111A] p-6 shadow-2xl">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+            {editingGoal ? 'Editar Meta' : 'Nova Meta Financeira'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar modal"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="goal-title"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Nome do Objetivo
+            </label>
+            <input
+              id="goal-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex: Reserva de Emergência, Viagem"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="goal-target"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Valor Alvo (R$)
+              </label>
+              <input
+                id="goal-target"
+                type="text"
+                value={targetInput}
+                onChange={(e) => setTargetInput(e.target.value)}
+                placeholder="10.000,00"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="goal-current"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Já Guardado (R$)
+              </label>
+              <input
+                id="goal-current"
+                type="text"
+                value={currentInput}
+                onChange={(e) => setCurrentInput(e.target.value)}
+                placeholder="0,00"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="goal-monthly"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Aporte Mensal (R$)
+              </label>
+              <input
+                id="goal-monthly"
+                type="text"
+                value={monthlyInput}
+                onChange={(e) => setMonthlyInput(e.target.value)}
+                placeholder="500,00"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="goal-date"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Data Alvo
+              </label>
+              <input
+                id="goal-date"
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-medium text-white cursor-pointer"
+            >
+              {editingGoal ? 'Salvar meta' : 'Criar meta'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+/* ---------------- SUBSCRIPTION MODAL ---------------- */
+interface SubscriptionModalProps {
+  open: boolean;
+  accounts: Account[];
+  cards: CreditCard[];
+  editingSub?: Subscription | null;
+  onClose: () => void;
+  onSave: (sub: Omit<Subscription, 'id'>, existingId?: string) => void;
+}
+
+export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
+  open,
+  accounts,
+  cards,
+  editingSub,
+  onClose,
+  onSave,
+}) => {
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('Assinaturas');
+  const [amountInput, setAmountInput] = useState('');
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [nextBillingDate, setNextBillingDate] = useState(getTodayISO());
+  const [paymentSource, setPaymentSource] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingSub) {
+      setName(editingSub.name);
+      setCategory(editingSub.category);
+      setAmountInput(formatCentsToInput(editingSub.amountCents));
+      setBillingCycle(editingSub.billingCycle);
+      setNextBillingDate(editingSub.nextBillingDate);
+      setPaymentSource(
+        editingSub.cardId
+          ? `card:${editingSub.cardId}`
+          : editingSub.accountId
+          ? `acc:${editingSub.accountId}`
+          : ''
+      );
+    } else {
+      setName('');
+      setCategory('Assinaturas');
+      setAmountInput('');
+      setBillingCycle('monthly');
+      setNextBillingDate(getTodayISO());
+      setPaymentSource(
+        cards[0] ? `card:${cards[0].id}` : accounts[0] ? `acc:${accounts[0].id}` : ''
+      );
+    }
+    setError('');
+  }, [open, editingSub, cards, accounts]);
+
+  if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amountCents = parseBRLInputToCents(amountInput);
+    if (!name.trim()) {
+      setError('Informe o nome da assinatura.');
+      return;
+    }
+    if (!amountCents || amountCents <= 0) {
+      setError('Informe um valor válido.');
+      return;
+    }
+
+    const cardId = paymentSource.startsWith('card:')
+      ? paymentSource.slice(5)
+      : undefined;
+    const accountId = paymentSource.startsWith('acc:')
+      ? paymentSource.slice(4)
+      : undefined;
+
+    onSave(
+      {
+        name: name.trim(),
+        category,
+        amountCents,
+        billingCycle,
+        nextBillingDate,
+        cardId,
+        accountId,
+        status: editingSub?.status ?? 'active',
+      },
+      editingSub?.id
+    );
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D111A] p-6 shadow-2xl">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+            {editingSub ? 'Editar Assinatura' : 'Nova Assinatura'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar modal"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="sub-name"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Serviço / Assinatura
+            </label>
+            <input
+              id="sub-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ex: Streaming, Academia, Software"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="sub-amount"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Valor (R$)
+              </label>
+              <input
+                id="sub-amount"
+                type="text"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder="49,90"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="sub-cycle"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Periodicidade
+              </label>
+              <select
+                id="sub-cycle"
+                value={billingCycle}
+                onChange={(e) =>
+                  setBillingCycle(e.target.value as 'monthly' | 'yearly')
+                }
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none"
+              >
+                <option value="monthly">Mensal</option>
+                <option value="yearly">Anual</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="sub-cat"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Categoria
+              </label>
+              <select
+                id="sub-cat"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none"
+              >
+                {EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="sub-date"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Próxima cobrança
+              </label>
+              <input
+                id="sub-date"
+                type="date"
+                value={nextBillingDate}
+                onChange={(e) => setNextBillingDate(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {(cards.length > 0 || accounts.length > 0) && (
+            <div>
+              <label
+                htmlFor="sub-source"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                Forma de pagamento
+              </label>
+              <select
+                id="sub-source"
+                value={paymentSource}
+                onChange={(e) => setPaymentSource(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none"
+              >
+                <option value="">Não vinculada</option>
+                {cards.map((c) => (
+                  <option key={c.id} value={`card:${c.id}`}>
+                    Cartão {c.issuer} {c.name}
+                  </option>
+                ))}
+                {accounts.map((a) => (
+                  <option key={a.id} value={`acc:${a.id}`}>
+                    Conta {a.institution} {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-medium text-white cursor-pointer"
+            >
+              {editingSub ? 'Salvar assinatura' : 'Adicionar assinatura'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

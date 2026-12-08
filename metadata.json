@@ -1,0 +1,6 @@
+{
+  "name": "Lumen — Clareza em cada centavo",
+  "description": "Plataforma avançada de inteligência financeira pessoal com projeção de fluxo de caixa, simulador de cenários e controle de contas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
