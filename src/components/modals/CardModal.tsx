@@ -95,7 +95,7 @@ export const CardModal: React.FC<CardModalProps> = ({
       aria-modal="true"
       aria-labelledby="modal-card-title"
     >
-      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
           <h2
             id="modal-card-title"
@@ -118,7 +118,7 @@ export const CardModal: React.FC<CardModalProps> = ({
             <div>
               <label
                 htmlFor="card-issuer"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Banco / Emissor
               </label>
@@ -129,13 +129,13 @@ export const CardModal: React.FC<CardModalProps> = ({
                 onChange={(e) => setIssuer(e.target.value)}
                 onBlur={() => setIssuer((prev) => formatTitleCaseBR(prev))}
                 placeholder="Ex: Nubank, Itaú"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
             <div>
               <label
                 htmlFor="card-name"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Apelido / Modelo
               </label>
@@ -146,7 +146,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 onChange={(e) => setName(e.target.value)}
                 onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
                 placeholder="Ex: Platinum, Black"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
           </div>
@@ -155,7 +155,7 @@ export const CardModal: React.FC<CardModalProps> = ({
             <div>
               <label
                 htmlFor="card-network"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Bandeira
               </label>
@@ -163,7 +163,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 id="card-network"
                 value={network}
                 onChange={(e) => setNetwork(e.target.value as CardNetwork)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               >
                 <option value="Mastercard">Mastercard</option>
                 <option value="Visa">Visa</option>
@@ -175,7 +175,7 @@ export const CardModal: React.FC<CardModalProps> = ({
             <div>
               <label
                 htmlFor="card-digits"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 4 últimos dígitos
               </label>
@@ -187,7 +187,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 value={lastFour}
                 onChange={(e) => setLastFour(e.target.value.replace(/\D/g, ''))}
                 placeholder="0000"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
           </div>
@@ -195,7 +195,7 @@ export const CardModal: React.FC<CardModalProps> = ({
           <div>
             <label
               htmlFor="card-limit"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-[13px] font-semibold text-[#334155] mb-2"
             >
               Limite Total (R$)
             </label>
@@ -215,7 +215,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                   setLimitInput(formatCurrencyInputLive(e.target.value))
                 }
                 placeholder="0,00"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
           </div>
@@ -224,7 +224,7 @@ export const CardModal: React.FC<CardModalProps> = ({
             <div>
               <label
                 htmlFor="card-closing"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Dia de fechamento
               </label>
@@ -235,14 +235,14 @@ export const CardModal: React.FC<CardModalProps> = ({
                 max={31}
                 value={closingDay}
                 onChange={(e) => setClosingDay(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
 
             <div>
               <label
                 htmlFor="card-due"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Dia de vencimento
               </label>
@@ -253,7 +253,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 max={31}
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
           </div>
@@ -264,13 +264,13 @@ export const CardModal: React.FC<CardModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] px-4 py-2 rounded-lg border border-[#E2E8F0] sm:border-transparent text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+              className="min-h-[48px] px-5 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-xs font-semibold text-white transition-colors cursor-pointer"
+              className="min-h-[48px] px-6 py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
             >
               {editingCard ? 'Salvar cartão' : 'Adicionar cartão'}
             </button>

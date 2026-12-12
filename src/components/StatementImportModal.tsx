@@ -154,7 +154,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       aria-modal="true"
       aria-labelledby="modal-import-title"
     >
-      <div className="w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div className="w-full max-w-2xl rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
           <h2
             id="modal-import-title"
@@ -183,7 +183,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           <div>
             <label
               htmlFor="import-destination"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-[13px] font-semibold text-[#334155] mb-2"
             >
               Importar para
             </label>
@@ -191,7 +191,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               id="import-destination"
               value={destination}
               onChange={(e) => handleDestinationChange(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
             >
               {accounts.map((acc) => (
                 <option key={acc.id} value={`account:${acc.id}`}>
@@ -290,7 +290,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="h-4 w-4 shrink-0 accent-[#0F172A] cursor-pointer"
+                      className="h-4 w-4 shrink-0 accent-amber-500 h-4 w-4 cursor-pointer"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-[#0F172A] truncate">

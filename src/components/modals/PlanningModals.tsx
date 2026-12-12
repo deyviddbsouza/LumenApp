@@ -64,7 +64,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-sm rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div className="w-full max-w-sm rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
           <h2 className="font-display text-base sm:text-lg font-bold text-[#0F172A]">
             {editingBudget ? 'Editar Orçamento' : 'Novo Orçamento'}
@@ -83,7 +83,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
           <div>
             <label
               htmlFor="bud-cat"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-[13px] font-semibold text-[#334155] mb-2"
             >
               Categoria
             </label>
@@ -91,7 +91,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
               id="bud-cat"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none"
             >
               {EXPENSE_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -104,7 +104,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
           <div>
             <label
               htmlFor="bud-limit"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-[13px] font-semibold text-[#334155] mb-2"
             >
               Limite Mensal (R$)
             </label>
@@ -124,7 +124,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
                   setLimitInput(formatCurrencyInputLive(e.target.value))
                 }
                 placeholder="0,00"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
           </div>
@@ -135,7 +135,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] px-4 py-2 rounded-lg border border-[#E2E8F0] sm:border-transparent text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+              className="min-h-[48px] px-5 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancelar
             </button>
@@ -227,7 +227,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
           <h2 className="font-display text-base sm:text-lg font-bold text-[#0F172A]">
             {editingGoal ? 'Editar Meta' : 'Nova Meta Financeira'}
@@ -246,7 +246,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           <div>
             <label
               htmlFor="goal-title"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-[13px] font-semibold text-[#334155] mb-2"
             >
               Nome do Objetivo
             </label>
@@ -257,7 +257,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               onChange={(e) => setTitle(e.target.value)}
               onBlur={() => setTitle((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Reserva de Emergência, Viagem"
-              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
             />
           </div>
 
@@ -265,7 +265,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             <div>
               <label
                 htmlFor="goal-target"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Valor Alvo (R$)
               </label>
@@ -285,14 +285,14 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                     setTargetInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
             <div>
               <label
                 htmlFor="goal-current"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Já Guardado (R$)
               </label>
@@ -312,7 +312,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                     setCurrentInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
@@ -322,7 +322,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             <div>
               <label
                 htmlFor="goal-monthly"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Aporte Mensal (R$)
               </label>
@@ -342,14 +342,14 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                     setMonthlyInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
             <div>
               <label
                 htmlFor="goal-date"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Data Alvo
               </label>
@@ -358,7 +358,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-mono text-[#0F172A] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none"
               />
             </div>
           </div>
@@ -369,7 +369,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] px-4 py-2 rounded-lg border border-[#E2E8F0] sm:border-transparent text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+              className="min-h-[48px] px-5 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancelar
             </button>
@@ -483,7 +483,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
           <h2 className="font-display text-base sm:text-lg font-bold text-[#0F172A]">
             {editingSub ? 'Editar Assinatura' : 'Nova Assinatura'}
@@ -502,7 +502,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
           <div>
             <label
               htmlFor="sub-name"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-[13px] font-semibold text-[#334155] mb-2"
             >
               Serviço / Assinatura
             </label>
@@ -513,7 +513,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Streaming, Academia, Software"
-              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
             />
           </div>
 
@@ -521,7 +521,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <div>
               <label
                 htmlFor="sub-amount"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Valor (R$)
               </label>
@@ -541,7 +541,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     setAmountInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
@@ -549,7 +549,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <div>
               <label
                 htmlFor="sub-cycle"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Periodicidade
               </label>
@@ -559,7 +559,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 onChange={(e) =>
                   setBillingCycle(e.target.value as 'monthly' | 'yearly')
                 }
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none"
               >
                 <option value="monthly">Mensal</option>
                 <option value="yearly">Anual</option>
@@ -571,7 +571,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <div>
               <label
                 htmlFor="sub-cat"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Categoria
               </label>
@@ -579,7 +579,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 id="sub-cat"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none"
               >
                 {EXPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -592,7 +592,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <div>
               <label
                 htmlFor="sub-date"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Próxima cobrança
               </label>
@@ -601,7 +601,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 type="date"
                 value={nextBillingDate}
                 onChange={(e) => setNextBillingDate(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-mono text-[#0F172A] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none"
               />
             </div>
           </div>
@@ -610,7 +610,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <div>
               <label
                 htmlFor="sub-source"
-                className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+                className="block text-[13px] font-semibold text-[#334155] mb-2"
               >
                 Forma de pagamento
               </label>
@@ -618,7 +618,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 id="sub-source"
                 value={paymentSource}
                 onChange={(e) => setPaymentSource(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none"
               >
                 <option value="">Não vinculada</option>
                 {cards.map((c) => (
@@ -641,7 +641,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] px-4 py-2 rounded-lg border border-[#E2E8F0] sm:border-transparent text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+              className="min-h-[48px] px-5 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancelar
             </button>
