@@ -82,21 +82,59 @@ export default function App() {
     document.documentElement.classList.remove('dark');
   }, []);
 
-  const refreshData = useCallback(async () => {
-    setLoadingData(true);
+  const refreshData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoadingData(true);
+    }
     try {
       const data = await lumenApi.loadData();
       setState(data);
+    } catch {
+      if (!silent) {
+        throw new Error('Falha ao carregar dados financeiros.');
+      }
     } finally {
-      setLoadingData(false);
+      if (!silent) {
+        setLoadingData(false);
+      }
     }
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let lastSyncAt = Date.now();
+
+    const syncNow = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastSyncAt < 8_000) return;
+      lastSyncAt = now;
+      void refreshData(true);
+    };
+
+    document.addEventListener('visibilitychange', syncNow);
+    window.addEventListener('focus', syncNow);
+    window.addEventListener('online', syncNow);
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
+      }
+    }, 30_000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', syncNow);
+      window.removeEventListener('focus', syncNow);
+      window.removeEventListener('online', syncNow);
+      window.clearInterval(intervalId);
+    };
+  }, [user, refreshData]);
 
   const handleAuthenticated = async (authedUser: AuthUser) => {
     setUser(authedUser);
     setActiveSection('overview');
     setTxCategoryFilter('all');
-    await refreshData();
+    await refreshData(false);
   };
 
   const handleLogout = () => {
