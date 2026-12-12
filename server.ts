@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import http from 'http';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import {
   hashPassword,
   lumenDb,
@@ -12,7 +13,10 @@ import {
   type UserProfile,
 } from './server/db.ts';
 import { LUMEN_SCHEMA_SQL } from './server/schema.ts';
-import { createSupabaseAnonClient } from './server/supabaseConfig.ts';
+import {
+  createSupabaseAnonClient,
+  getSupabaseRuntimeConfig,
+} from './server/supabaseConfig.ts';
 import type {
   Account,
   Budget,
@@ -28,8 +32,27 @@ import {
 } from './src/utils/authValidation.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
-const SESSION_SECRET =
-  process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+function resolveSessionSecret(): string {
+  const explicit = process.env.SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+  const cfg = getSupabaseRuntimeConfig();
+  const seed =
+    cfg.serviceRoleKey ||
+    cfg.dbUrl ||
+    cfg.publishableKey ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL;
+  if (seed) {
+    return crypto
+      .createHash('sha256')
+      .update(`lumen-session-v1:${cfg.url}:${seed}`)
+      .digest('hex');
+  }
+  return crypto.randomBytes(32).toString('hex');
+}
+
+const SESSION_SECRET = resolveSessionSecret();
 
 interface TokenPayload {
   sub: string;
@@ -117,11 +140,29 @@ function getTodayISO(): string {
   ).padStart(2, '0')}`;
 }
 
-async function startServer() {
-  await lumenDb.init();
+let dbInitPromise: Promise<void> | null = null;
+
+async function ensureDbInitialized(): Promise<void> {
+  if (!dbInitPromise) {
+    dbInitPromise = lumenDb.init().catch((err) => {
+      dbInitPromise = null;
+      throw err;
+    });
+  }
+  await dbInitPromise;
+}
+
+export async function createApiApp(): Promise<express.Express> {
+  await ensureDbInitialized();
 
   const app = express();
-  const httpServer = http.createServer(app);
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    const desc = Object.getOwnPropertyDescriptor(req, 'body');
+    if (desc && 'value' in desc && desc.value !== undefined && typeof desc.value === 'object') {
+      (req as Request & { _body?: boolean })._body = true;
+    }
+    next();
+  });
   app.use(express.json({ limit: '1mb' }));
 
   /* ---------------- AUTH ROUTES ---------------- */
@@ -382,6 +423,14 @@ async function startServer() {
               return;
             }
           }
+        }
+
+        if (!supabase && lumenDb.getProvider() === 'isolated_local' && process.env.VERCEL) {
+          res.status(503).json({
+            error:
+              'Variáveis do Supabase não configuradas no Vercel (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e SUPABASE_DB_URL).',
+          });
+          return;
         }
 
         res.status(401).json({ error: 'E-mail ou senha incorretos.' });
@@ -1143,6 +1192,13 @@ async function startServer() {
     res.status(404).json({ error: 'Endpoint da API não encontrado.' });
   });
 
+  return app;
+}
+
+async function startStandaloneServer() {
+  const app = await createApiApp();
+  const httpServer = http.createServer(app);
+
   /* ---------------- VITE / STATIC SERVING ---------------- */
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -1168,7 +1224,14 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Fatal server startup error:', err);
-  process.exit(1);
-});
+const isDirectExecution =
+  !process.env.VERCEL &&
+  Boolean(process.argv[1]) &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isDirectExecution) {
+  startStandaloneServer().catch((err) => {
+    console.error('Fatal server startup error:', err);
+    process.exit(1);
+  });
+}

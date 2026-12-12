@@ -90,7 +90,9 @@ interface UserSupabaseSession {
   refreshToken: string;
 }
 
-const LOCAL_DB_PATH = path.resolve(process.cwd(), '.lumen_server_data.json');
+const LOCAL_DB_PATH = process.env.VERCEL
+  ? '/tmp/.lumen_server_data.json'
+  : path.resolve(process.cwd(), '.lumen_server_data.json');
 
 const AVATAR_COLORS = ['#5C2E14', '#783B17', '#4A2511', '#8C4A1F', '#9A5B25'];
 
@@ -388,8 +390,8 @@ class LumenDatabase {
                 candidate.host === 'localhost' || candidate.host === '127.0.0.1'
                   ? false
                   : { rejectUnauthorized: false },
-              max: 10,
-              connectionTimeoutMillis: 6000,
+              max: process.env.VERCEL ? 3 : 10,
+              connectionTimeoutMillis: process.env.VERCEL ? 4500 : 6000,
             });
             candidatePool.on('error', (err) => {
               console.log('[Lumen DB] Idle Postgres pool notice:', err.message);
@@ -1251,7 +1253,14 @@ class LumenDatabase {
 
   private saveLocal(): void {
     if (!this.localCache) return;
-    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(this.localCache, null, 2), 'utf8');
+    try {
+      fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(this.localCache, null, 2), 'utf8');
+    } catch (err) {
+      console.log(
+        '[Lumen DB] Local cache write skipped:',
+        err instanceof Error ? err.message : String(err)
+      );
+    }
   }
 
   /* ---------------- USERS ---------------- */
