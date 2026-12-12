@@ -18,15 +18,6 @@ export interface LumenState {
   goals: Goal[];
 }
 
-export interface ILumenRepository {
-  load(): LumenState;
-  save(state: LumenState): void;
-  clear(): LumenState;
-}
-
-const LEGACY_STORAGE_KEY = 'lumen_finance_state_v1';
-const STORAGE_KEY = 'lumen_mobills_clean_v2';
-
 export function createEmptyState(): LumenState {
   return {
     accounts: [],
@@ -37,46 +28,6 @@ export function createEmptyState(): LumenState {
     goals: [],
   };
 }
-
-/**
- * Clean local repository starting with ZERO fictional data.
- * Ready to swap for @supabase/supabase-js queries without touching UI components.
- */
-export const lumenRepository: ILumenRepository = {
-  load(): LumenState {
-    try {
-      // Remove legacy dummy seed cache if present
-      if (window.localStorage.getItem(LEGACY_STORAGE_KEY)) {
-        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      }
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return createEmptyState();
-      const parsed = JSON.parse(raw) as Partial<LumenState>;
-      return {
-        accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
-        cards: Array.isArray(parsed.cards) ? parsed.cards : [],
-        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-        subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
-        budgets: Array.isArray(parsed.budgets) ? parsed.budgets : [],
-        goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-      };
-    } catch {
-      return createEmptyState();
-    }
-  },
-  save(state: LumenState): void {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors gracefully
-    }
-  },
-  clear(): LumenState {
-    const empty = createEmptyState();
-    this.save(empty);
-    return empty;
-  },
-};
 
 /**
  * Computes real-time balance for an account from its initial balance + paid transactions.

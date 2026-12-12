@@ -9,37 +9,6 @@ import type {
 } from '../types/lumen';
 import type { LumenState } from './lumenRepository';
 
-export type DatabaseProvider =
-  | 'supabase_postgres'
-  | 'supabase_rest'
-  | 'supabase_auth_only'
-  | 'isolated_local';
-
-export interface SchemaSyncResult {
-  provider: DatabaseProvider;
-  synced: boolean;
-  supabaseAuthConfigured: boolean;
-  supabaseAuthSynced: boolean;
-  tablesReady: boolean;
-  tablesCount: number;
-  syncedRecords: number;
-  projectHost: string | null;
-  syncedAt: string;
-}
-
-export interface SchemaStatusResponse {
-  provider: DatabaseProvider;
-  supabaseConnected: boolean;
-  supabaseAuthConfigured: boolean;
-  supabaseAuthSynced: boolean;
-  hasDbUrlConfigured?: boolean;
-  postgresError?: string | null;
-  lastAuthError?: string | null;
-  tablesReady: boolean;
-  projectHost: string | null;
-  tablesCount: number;
-}
-
 export interface AuthUser {
   id: string;
   name: string;
@@ -114,11 +83,10 @@ export const lumenApi = {
     name: string,
     email: string,
     password: string
-  ): Promise<{ token: string; user: AuthUser; databaseProvider?: DatabaseProvider }> {
+  ): Promise<{ token: string; user: AuthUser }> {
     const res = await apiRequest<{
       token: string;
       user: AuthUser;
-      databaseProvider?: DatabaseProvider;
     }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
@@ -130,11 +98,10 @@ export const lumenApi = {
   async login(
     email: string,
     password: string
-  ): Promise<{ token: string; user: AuthUser; databaseProvider?: DatabaseProvider }> {
+  ): Promise<{ token: string; user: AuthUser }> {
     const res = await apiRequest<{
       token: string;
       user: AuthUser;
-      databaseProvider?: DatabaseProvider;
     }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
@@ -145,8 +112,8 @@ export const lumenApi = {
 
   async updateProfile(
     payload: ProfileUpdatePayload
-  ): Promise<{ user: AuthUser; databaseProvider?: DatabaseProvider }> {
-    return apiRequest<{ user: AuthUser; databaseProvider?: DatabaseProvider }>(
+  ): Promise<{ user: AuthUser }> {
+    return apiRequest<{ user: AuthUser }>(
       '/api/auth/profile',
       {
         method: 'PATCH',
@@ -165,36 +132,6 @@ export const lumenApi = {
   async deleteAccountProfile(): Promise<void> {
     await apiRequest('/api/auth/profile', {
       method: 'DELETE',
-    });
-  },
-
-  async linkSupabaseAuth(
-    password: string
-  ): Promise<{ token: string; user: AuthUser; supabaseAuthSynced: boolean; databaseProvider?: DatabaseProvider }> {
-    const res = await apiRequest<{
-      token: string;
-      user: AuthUser;
-      supabaseAuthSynced: boolean;
-      databaseProvider?: DatabaseProvider;
-    }>('/api/auth/link-supabase', {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    });
-    setAuthToken(res.token);
-    return res;
-  },
-
-  async getSyncStatus(): Promise<SchemaStatusResponse> {
-    return apiRequest<SchemaStatusResponse>('/api/schema/status');
-  },
-
-  async getSchemaSql(): Promise<{ sql: string }> {
-    return apiRequest<{ sql: string }>('/api/schema/sql');
-  },
-
-  async syncSchema(): Promise<SchemaSyncResult> {
-    return apiRequest<SchemaSyncResult>('/api/schema/sync', {
-      method: 'POST',
     });
   },
 

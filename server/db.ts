@@ -425,9 +425,7 @@ class LumenDatabase {
         if (connected) {
           return;
         }
-        console.log(
-          '[Lumen DB] Supabase Auth + isolated store active; see /api/health or Meu Perfil for SQL status.'
-        );
+        console.log('[Lumen DB] Isolated backup store active.');
       }
     }
 
@@ -439,22 +437,20 @@ class LumenDatabase {
           .limit(1);
         if (!error) {
           this.supabaseRestReady = true;
-          console.log('[Lumen DB] Connected to Supabase via Service Role REST API.');
+          console.log('[Lumen DB] Connected via REST API.');
           await this.migrateLocalStoreToSupabase().catch((err) => {
             console.log('[Lumen DB] Background local-to-REST sync notice:', err);
           });
           return;
         }
-        console.log('[Lumen DB] Supabase REST table check notice:', error.message);
+        console.log('[Lumen DB] REST table check notice:', error.message);
       } catch (err) {
-        console.log('[Lumen DB] Supabase REST init notice:', err);
+        console.log('[Lumen DB] REST init notice:', err);
       }
     }
 
     if (cfg.url && cfg.publishableKey) {
-      console.log(
-        `[Lumen DB] Supabase Auth active (${this.getProjectHost()}) via ${cfg.source}; awaiting table schema/DB URL for direct SQL sync.`
-      );
+      console.log('[Lumen DB] External Auth configured via environment variables.');
     }
 
     this.loadLocal();

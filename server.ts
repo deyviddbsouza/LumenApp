@@ -8,11 +8,9 @@ import {
   hashPassword,
   lumenDb,
   toUserMetadataPayload,
-  UUID_REGEX,
   verifyPassword,
   type UserProfile,
 } from './server/db.ts';
-import { LUMEN_SCHEMA_SQL } from './server/schema.ts';
 import {
   createSupabaseAnonClient,
   getSupabaseRuntimeConfig,
@@ -152,10 +150,83 @@ async function ensureDbInitialized(): Promise<void> {
   await dbInitPromise;
 }
 
+function isSensitivePublicRequest(reqPath: string): boolean {
+  let decoded = reqPath;
+  try {
+    decoded = decodeURIComponent(reqPath);
+  } catch {
+    return true;
+  }
+  const normalized = decoded.replace(/\\/g, '/').toLowerCase();
+  if (normalized.includes('..')) return true;
+
+  const segments = normalized.split('/').filter(Boolean);
+  if (
+    segments.some(
+      (seg) =>
+        seg.startsWith('.env') ||
+        seg === '.git' ||
+        seg === '.aistudio' ||
+        seg.startsWith('.lumen_server_data') ||
+        seg.startsWith('.gitignore')
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    normalized.startsWith('/@fs/') &&
+    (normalized.includes('/server') ||
+      normalized.includes('/supabase') ||
+      normalized.includes('/api/') ||
+      normalized.includes('/package.json') ||
+      normalized.includes('/tsconfig.json') ||
+      normalized.includes('/vite.config') ||
+      normalized.includes('/vercel.json') ||
+      normalized.includes('/metadata.json'))
+  ) {
+    return true;
+  }
+
+  if (
+    normalized === '/server.ts' ||
+    normalized === '/server.js' ||
+    normalized === '/server' ||
+    normalized.startsWith('/server/') ||
+    normalized === '/supabase' ||
+    normalized.startsWith('/supabase/') ||
+    normalized === '/api/index.ts' ||
+    normalized === '/api/index.js' ||
+    normalized === '/package.json' ||
+    normalized === '/package-lock.json' ||
+    normalized === '/bun.lock' ||
+    normalized === '/tsconfig.json' ||
+    normalized === '/vite.config.ts' ||
+    normalized === '/vercel.json' ||
+    normalized === '/metadata.json' ||
+    normalized.endsWith('.map')
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export async function createApiApp(): Promise<express.Express> {
   await ensureDbInitialized();
 
   const app = express();
+  app.disable('x-powered-by');
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (isSensitivePublicRequest(req.path)) {
+      res.status(404).end();
+      return;
+    }
+    next();
+  });
+
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const desc = Object.getOwnPropertyDescriptor(req, 'body');
     if (desc && 'value' in desc && desc.value !== undefined && typeof desc.value === 'object') {
@@ -255,9 +326,6 @@ export async function createApiApp(): Promise<express.Express> {
       res.status(201).json({
         token,
         user,
-        databaseProvider: lumenDb.getProvider(),
-        supabaseAuthSynced: UUID_REGEX.test(user.id),
-        lastAuthError: lumenDb.getLastAuthError(),
       });
     } catch (err) {
       console.error('Register error:', err);
@@ -336,7 +404,6 @@ export async function createApiApp(): Promise<express.Express> {
               res.json({
                 token,
                 user: syncedUser,
-                databaseProvider: lumenDb.getProvider(),
               });
               return;
             }
@@ -398,7 +465,6 @@ export async function createApiApp(): Promise<express.Express> {
             res.json({
               token,
               user: profile,
-              databaseProvider: lumenDb.getProvider(),
             });
             return;
           }
@@ -411,14 +477,14 @@ export async function createApiApp(): Promise<express.Express> {
             ) {
               res.status(401).json({
                 error:
-                  'Confirme o seu e-mail no link enviado pelo Supabase antes de entrar.',
+                  'Confirme o seu e-mail no link enviado antes de entrar.',
               });
               return;
             }
             if (msg.includes('rate limit') || msg.includes('too many')) {
               res.status(429).json({
                 error:
-                  'Muitas tentativas seguidas no Supabase Auth. Aguarde alguns instantes e tente novamente.',
+                  'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.',
               });
               return;
             }
@@ -428,7 +494,7 @@ export async function createApiApp(): Promise<express.Express> {
         if (!supabase && lumenDb.getProvider() === 'isolated_local' && process.env.VERCEL) {
           res.status(503).json({
             error:
-              'Variáveis do Supabase não configuradas no Vercel (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e SUPABASE_DB_URL).',
+              'Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.',
           });
           return;
         }
@@ -529,7 +595,6 @@ export async function createApiApp(): Promise<express.Express> {
       res.json({
         token,
         user,
-        databaseProvider: lumenDb.getProvider(),
       });
     } catch (err) {
       console.error('Login error:', err);
@@ -545,7 +610,6 @@ export async function createApiApp(): Promise<express.Express> {
     }
     res.json({
       user,
-      databaseProvider: lumenDb.getProvider(),
     });
   });
 
@@ -627,7 +691,6 @@ export async function createApiApp(): Promise<express.Express> {
       }
       res.json({
         user: updated,
-        databaseProvider: lumenDb.getProvider(),
       });
     } catch (err) {
       console.error('Update profile error:', err);
@@ -657,123 +720,10 @@ export async function createApiApp(): Promise<express.Express> {
         hashPassword(newPassword),
         newPassword
       );
-      res.json({ ok: true, databaseProvider: lumenDb.getProvider() });
+      res.json({ ok: true });
     } catch (err) {
       console.error('Change password error:', err);
       res.status(500).json({ error: 'Erro ao alterar senha.' });
-    }
-  });
-
-  app.post('/api/auth/link-supabase', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const { password } = req.body ?? {};
-      if (!isNonEmptyString(password)) {
-        res.status(400).json({ error: 'Informe sua senha atual para vincular ao Supabase Auth.' });
-        return;
-      }
-      const stored = await lumenDb.findUserWithHashById(req.userId!);
-      if (!stored || !verifyPassword(password, stored.passwordHash)) {
-        res.status(401).json({ error: 'Senha atual incorreta.' });
-        return;
-      }
-
-      const supabase = createSupabaseAnonClient();
-      if (!supabase) {
-        res.status(400).json({ error: 'Configuração do Supabase Auth não encontrada.' });
-        return;
-      }
-
-      let authUser = null;
-      let authSession = null;
-
-      const { data: signInData, error: signInErr } =
-        await supabase.auth.signInWithPassword({
-          email: stored.email,
-          password,
-        });
-
-      if (!signInErr && signInData.user) {
-        authUser = signInData.user;
-        authSession = signInData.session;
-      } else if (signInErr?.message?.toLowerCase().includes('email not confirmed')) {
-        res.status(400).json({
-          error:
-            'Este e-mail já foi criado no Supabase Auth e aguarda confirmação no link enviado para sua caixa de entrada.',
-        });
-        return;
-      } else {
-        const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
-          email: stored.email,
-          password,
-          options: {
-            data: toUserMetadataPayload(stored),
-          },
-        });
-        if (signUpErr) {
-          lumenDb.setLastAuthError(signUpErr.message);
-          res.status(400).json({
-            error: `O Supabase Auth recusou o cadastro: ${signUpErr.message}`,
-          });
-          return;
-        }
-        if (signUpData.user) {
-          authUser = signUpData.user;
-          authSession = signUpData.session;
-        }
-      }
-
-      if (!authUser?.id) {
-        res.status(400).json({ error: 'Não foi possível obter o ID do usuário no Supabase Auth.' });
-        return;
-      }
-
-      lumenDb.setLastAuthError(null);
-      let finalUser: UserProfile = {
-        id: stored.id,
-        name: stored.name,
-        email: stored.email,
-        avatarColor: stored.avatarColor,
-        phone: stored.phone,
-        city: stored.city,
-        occupation: stored.occupation,
-        birthDate: stored.birthDate,
-        monthlyIncomeCents: stored.monthlyIncomeCents ?? null,
-        bio: stored.bio,
-        customFields: stored.customFields ?? [],
-        createdAt: stored.createdAt,
-        updatedAt: stored.updatedAt,
-      };
-
-      if (authUser.id !== stored.id) {
-        const rekeyed = await lumenDb.rekeyLocalUserId(stored.id, authUser.id);
-        if (rekeyed) {
-          finalUser = rekeyed;
-        }
-      }
-
-      if (authSession?.access_token) {
-        lumenDb.setUserSupabaseSession(
-          finalUser.id,
-          authSession.access_token,
-          authSession.refresh_token ?? ''
-        );
-      }
-
-      const token = signToken({
-        sub: finalUser.id,
-        email: finalUser.email,
-        exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
-      });
-
-      res.json({
-        token,
-        user: finalUser,
-        supabaseAuthSynced: true,
-        databaseProvider: lumenDb.getProvider(),
-      });
-    } catch (err) {
-      console.error('Link Supabase error:', err);
-      res.status(500).json({ error: 'Erro ao vincular conta ao Supabase Auth.' });
     }
   });
 
@@ -787,57 +737,12 @@ export async function createApiApp(): Promise<express.Express> {
     }
   });
 
-  /* ---------------- HEALTH & SCHEMA STATUS ---------------- */
-  app.get('/api/health', async (_req: Request, res: Response) => {
-    const [tablesReady, counts] = await Promise.all([
-      lumenDb.checkSupabaseTablesReady(),
-      lumenDb.getRowCountDiagnostics(),
-    ]);
+  /* ---------------- HEALTH CHECK ---------------- */
+  app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       ok: true,
-      provider: lumenDb.getProvider(),
-      supabaseAuthConfigured: lumenDb.isSupabaseAuthConfigured(),
-      hasDbUrlConfigured: lumenDb.hasDbUrlConfigured(),
-      postgresActive: lumenDb.isPostgresActive(),
-      postgresError: lumenDb.getLastPostgresError(),
-      lastAuthError: lumenDb.getLastAuthError(),
-      tablesReady,
-      projectHost: lumenDb.getProjectHost(),
-      ...counts,
+      status: 'healthy',
     });
-  });
-
-  app.get('/api/schema/status', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const [tablesReady, supabaseAuthSynced] = await Promise.all([
-      lumenDb.checkSupabaseTablesReady(req.userId!),
-      lumenDb.isUserInAuthUsers(req.userId!),
-    ]);
-    res.json({
-      provider: lumenDb.getProvider(),
-      supabaseConnected: lumenDb.isSupabaseActive(),
-      supabaseAuthConfigured: lumenDb.isSupabaseAuthConfigured(),
-      supabaseAuthSynced,
-      hasDbUrlConfigured: lumenDb.hasDbUrlConfigured(),
-      postgresError: lumenDb.getLastPostgresError(),
-      lastAuthError: lumenDb.getLastAuthError(),
-      tablesReady,
-      projectHost: lumenDb.getProjectHost(),
-      tablesCount: 7,
-    });
-  });
-
-  app.get('/api/schema/sql', requireAuth, async (_req: AuthenticatedRequest, res: Response) => {
-    res.json({ sql: LUMEN_SCHEMA_SQL });
-  });
-
-  app.post('/api/schema/sync', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const result = await lumenDb.syncSchema(req.userId!);
-      res.json(result);
-    } catch (err) {
-      console.error('Schema sync error:', err);
-      res.status(500).json({ error: 'Falha ao sincronizar tabelas e dados no Supabase.' });
-    }
   });
 
   /* ---------------- ISOLATED FINANCIAL DATA ---------------- */
