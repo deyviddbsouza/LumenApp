@@ -13,6 +13,8 @@ import {
   CreditCard as CardIcon,
   Landmark,
   Pencil,
+  ReceiptText,
+  Scale,
   Plus,
   Trash2,
   UserCircle,
@@ -28,12 +30,12 @@ import type {
 import type { AuthUser } from '../../data/apiClient';
 import {
   getAccountBalanceCents,
+  getBudgetSpentCents,
   getCardOpenInvoiceCents,
   type LumenState,
 } from '../../data/lumenRepository';
 import { formatBRL, formatDateBR, formatMonthLabel } from '../../utils/formatters';
 import { LumenOrb } from '../LumenOrb';
-import { CashflowChart } from '../CashflowChart';
 import { QuickEntryBar } from '../QuickEntryBar';
 import { CategoryDonutChart } from '../CategoryDonutChart';
 
@@ -61,11 +63,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   user,
   state,
   selectedMonth,
-  projection,
-  horizonDays,
   privacyHidden,
   onTogglePrivacy,
-  onHorizonChange,
   onQuickCommit,
   onNavigate,
   onFilterByCategory,
@@ -410,46 +409,192 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         onRequireAccount={onOpenNewAccount}
       />
 
-      {/* Middle Row: Donut Breakdown + Cashflow Projection */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-        <section className="lg:col-span-5 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs">
-          <CategoryDonutChart
-            transactions={monthTransactions}
-            onAddExpense={() => onOpenNewTransaction('expense')}
-            onSelectCategory={onFilterByCategory}
-            privacyHidden={privacyHidden}
-          />
-        </section>
+      {/* Despesas por categoria */}
+      <section className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+        <CategoryDonutChart
+          transactions={monthTransactions}
+          onAddExpense={() => onOpenNewTransaction('expense')}
+          onSelectCategory={onFilterByCategory}
+          privacyHidden={privacyHidden}
+        />
+      </section>
 
-        <section className="lg:col-span-7 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs flex flex-col justify-between">
-          <CashflowChart
-            points={projection}
-            horizonDays={horizonDays}
-            onHorizonChange={onHorizonChange}
-            privacyHidden={privacyHidden}
-          />
-          <div className="mt-3 sm:mt-4 pt-3.5 sm:pt-4 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#64748B]">
-            <span>
-              Saldo em {horizonDays} dias:{' '}
-              <strong className="font-mono tabular-nums text-[#0F172A]">
-                {mask(
-                  projection.length > 0
-                    ? formatBRL(projection[projection.length - 1].balanceCents)
-                    : formatBRL(totalBalanceCents)
-                )}
-              </strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('budgets')}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A] hover:underline cursor-pointer"
-            >
-              <span>Orçamentos e Metas</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </section>
-      </div>
+      {/* Planejamento mensal */}
+      <section>
+        <div className="flex items-center justify-between px-1 mb-2.5">
+          <h2 className="text-sm font-semibold text-[#475569]">
+            Planejamento mensal
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('budgets')}
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B45309] hover:underline cursor-pointer"
+          >
+            Ver planejamento
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+          {state.budgets.length === 0 ? (
+            <div className="text-center py-3">
+              <ReceiptText
+                className="h-10 w-10 text-[#0F172A] mx-auto mb-3"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-[#0F172A] max-w-sm mx-auto">
+                Você ainda não possui um planejamento definido para este mês.
+              </p>
+              <p className="mt-2 text-xs text-[#64748B]">
+                Defina limites por categoria e acompanhe seus gastos de perto.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigate('budgets')}
+                className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+              >
+                Definir novo planejamento
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {state.budgets.slice(0, 4).map((budget) => {
+                const spent = getBudgetSpentCents(
+                  budget.category,
+                  selectedMonth,
+                  state.transactions
+                );
+                const ratio =
+                  budget.limitCents > 0
+                    ? Math.min(1, spent / budget.limitCents)
+                    : 0;
+                const over = spent > budget.limitCents;
+                return (
+                  <button
+                    key={budget.id}
+                    type="button"
+                    onClick={() => onNavigate('budgets')}
+                    className="w-full text-left cursor-pointer"
+                  >
+                    <span className="flex items-center justify-between gap-3 text-sm">
+                      <span className="font-semibold text-[#0F172A] truncate">
+                        {budget.category}
+                      </span>
+                      <span className="font-mono tabular-nums text-xs text-[#64748B] shrink-0">
+                        <span
+                          className={
+                            over
+                              ? 'font-bold text-rose-600'
+                              : 'font-bold text-[#0F172A]'
+                          }
+                        >
+                          {mask(formatBRL(spent))}
+                        </span>{' '}
+                        de {mask(formatBRL(budget.limitCents))}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
+                      <span
+                        className={`block h-full rounded-full ${
+                          over ? 'bg-rose-500' : 'bg-amber-400'
+                        }`}
+                        style={{ width: `${Math.round(ratio * 100)}%` }}
+                      />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Balanço mensal */}
+      <section>
+        <div className="flex items-center justify-between px-1 mb-2.5">
+          <h2 className="text-sm font-semibold text-[#475569]">
+            Balanço mensal
+          </h2>
+          <span className="text-xs text-[#64748B]">
+            {formatMonthLabel(selectedMonth)}
+          </span>
+        </div>
+        <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+          {monthIncomeCents === 0 && monthExpenseCents === 0 ? (
+            <div className="text-center py-3">
+              <Scale
+                className="h-10 w-10 text-[#0F172A] mx-auto mb-3"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-[#0F172A] max-w-sm mx-auto">
+                Nenhuma movimentação neste mês ainda.
+              </p>
+              <p className="mt-2 text-xs text-[#64748B]">
+                Lance suas receitas e despesas para ver o balanço do mês.
+              </p>
+              <button
+                type="button"
+                onClick={() => onOpenNewTransaction('expense')}
+                className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+              >
+                Novo lançamento
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {[
+                {
+                  label: 'Receitas',
+                  cents: monthIncomeCents,
+                  bar: 'bg-emerald-500',
+                  text: 'text-emerald-600',
+                },
+                {
+                  label: 'Despesas',
+                  cents: monthExpenseCents,
+                  bar: 'bg-rose-500',
+                  text: 'text-rose-600',
+                },
+              ].map((row) => {
+                const max = Math.max(monthIncomeCents, monthExpenseCents, 1);
+                return (
+                  <div key={row.label}>
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="font-semibold text-[#0F172A]">
+                        {row.label}
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums font-bold ${row.text}`}
+                      >
+                        {mask(formatBRL(row.cents))}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${row.bar}`}
+                        style={{
+                          width: `${Math.round((row.cents / max) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="pt-4 border-t border-[#F1F5F9] flex items-center justify-between">
+                <span className="text-sm font-semibold text-[#0F172A]">
+                  Resultado do mês
+                </span>
+                <span
+                  className={`font-mono tabular-nums text-base font-bold ${
+                    monthNetCents >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                  }`}
+                >
+                  {mask(formatBRL(monthNetCents, true))}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Bottom Row: Month Ledger + Núcleo Lumen & Pendências */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
