@@ -5,6 +5,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Scale,
   Trash2,
 } from 'lucide-react';
 import {
@@ -13,7 +14,12 @@ import {
   type LumenState,
 } from '../../data/lumenRepository';
 import type { Account, CreditCard, Subscription } from '../../types/lumen';
-import { formatBRL, formatFullDateBR } from '../../utils/formatters';
+import {
+  formatBRL,
+  formatCentsToInput,
+  formatFullDateBR,
+  parseBRLInputToCents,
+} from '../../utils/formatters';
 
 interface AccountsAndCardsViewProps {
   state: LumenState;
@@ -21,6 +27,7 @@ interface AccountsAndCardsViewProps {
   onAddAccount: () => void;
   onEditAccount: (acc: Account) => void;
   onDeleteAccount: (id: string) => void;
+  onAdjustAccountBalance: (acc: Account, targetBalanceCents: number) => Promise<void>;
   onAddCard: () => void;
   onEditCard: (card: CreditCard) => void;
   onDeleteCard: (id: string) => void;
@@ -44,6 +51,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   onAddAccount,
   onEditAccount,
   onDeleteAccount,
+  onAdjustAccountBalance,
   onAddCard,
   onEditCard,
   onDeleteCard,
@@ -54,6 +62,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   onDeleteSubscription,
 }) => {
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
+  const [adjustingAccount, setAdjustingAccount] = useState<Account | null>(null);
+  const [targetBalanceInput, setTargetBalanceInput] = useState('');
+  const [adjustError, setAdjustError] = useState<string | null>(null);
+  const [adjustSaving, setAdjustSaving] = useState(false);
   const [payAccountId, setPayAccountId] = useState<string>('');
 
   const totalAccountsCents = state.accounts.reduce(
@@ -169,6 +181,18 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         ? acc.yieldLabel
                         : `Saldo inicial: ${mask(formatBRL(acc.initialBalanceCents))}`}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdjustingAccount(acc);
+                        setTargetBalanceInput(formatCentsToInput(balanceCents));
+                        setAdjustError(null);
+                      }}
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] px-2.5 py-1.5 text-[11px] font-semibold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+                    >
+                      <Scale className="h-3 w-3" aria-hidden="true" />
+                      Ajustar saldo
+                    </button>
                   </div>
                 </div>
               );
@@ -482,6 +506,82 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           </div>
         )}
       </section>
+
+      {adjustingAccount && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Ajustar saldo de ${adjustingAccount.name}`}
+          onClick={() => setAdjustingAccount(null)}
+        >
+          <div
+            className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-base font-bold text-[#0F172A]">
+              Ajustar saldo
+            </h3>
+            <p className="mt-1 text-xs text-[#64748B]">
+              {adjustingAccount.name} · saldo atual no Lumen:{' '}
+              <span className="font-mono font-semibold text-[#0F172A]">
+                {formatBRL(
+                  getAccountBalanceCents(adjustingAccount, state.transactions)
+                )}
+              </span>
+            </p>
+            <p className="mt-2 text-xs text-[#64748B]">
+              Informe o saldo real que está no banco agora. O Lumen corrige a
+              diferença sem apagar nenhum lançamento.
+            </p>
+            <label className="mt-4 block text-xs font-semibold text-[#334155]">
+              Saldo real (R$)
+              <input
+                value={targetBalanceInput}
+                onChange={(e) => setTargetBalanceInput(e.target.value)}
+                inputMode="decimal"
+                placeholder="2.130,78"
+                className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm font-mono text-[#0F172A] outline-none focus:border-amber-400"
+              />
+            </label>
+            {adjustError && (
+              <p className="mt-2 text-xs font-medium text-rose-700">{adjustError}</p>
+            )}
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAdjustingAccount(null)}
+                className="flex-1 rounded-lg border border-[#E2E8F0] px-4 py-2.5 text-xs font-semibold text-[#334155] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={adjustSaving}
+                onClick={async () => {
+                  const target = parseBRLInputToCents(targetBalanceInput);
+                  if (target === null) {
+                    setAdjustError('Informe um valor válido, ex.: 2.130,78.');
+                    return;
+                  }
+                  setAdjustSaving(true);
+                  try {
+                    await onAdjustAccountBalance(adjustingAccount, target);
+                    setAdjustingAccount(null);
+                  } catch {
+                    setAdjustError('Não foi possível ajustar. Tente novamente.');
+                  } finally {
+                    setAdjustSaving(false);
+                  }
+                }}
+                className="flex-1 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+              >
+                {adjustSaving ? 'Ajustando...' : 'Ajustar saldo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

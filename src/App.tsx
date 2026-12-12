@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   buildCashflowProjection,
   createEmptyState,
+  getAccountBalanceCents,
   type LumenState,
 } from './data/lumenRepository';
 import { lumenApi, setAuthToken, type AuthUser } from './data/apiClient';
@@ -294,6 +295,20 @@ export default function App() {
     }));
   };
 
+  const handleAdjustAccountBalance = async (
+    acc: Account,
+    targetBalanceCents: number
+  ) => {
+    const currentBalanceCents = getAccountBalanceCents(acc, state.transactions);
+    const deltaCents = targetBalanceCents - currentBalanceCents;
+    if (deltaCents === 0) return;
+    const { id, ...rest } = acc;
+    await handleSaveAccount(
+      { ...rest, initialBalanceCents: acc.initialBalanceCents + deltaCents },
+      id
+    );
+  };
+
   const handleDeleteAccount = async (accId: string) => {
     await lumenApi.deleteAccount(accId);
     setState((prev) => ({
@@ -568,6 +583,7 @@ export default function App() {
                     setAccountModalOpen(true);
                   }}
                   onDeleteAccount={handleDeleteAccount}
+                  onAdjustAccountBalance={handleAdjustAccountBalance}
                   onAddCard={() => {
                     setEditingCard(null);
                     setCardModalOpen(true);
