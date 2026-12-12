@@ -75,9 +75,9 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Bank Accounts Section */}
-      <section className="space-y-4">
+      <section className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-[#2B170C]">
@@ -93,7 +93,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           <button
             type="button"
             onClick={onAddAccount}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Nova conta</span>
@@ -101,7 +101,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         </div>
 
         {state.accounts.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#D6C7B8] bg-white p-8 text-center">
+          <div className="rounded-xl border border-dashed border-[#D6C7B8] bg-white p-6 sm:p-8 text-center">
             <Landmark className="h-6 w-6 text-[#8C6D56] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#3E2B1E]">
               Nenhuma conta cadastrada
@@ -112,20 +112,20 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             <button
               type="button"
               onClick={onAddAccount}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-4 py-2.5 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Criar primeira conta</span>
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
             {state.accounts.map((acc) => {
               const balanceCents = getAccountBalanceCents(acc, state.transactions);
               return (
                 <div
                   key={acc.id}
-                  className="rounded-xl border border-[#E6DDD3] bg-white p-5 flex flex-col justify-between gap-4 shadow-2xs hover:border-[#5C2E14]/45 transition-all"
+                  className="rounded-xl border border-[#E6DDD3] bg-white p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4 shadow-2xs hover:border-[#5C2E14]/45 transition-all"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -141,7 +141,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onEditAccount(acc)}
                         aria-label={`Editar ${acc.name}`}
-                        className="p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -149,7 +149,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteAccount(acc.id)}
                         aria-label={`Excluir ${acc.name}`}
-                        className="p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -158,7 +158,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
                   <div>
                     <p
-                      className={`font-mono tabular-nums text-xl font-bold ${
+                      className={`font-mono tabular-nums text-lg sm:text-xl font-bold truncate ${
                         balanceCents >= 0 ? 'text-[#2B170C]' : 'text-rose-700'
                       }`}
                     >
@@ -178,7 +178,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       </section>
 
       {/* Credit Cards Section */}
-      <section className="space-y-4">
+      <section className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-[#2B170C]">
@@ -191,7 +191,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           <button
             type="button"
             onClick={onAddCard}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Novo cartão</span>
@@ -199,7 +199,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         </div>
 
         {state.cards.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#D6C7B8] bg-white p-8 text-center">
+          <div className="rounded-xl border border-dashed border-[#D6C7B8] bg-white p-6 sm:p-8 text-center">
             <CardIcon className="h-6 w-6 text-[#8C6D56] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#3E2B1E]">
               Nenhum cartão de crédito cadastrado
@@ -210,14 +210,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             <button
               type="button"
               onClick={onAddCard}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-4 py-2.5 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Adicionar cartão</span>
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
             {state.cards.map((card) => {
               const openInvoiceCents = getCardOpenInvoiceCents(card, state.transactions);
               const utilization = Math.min(
@@ -232,24 +232,24 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                   className="rounded-2xl border border-[#E6DDD3] bg-white overflow-hidden shadow-2xs"
                 >
                   {/* Visual Banking Brown Card Face */}
-                  <div className="bg-gradient-to-br from-[#3E1E0C] via-[#5C2E14] to-[#783B17] text-white p-5 flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-xs text-[#E9C9A1]">
+                  <div className="bg-gradient-to-br from-[#3E1E0C] via-[#5C2E14] to-[#783B17] text-white p-4 sm:p-5 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs text-[#E9C9A1] truncate">
                         {card.issuer} · {card.network}
                       </p>
-                      <h3 className="mt-0.5 font-display text-lg font-bold">
+                      <h3 className="mt-0.5 font-display text-base sm:text-lg font-bold truncate">
                         {card.name}
                       </h3>
                       <p className="mt-2 font-mono text-xs tracking-widest text-[#F2C88A]">
                         •••• •••• •••• {card.lastFour}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => onEditCard(card)}
                         aria-label={`Editar cartão ${card.name}`}
-                        className="p-1.5 rounded-md text-[#E9C9A1] hover:text-white hover:bg-white/15 cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#E9C9A1] hover:text-white hover:bg-white/15 cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -257,35 +257,35 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteCard(card.id)}
                         aria-label={`Excluir cartão ${card.name}`}
-                        className="p-1.5 rounded-md text-[#E9C9A1] hover:text-rose-200 hover:bg-white/15 cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#E9C9A1] hover:text-rose-200 hover:bg-white/15 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
 
-                  <div className="p-6 space-y-5">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
+                  <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                      <div className="min-w-0">
                         <span className="text-xs text-[#7A5E4B] block">
                           Fatura em Aberto
                         </span>
-                        <span className="mt-1 font-mono tabular-nums text-2xl font-bold text-[#2B170C] block">
+                        <span className="mt-1 font-mono tabular-nums text-lg sm:text-2xl font-bold text-[#2B170C] block truncate">
                           {mask(formatBRL(openInvoiceCents))}
                         </span>
                       </div>
-                      <div className="text-right">
+                      <div className="min-w-0 text-right">
                         <span className="text-xs text-[#7A5E4B] block">
                           Limite Disponível
                         </span>
-                        <span className="mt-1 font-mono tabular-nums text-base font-semibold text-emerald-700 block">
+                        <span className="mt-1 font-mono tabular-nums text-sm sm:text-base font-semibold text-emerald-700 block truncate">
                           {mask(formatBRL(availableCents))}
                         </span>
                       </div>
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between text-xs text-[#7A5E4B] mb-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7A5E4B] mb-1.5">
                         <span>Uso do limite ({utilization}%)</span>
                         <span className="font-mono tabular-nums">
                           Limite: {mask(formatBRL(card.limitCents))}
@@ -301,18 +301,18 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-[#EFE7DE] flex flex-wrap items-center justify-between gap-3">
+                    <div className="pt-4 border-t border-[#EFE7DE] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <span className="text-xs text-[#7A5E4B]">
                         Fecha dia {card.closingDay} · Vence dia {card.dueDay}
                       </span>
 
                       {payingCardId === card.id ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                           <select
                             value={payAccountId || state.accounts[0]?.id || ''}
                             onChange={(e) => setPayAccountId(e.target.value)}
                             aria-label="Selecionar conta pagadora"
-                            className="rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-2.5 py-1.5 text-xs text-[#231710]"
+                            className="w-full sm:w-auto rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-2.5 py-2 text-xs text-[#231710]"
                           >
                             {state.accounts.map((a) => (
                               <option key={a.id} value={a.id}>
@@ -320,26 +320,28 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                               </option>
                             ))}
                           </select>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const accId = payAccountId || state.accounts[0]?.id;
-                              if (accId) {
-                                onPayCardInvoice(card.id, accId);
-                              }
-                              setPayingCardId(null);
-                            }}
-                            className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                          >
-                            Confirmar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPayingCardId(null)}
-                            className="text-xs text-[#7A5E4B] hover:text-[#231710] cursor-pointer"
-                          >
-                            Cancelar
-                          </button>
+                          <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const accId = payAccountId || state.accounts[0]?.id;
+                                if (accId) {
+                                  onPayCardInvoice(card.id, accId);
+                                }
+                                setPayingCardId(null);
+                              }}
+                              className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                            >
+                              Confirmar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPayingCardId(null)}
+                              className="rounded-lg border border-[#E2D6C8] px-3 py-2 text-xs text-[#7A5E4B] hover:text-[#231710] cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
                         </div>
                       ) : (
                         <button
@@ -349,7 +351,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                             setPayAccountId(state.accounts[0]?.id ?? '');
                             setPayingCardId(card.id);
                           }}
-                          className="rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-40 px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                          className="w-full sm:w-auto min-h-[38px] rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-40 px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                         >
                           {openInvoiceCents === 0
                             ? 'Sem fatura aberta'
@@ -369,7 +371,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
       {/* Subscriptions Section */}
       <section className="rounded-xl border border-[#E6DDD3] bg-white overflow-hidden shadow-2xs">
-        <div className="p-6 border-b border-[#EFE7DE] flex flex-wrap items-center justify-between gap-4">
+        <div className="p-4 sm:p-6 border-b border-[#EFE7DE] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div>
             <h2 className="font-display text-base font-bold text-[#2B170C]">
               Assinaturas e Recorrências
@@ -385,7 +387,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           <button
             type="button"
             onClick={onAddSubscription}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5 text-[#5C2E14]" aria-hidden="true" />
             <span>Nova assinatura</span>
@@ -416,17 +418,17 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               return (
                 <div
                   key={sub.id}
-                  className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 hover:bg-[#FAF7F3] transition-colors"
+                  className="px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-[#FAF7F3] transition-colors"
                 >
                   <div className="min-w-0">
                     <p
-                      className={`text-sm font-semibold ${
+                      className={`text-sm font-semibold truncate ${
                         isActive ? 'text-[#231710]' : 'text-[#A38F7E] line-through'
                       }`}
                     >
                       {sub.name}
                     </p>
-                    <p className="text-xs text-[#7A5E4B]">
+                    <p className="text-xs text-[#7A5E4B] truncate">
                       {sub.category} ·{' '}
                       {card
                         ? `${card.issuer} ${card.name}`
@@ -437,40 +439,42 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 shrink-0">
                     <span className="font-mono tabular-nums text-sm font-semibold text-[#231710]">
                       {mask(formatBRL(sub.amountCents))}/
                       {sub.billingCycle === 'yearly' ? 'ano' : 'mês'}
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={() => onToggleSubscription(sub.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        isActive
-                          ? 'border border-[#DDD1C4] text-[#5C4636] hover:border-amber-600/50'
-                          : 'bg-emerald-700 hover:bg-emerald-600 text-white'
-                      }`}
-                    >
-                      {isActive ? 'Pausar' : 'Reativar'}
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onToggleSubscription(sub.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isActive
+                            ? 'border border-[#DDD1C4] text-[#5C4636] hover:border-amber-600/50'
+                            : 'bg-emerald-700 hover:bg-emerald-600 text-white'
+                        }`}
+                      >
+                        {isActive ? 'Pausar' : 'Reativar'}
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onEditSubscription(sub)}
-                      aria-label={`Editar ${sub.name}`}
-                      className="p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteSubscription(sub.id)}
-                      aria-label={`Excluir ${sub.name}`}
-                      className="p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onEditSubscription(sub)}
+                        aria-label={`Editar ${sub.name}`}
+                        className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSubscription(sub.id)}
+                        aria-label={`Excluir ${sub.name}`}
+                        className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

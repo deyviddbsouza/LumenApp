@@ -83,9 +83,9 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
           </button>
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row items-center gap-6 my-auto">
-          <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
-            <svg viewBox="0 0 180 180" className="w-44 h-44 -rotate-90">
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 sm:gap-6 my-auto">
+          <div className="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 180 180" className="w-36 h-36 sm:w-44 sm:h-44 -rotate-90">
               <circle
                 cx="90"
                 cy="90"
@@ -126,7 +126,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
               <span className="text-[11px] text-[#7A5E4B] truncate max-w-full">
                 {activeSlice ? activeSlice.category : 'Total'}
               </span>
-              <span className="font-mono tabular-nums text-sm font-bold text-[#2B170C]">
+              <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-[#2B170C]">
                 {privacyHidden
                   ? '••••••'
                   : formatBRL(activeSlice ? activeSlice.amountCents : totalCents)}
@@ -134,7 +134,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             </div>
           </div>
 
-          <div className="w-full flex-1 space-y-2 max-h-52 overflow-y-auto pr-1">
+          <div className="w-full flex-1 space-y-1.5 max-h-52 overflow-y-auto pr-1">
             {slices.map((slice) => (
               <button
                 key={slice.category}
@@ -142,7 +142,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 onMouseEnter={() => setHoveredCat(slice.category)}
                 onMouseLeave={() => setHoveredCat(null)}
                 onClick={() => onSelectCategory?.(slice.category)}
-                className="w-full flex items-center justify-between gap-3 text-xs py-1.5 px-2 rounded-lg hover:bg-[#FAF6F1] transition-colors cursor-pointer text-left"
+                className="w-full flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#FAF6F1] transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -153,7 +153,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                     {slice.category}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 shrink-0 font-mono tabular-nums">
+                <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
                   <span className="text-[#8C715E]">
                     {Math.round(slice.ratio * 100)}%
                   </span>

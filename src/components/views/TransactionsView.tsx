@@ -126,12 +126,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Toolbar */}
-      <div className="rounded-xl border border-[#E6DDD3] bg-white p-4 shadow-2xs flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 flex-1">
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
+      <div className="rounded-xl border border-[#E6DDD3] bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+            <div className="relative w-full sm:max-w-xs">
               <Search
                 className="h-4 w-4 text-[#8C6D56] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
@@ -142,46 +142,48 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar transação..."
                 aria-label="Buscar transação"
-                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                className="w-full min-h-[40px] rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
               />
             </div>
 
-            <div
-              className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F5EFE8] border border-[#E6DDD3]"
-              role="group"
-              aria-label="Filtrar por tipo"
-            >
-              {(
-                [
-                  { id: 'all', label: 'Todas' },
-                  { id: 'income', label: 'Receitas' },
-                  { id: 'expense', label: 'Despesas' },
-                  { id: 'transfer', label: 'Transf.' },
-                  { id: 'pending', label: 'Pendentes' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilterMode(tab.id)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    filterMode === tab.id
-                      ? 'bg-[#5C2E14] text-white shadow-xs'
-                      : 'text-[#6B5444] hover:text-[#2B170C]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="overflow-x-auto no-scrollbar max-w-full">
+              <div
+                className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F5EFE8] border border-[#E6DDD3]"
+                role="group"
+                aria-label="Filtrar por tipo"
+              >
+                {(
+                  [
+                    { id: 'all', label: 'Todas' },
+                    { id: 'income', label: 'Receitas' },
+                    { id: 'expense', label: 'Despesas' },
+                    { id: 'transfer', label: 'Transf.' },
+                    { id: 'pending', label: 'Pendentes' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilterMode(tab.id)}
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      filterMode === tab.id
+                        ? 'bg-[#5C2E14] text-white shadow-xs'
+                        : 'text-[#6B5444] hover:text-[#2B170C]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleExportCsv}
               disabled={filtered.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] disabled:opacity-40 px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] disabled:opacity-40 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               <Download className="h-3.5 w-3.5 text-[#5C2E14]" aria-hidden="true" />
               <span>Exportar CSV</span>
@@ -189,7 +191,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               type="button"
               onClick={onAddTransaction}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3 sm:px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Nova transação</span>
@@ -197,12 +199,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 pt-0.5">
           <select
             value={categoryFilter}
             onChange={(e) => onCategoryFilterChange(e.target.value)}
             aria-label="Filtrar por categoria"
-            className="rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-1.5 text-xs font-medium text-[#3E2B1E] focus:outline-none"
+            className="w-full sm:w-auto min-h-[38px] rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-1.5 text-xs font-medium text-[#3E2B1E] focus:outline-none"
           >
             <option value="all">Todas as categorias</option>
             {ALL_CATEGORIES.map((cat) => (
@@ -216,7 +218,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             value={accountFilter}
             onChange={(e) => setAccountFilter(e.target.value)}
             aria-label="Filtrar por conta ou cartão"
-            className="rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-1.5 text-xs font-medium text-[#3E2B1E] focus:outline-none"
+            className="w-full sm:w-auto min-h-[38px] rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-1.5 text-xs font-medium text-[#3E2B1E] focus:outline-none"
           >
             <option value="all">Todas contas e cartões</option>
             {state.accounts.map((acc) => (
@@ -234,7 +236,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <button
             type="button"
             onClick={() => setAllMonths((v) => !v)}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`w-full sm:w-auto min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               allMonths
                 ? 'border-[#5C2E14] bg-[#5C2E14]/10 text-[#5C2E14]'
                 : 'border-[#DDD1C4] text-[#5C4636] hover:bg-[#FAF7F3]'
@@ -247,7 +249,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               type="button"
               onClick={() => onCategoryFilterChange('all')}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#5C2E14] text-white px-2.5 py-1.5 text-xs font-medium cursor-pointer"
+              className="w-full sm:w-auto min-h-[38px] inline-flex items-center justify-center gap-1 rounded-lg bg-[#5C2E14] text-white px-2.5 py-1.5 text-xs font-medium cursor-pointer"
             >
               <span>Categoria: {categoryFilter}</span>
               <X className="h-3 w-3" aria-hidden="true" />
@@ -257,20 +259,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-[#E6DDD3] bg-white px-5 py-3.5 flex items-center justify-between shadow-2xs">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="rounded-xl border border-[#E6DDD3] bg-white px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#7A5E4B]">Receitas no filtro</span>
           <span className="font-mono tabular-nums text-sm font-bold text-emerald-700">
             {mask(formatBRL(totals.income, true))}
           </span>
         </div>
-        <div className="rounded-xl border border-[#E6DDD3] bg-white px-5 py-3.5 flex items-center justify-between shadow-2xs">
+        <div className="rounded-xl border border-[#E6DDD3] bg-white px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#7A5E4B]">Despesas no filtro</span>
           <span className="font-mono tabular-nums text-sm font-bold text-rose-700">
             {mask(formatBRL(-totals.expense))}
           </span>
         </div>
-        <div className="rounded-xl border border-[#E6DDD3] bg-white px-5 py-3.5 flex items-center justify-between shadow-2xs">
+        <div className="rounded-xl border border-[#E6DDD3] bg-white px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#7A5E4B]">
             Balanço ({filtered.length} itens)
           </span>
@@ -280,10 +282,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
       </div>
 
-      {/* Ledger Table */}
+      {/* Ledger: Card View on Mobile (< md), Adaptive Table on Tablet & Desktop (>= md) */}
       <div className="rounded-xl border border-[#E6DDD3] bg-white overflow-hidden shadow-2xs">
         {filtered.length === 0 ? (
-          <div className="py-14 px-6 text-center">
+          <div className="py-12 sm:py-14 px-6 text-center">
             <p className="text-sm font-semibold text-[#3E2B1E]">
               Nenhuma transação encontrada.
             </p>
@@ -293,84 +295,51 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               type="button"
               onClick={onAddTransaction}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-4 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Nova transação</span>
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E6DDD3] bg-[#FAF7F3] text-[11px] font-semibold text-[#7A5E4B]">
-                  <th className="py-3 px-4">Data</th>
-                  <th className="py-3 px-4">Descrição</th>
-                  <th className="py-3 px-4">Categoria</th>
-                  <th className="py-3 px-4">Conta / Cartão</th>
-                  <th className="py-3 px-4">Situação</th>
-                  <th className="py-3 px-4 text-right">Valor</th>
-                  <th className="py-3 px-4 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F3ECE4] text-sm">
-                {filtered.map((tx) => {
-                  const acc = state.accounts.find((a) => a.id === tx.accountId);
-                  const targetAcc = tx.targetAccountId
-                    ? state.accounts.find((a) => a.id === tx.targetAccountId)
-                    : undefined;
-                  const card = tx.cardId
-                    ? state.cards.find((c) => c.id === tx.cardId)
-                    : undefined;
+          <>
+            {/* Mobile Card List (< 768px) */}
+            <div className="md:hidden divide-y divide-[#F3ECE4]">
+              {filtered.map((tx) => {
+                const acc = state.accounts.find((a) => a.id === tx.accountId);
+                const targetAcc = tx.targetAccountId
+                  ? state.accounts.find((a) => a.id === tx.targetAccountId)
+                  : undefined;
+                const card = tx.cardId
+                  ? state.cards.find((c) => c.id === tx.cardId)
+                  : undefined;
 
-                  return (
-                    <tr
-                      key={tx.id}
-                      className="h-12 hover:bg-[#FAF7F3] transition-colors"
-                    >
-                      <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[#7A5E4B] whitespace-nowrap">
-                        {formatFullDateBR(tx.date)}
-                      </td>
-                      <td className="py-2.5 px-4 font-semibold text-[#231710] max-w-[260px] truncate">
-                        {tx.title}
-                        {tx.installmentTotal && (
-                          <span className="ml-2 text-xs font-normal text-[#7A5E4B]">
-                            · {tx.installmentCurrent ?? 1}/{tx.installmentTotal}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-[#5C4636] whitespace-nowrap">
-                        {tx.category}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-[#5C4636] whitespace-nowrap">
-                        {tx.type === 'transfer'
-                          ? `${acc?.institution ?? 'Origem'} → ${targetAcc?.institution ?? 'Destino'}`
-                          : card
-                          ? `${card.issuer} ${card.name}`
-                          : acc?.institution ?? 'Conta'}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => onTogglePaid(tx.id)}
-                          title="Clique para alternar situação"
-                          className={`px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors ${
-                            tx.status === 'paid'
-                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                              : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                          }`}
-                        >
-                          {tx.status === 'paid'
-                            ? tx.cardId
-                              ? 'Fatura paga'
-                              : 'Efetivado'
-                            : tx.cardId
-                            ? 'Na fatura'
-                            : 'Pendente'}
-                        </button>
-                      </td>
-                      <td
-                        className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                const originLabel =
+                  tx.type === 'transfer'
+                    ? `${acc?.institution ?? 'Origem'} → ${targetAcc?.institution ?? 'Destino'}`
+                    : card
+                    ? `${card.issuer} ${card.name}`
+                    : acc?.institution ?? 'Conta';
+
+                return (
+                  <div key={tx.id} className="p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-[#231710] truncate">
+                          {tx.title}
+                          {tx.installmentTotal && (
+                            <span className="ml-1.5 text-xs font-normal text-[#7A5E4B]">
+                              · {tx.installmentCurrent ?? 1}/{tx.installmentTotal}
+                            </span>
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#7A5E4B] truncate">
+                          {formatFullDateBR(tx.date)} · {tx.category} · {originLabel}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`font-mono tabular-nums text-sm font-bold whitespace-nowrap shrink-0 ${
                           tx.type === 'income'
                             ? 'text-emerald-700'
                             : tx.type === 'transfer'
@@ -384,52 +353,201 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             true
                           )
                         )}
-                      </td>
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onTogglePaid(tx.id)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                          tx.status === 'paid'
+                            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                            : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                        }`}
+                      >
+                        {tx.status === 'paid'
+                          ? tx.cardId
+                            ? 'Fatura paga'
+                            : 'Efetivado'
+                          : tx.cardId
+                          ? 'Na fatura'
+                          : 'Pendente'}
+                      </button>
+
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onTogglePaid(tx.id)}
+                          aria-label={`Alternar situação de ${tx.title}`}
+                          className={`p-2 rounded-md transition-colors cursor-pointer ${
+                            tx.status === 'paid'
+                              ? 'text-emerald-700 hover:bg-emerald-50'
+                              : 'text-[#8C6D56] hover:text-emerald-700 hover:bg-[#EFE7DE]'
+                          }`}
+                        >
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditTransaction(tx)}
+                          aria-label={`Editar ${tx.title}`}
+                          className="p-2 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteTransaction(tx.id)}
+                          aria-label={`Excluir ${tx.title}`}
+                          className="p-2 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tablet & Desktop Table (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#E6DDD3] bg-[#FAF7F3] text-[11px] font-semibold text-[#7A5E4B]">
+                    <th className="py-3 px-4">Data</th>
+                    <th className="py-3 px-4">Descrição</th>
+                    <th className="hidden lg:table-cell py-3 px-4">Categoria</th>
+                    <th className="py-3 px-4">Conta / Cartão</th>
+                    <th className="py-3 px-4">Situação</th>
+                    <th className="py-3 px-4 text-right">Valor</th>
+                    <th className="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F3ECE4] text-sm">
+                  {filtered.map((tx) => {
+                    const acc = state.accounts.find((a) => a.id === tx.accountId);
+                    const targetAcc = tx.targetAccountId
+                      ? state.accounts.find((a) => a.id === tx.targetAccountId)
+                      : undefined;
+                    const card = tx.cardId
+                      ? state.cards.find((c) => c.id === tx.cardId)
+                      : undefined;
+
+                    return (
+                      <tr
+                        key={tx.id}
+                        className="h-12 hover:bg-[#FAF7F3] transition-colors"
+                      >
+                        <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[#7A5E4B] whitespace-nowrap">
+                          {formatFullDateBR(tx.date)}
+                        </td>
+                        <td className="py-2.5 px-4 max-w-[240px]">
+                          <p className="font-semibold text-[#231710] truncate">
+                            {tx.title}
+                            {tx.installmentTotal && (
+                              <span className="ml-2 text-xs font-normal text-[#7A5E4B]">
+                                · {tx.installmentCurrent ?? 1}/{tx.installmentTotal}
+                              </span>
+                            )}
+                          </p>
+                          <p className="lg:hidden text-[11px] text-[#7A5E4B] truncate">
+                            {tx.category}
+                          </p>
+                        </td>
+                        <td className="hidden lg:table-cell py-2.5 px-4 text-xs text-[#5C4636] whitespace-nowrap">
+                          {tx.category}
+                        </td>
+                        <td className="py-2.5 px-4 text-xs text-[#5C4636] whitespace-nowrap">
+                          {tx.type === 'transfer'
+                            ? `${acc?.institution ?? 'Origem'} → ${targetAcc?.institution ?? 'Destino'}`
+                            : card
+                            ? `${card.issuer} ${card.name}`
+                            : acc?.institution ?? 'Conta'}
+                        </td>
+                        <td className="py-2.5 px-4 text-xs whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => onTogglePaid(tx.id)}
-                            title={
+                            title="Clique para alternar situação"
+                            className={`px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors ${
                               tx.status === 'paid'
-                                ? 'Marcar como pendente'
-                                : 'Marcar como efetivado'
-                            }
-                            aria-label="Alternar situação"
-                            className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                              tx.status === 'paid'
-                                ? 'text-emerald-700 hover:bg-emerald-50'
-                                : 'text-[#8C6D56] hover:text-emerald-700 hover:bg-[#EFE7DE]'
+                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
                             }`}
                           >
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            {tx.status === 'paid'
+                              ? tx.cardId
+                                ? 'Fatura paga'
+                                : 'Efetivado'
+                              : tx.cardId
+                              ? 'Na fatura'
+                              : 'Pendente'}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onEditTransaction(tx)}
-                            title="Editar transação"
-                            aria-label="Editar transação"
-                            className="p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteTransaction(tx.id)}
-                            title="Excluir transação"
-                            aria-label="Excluir transação"
-                            className="p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td
+                          className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                            tx.type === 'income'
+                              ? 'text-emerald-700'
+                              : tx.type === 'transfer'
+                              ? 'text-[#783B17]'
+                              : 'text-rose-700'
+                          }`}
+                        >
+                          {mask(
+                            formatBRL(
+                              tx.type === 'income' ? tx.amountCents : -tx.amountCents,
+                              true
+                            )
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => onTogglePaid(tx.id)}
+                              title={
+                                tx.status === 'paid'
+                                  ? 'Marcar como pendente'
+                                  : 'Marcar como efetivado'
+                              }
+                              aria-label="Alternar situação"
+                              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                                tx.status === 'paid'
+                                  ? 'text-emerald-700 hover:bg-emerald-50'
+                                  : 'text-[#8C6D56] hover:text-emerald-700 hover:bg-[#EFE7DE]'
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onEditTransaction(tx)}
+                              title="Editar transação"
+                              aria-label="Editar transação"
+                              className="p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteTransaction(tx.id)}
+                              title="Excluir transação"
+                              aria-label="Excluir transação"
+                              className="p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

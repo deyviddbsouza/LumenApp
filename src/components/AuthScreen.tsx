@@ -126,10 +126,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F3EE] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#F7F3EE] flex items-center justify-center p-3.5 sm:p-4">
       <div className="w-full max-w-md rounded-2xl border border-[#E6DDD3] bg-white shadow-xl shadow-[#3E1E0C]/10 overflow-hidden">
         {/* Dominant Banking Brown Header */}
-        <div className="bg-gradient-to-br from-[#3E1E0C] via-[#522912] to-[#6E3818] px-8 py-6 text-white">
+        <div className="bg-gradient-to-br from-[#3E1E0C] via-[#522912] to-[#6E3818] px-5 py-5 sm:px-8 sm:py-6 text-white">
           <div className="flex items-center gap-3">
             <svg
               viewBox="0 0 28 28"
@@ -158,7 +158,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
           </div>
         </div>
 
-        <div className="p-8">
+        <div className="p-5 sm:p-8">
           {/* Mode Switch */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F3ECE4] border border-[#E6DDD3] mb-6">
             <button
@@ -379,7 +379,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-[#5C2E14] hover:bg-[#46220D] active:scale-[0.99] disabled:opacity-50 py-2.5 text-sm font-semibold text-white transition-all shadow-sm cursor-pointer"
+              className="w-full min-h-[44px] rounded-lg bg-[#5C2E14] hover:bg-[#46220D] active:scale-[0.99] disabled:opacity-50 py-2.5 text-sm font-semibold text-white transition-all shadow-sm cursor-pointer"
             >
               {loading
                 ? 'Processando...'

@@ -60,20 +60,20 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F0E05]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1F0E05]/60 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-sm rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between pb-4 border-b border-[#EFE7DE]">
-          <h2 className="font-display text-lg font-bold text-[#2B170C]">
+      <div className="w-full max-w-sm rounded-t-2xl sm:rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#EFE7DE]">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#2B170C]">
             {editingBudget ? 'Editar Orçamento' : 'Novo Orçamento'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-[#8C6D56] hover:text-[#2B170C] cursor-pointer"
+            className="p-2 sm:p-1.5 rounded-lg text-[#8C6D56] hover:text-[#2B170C] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -131,17 +131,17 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
 
           {error && <p className="text-xs text-rose-700">{error}</p>}
 
-          <div className="pt-4 border-t border-[#EFE7DE] flex justify-end gap-3">
+          <div className="pt-4 border-t border-[#EFE7DE] grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-semibold text-[#5C4636] hover:bg-[#FAF7F3] cursor-pointer"
+              className="min-h-[42px] px-4 py-2 rounded-lg border border-[#E2D6C8] sm:border-transparent text-xs font-semibold text-[#5C4636] hover:bg-[#FAF7F3] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white cursor-pointer"
+              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white cursor-pointer"
             >
               Salvar
             </button>
@@ -223,20 +223,20 @@ export const GoalModal: React.FC<GoalModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F0E05]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1F0E05]/60 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between pb-4 border-b border-[#EFE7DE]">
-          <h2 className="font-display text-lg font-bold text-[#2B170C]">
+      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#EFE7DE]">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#2B170C]">
             {editingGoal ? 'Editar Meta' : 'Nova Meta Financeira'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-[#8C6D56] hover:text-[#2B170C] cursor-pointer"
+            className="p-2 sm:p-1.5 rounded-lg text-[#8C6D56] hover:text-[#2B170C] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -261,7 +261,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="goal-target"
@@ -318,7 +318,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="goal-monthly"
@@ -365,17 +365,17 @@ export const GoalModal: React.FC<GoalModalProps> = ({
 
           {error && <p className="text-xs text-rose-700">{error}</p>}
 
-          <div className="pt-4 border-t border-[#EFE7DE] flex justify-end gap-3">
+          <div className="pt-4 border-t border-[#EFE7DE] grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-semibold text-[#5C4636] hover:bg-[#FAF7F3] cursor-pointer"
+              className="min-h-[42px] px-4 py-2 rounded-lg border border-[#E2D6C8] sm:border-transparent text-xs font-semibold text-[#5C4636] hover:bg-[#FAF7F3] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white cursor-pointer"
+              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white cursor-pointer"
             >
               {editingGoal ? 'Salvar meta' : 'Criar meta'}
             </button>
@@ -479,20 +479,20 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F0E05]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1F0E05]/60 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between pb-4 border-b border-[#EFE7DE]">
-          <h2 className="font-display text-lg font-bold text-[#2B170C]">
+      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#EFE7DE]">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#2B170C]">
             {editingSub ? 'Editar Assinatura' : 'Nova Assinatura'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-[#8C6D56] hover:text-[#2B170C] cursor-pointer"
+            className="p-2 sm:p-1.5 rounded-lg text-[#8C6D56] hover:text-[#2B170C] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -517,7 +517,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="sub-amount"
@@ -567,7 +567,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor="sub-cat"
@@ -637,17 +637,17 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
           {error && <p className="text-xs text-rose-700">{error}</p>}
 
-          <div className="pt-4 border-t border-[#EFE7DE] flex justify-end gap-3">
+          <div className="pt-4 border-t border-[#EFE7DE] grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-semibold text-[#5C4636] hover:bg-[#FAF7F3] cursor-pointer"
+              className="min-h-[42px] px-4 py-2 rounded-lg border border-[#E2D6C8] sm:border-transparent text-xs font-semibold text-[#5C4636] hover:bg-[#FAF7F3] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white cursor-pointer"
+              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white cursor-pointer"
             >
               {editingSub ? 'Salvar assinatura' : 'Adicionar assinatura'}
             </button>

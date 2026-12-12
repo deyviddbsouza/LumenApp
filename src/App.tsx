@@ -20,14 +20,16 @@ import type {
   Subscription,
   Transaction,
 } from './types/lumen';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
+  formatMonthLabel,
   getCurrentMonthKey,
   getTodayISO,
   shiftMonthKey,
 } from './utils/formatters';
 import { AuthScreen } from './components/AuthScreen';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { Sidebar } from './components/Sidebar';
+import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { TransactionModal } from './components/TransactionModal';
 import { AccountModal } from './components/modals/AccountModal';
@@ -412,15 +414,41 @@ export default function App() {
           onOpenProfile={() => setActiveSection('profile')}
         />
 
-        <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-8 py-6">
+        <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:py-6 pb-24 md:pb-8">
+          {(activeSection === 'overview' ||
+            activeSection === 'transactions' ||
+            activeSection === 'budgets') && (
+            <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#E6DDD3] bg-white px-2 py-1.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+                aria-label="Mês anterior"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#5C2E14] hover:bg-[#F5EFE8] cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="text-xs font-semibold text-[#3E1E0C] capitalize">
+                {formatMonthLabel(selectedMonth)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+                aria-label="Próximo mês"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#5C2E14] hover:bg-[#F5EFE8] cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
           {loadingData ? (
             <div className="space-y-4">
               <div className="h-32 rounded-2xl bg-[#3E1E0C]/20 animate-pulse" />
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {[0, 1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-28 rounded-xl bg-white border border-[#E6DDD3] animate-pulse"
+                    className="h-24 sm:h-28 rounded-xl bg-white border border-[#E6DDD3] animate-pulse"
                   />
                 ))}
               </div>
@@ -613,6 +641,16 @@ export default function App() {
           setEditingSub(null);
         }}
         onSave={handleSaveSubscription}
+      />
+
+      <MobileBottomNav
+        activeSection={activeSection}
+        onSelectSection={(sec) => {
+          setActiveSection(sec);
+          if (sec !== 'transactions') {
+            setTxCategoryFilter('all');
+          }
+        }}
       />
 
       <OfflineIndicator />

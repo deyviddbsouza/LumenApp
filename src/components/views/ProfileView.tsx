@@ -421,21 +421,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Dominant Banking Brown Identity Hero */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#3E1E0C] via-[#5C2E14] to-[#783B17] text-white p-6 sm:p-7 shadow-lg shadow-[#3E1E0C]/15">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+      <section className="rounded-2xl bg-gradient-to-br from-[#3E1E0C] via-[#5C2E14] to-[#783B17] text-white p-4 sm:p-6 lg:p-7 shadow-lg shadow-[#3E1E0C]/15">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             <div
-              className="h-20 w-20 rounded-2xl flex items-center justify-center text-white font-display font-bold text-2xl shrink-0 ring-4 ring-[#F2C88A]/35 shadow-md"
+              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center text-white font-display font-bold text-xl sm:text-2xl shrink-0 ring-4 ring-[#F2C88A]/35 shadow-md"
               style={{ backgroundColor: user.avatarColor || '#5C2E14' }}
             >
               {initials || 'U'}
             </div>
 
             <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-display text-2xl font-bold truncate">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-xl sm:text-2xl font-bold truncate">
                   {user.name}
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[#FDE8C8]">
@@ -559,10 +559,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       )}
 
       {/* Main Grid: Personal Details Form + Custom Profile Information */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6">
         {/* Core Information Form (Add / Modify / Clear any field) */}
-        <section className="xl:col-span-7 rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xs space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EFE7DE]">
+        <section className="xl:col-span-7 rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs space-y-4 sm:space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[#EFE7DE]">
             <div>
               <h3 className="font-display text-base font-bold text-[#2B170C]">
                 Informações Pessoais e Financeiras
@@ -575,7 +575,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="button"
               onClick={handleClearAllOptionalFields}
               disabled={savingProfile}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2D6C8] hover:border-rose-300 hover:bg-rose-50 px-3 py-1.5 text-xs font-medium text-[#6B5444] hover:text-rose-700 transition-colors cursor-pointer"
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-[#E2D6C8] hover:border-rose-300 hover:bg-rose-50 px-3 py-1.5 text-xs font-medium text-[#6B5444] hover:text-rose-700 transition-colors cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Apagar opcionais</span>
@@ -830,7 +830,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-50 px-5 py-2.5 text-xs font-semibold text-white transition-colors shadow-xs cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-50 px-5 py-2.5 text-xs font-semibold text-white transition-colors shadow-xs cursor-pointer"
               >
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{savingProfile ? 'Salvando...' : 'Salvar informações'}</span>
@@ -840,9 +840,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
 
         {/* Custom Profile Information CRUD */}
-        <section className="xl:col-span-5 rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xs flex flex-col justify-between gap-5">
+        <section className="xl:col-span-5 rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs flex flex-col justify-between gap-4 sm:gap-5">
           <div className="space-y-4">
-            <div className="pb-4 border-b border-[#EFE7DE]">
+            <div className="pb-3.5 sm:pb-4 border-b border-[#EFE7DE]">
               <h3 className="font-display text-base font-bold text-[#2B170C]">
                 Informações Extras do Perfil
               </h3>
@@ -988,7 +988,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                                 setEditFieldValue(item.value);
                               }}
                               aria-label={`Editar ${item.label}`}
-                              className="p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
+                              className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -996,7 +996,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                               type="button"
                               onClick={() => handleDeleteCustomField(item.id)}
                               aria-label={`Apagar ${item.label}`}
-                              className="p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -1013,11 +1013,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
 
       {/* Security & Account Management Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* Password Change */}
-        <section className="rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xs space-y-4">
+        <section className="rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#EFE7DE]">
-            <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center shrink-0">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
@@ -1118,7 +1118,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="submit"
                 disabled={savingPassword}
-                className="rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="w-full sm:w-auto min-h-[40px] rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 {savingPassword ? 'Atualizando...' : 'Atualizar senha'}
               </button>
@@ -1127,9 +1127,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
 
         {/* Account Management & Removal */}
-        <section className="rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xs space-y-4">
+        <section className="rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#EFE7DE]">
-            <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center">
+            <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center shrink-0">
               <ShieldAlert className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
@@ -1146,7 +1146,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] cursor-pointer"
+              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Encerrar sessão</span>

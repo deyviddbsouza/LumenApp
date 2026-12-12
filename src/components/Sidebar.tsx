@@ -194,11 +194,60 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-64 max-w-[80vw] h-full">
+          <aside className="relative z-10 w-72 max-w-[82vw] h-full">
             {navContent}
           </aside>
         </div>
       )}
     </>
+  );
+};
+
+const MOBILE_TAB_LABELS: Record<SectionId, string> = {
+  overview: 'Início',
+  transactions: 'Extrato',
+  accounts: 'Contas',
+  budgets: 'Metas',
+  profile: 'Perfil',
+};
+
+export const MobileBottomNav: React.FC<{
+  activeSection: SectionId;
+  onSelectSection: (section: SectionId) => void;
+}> = ({ activeSection, onSelectSection }) => {
+  return (
+    <nav
+      aria-label="Navegação inferior"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E6DDD3] bg-[#FAF7F3]/95 backdrop-blur-md px-1 pt-1 pb-[calc(env(safe-area-inset-bottom)+0.25rem)]"
+    >
+      <div className="grid grid-cols-5 gap-0.5">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectSection(item.id)}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] transition-colors cursor-pointer ${
+                isActive
+                  ? 'text-[#5C2E14] font-bold bg-[#5C2E14]/10'
+                  : 'text-[#7A5E4B] font-medium hover:text-[#3E1E0C]'
+              }`}
+            >
+              <Icon
+                className={`h-4 w-4 shrink-0 ${
+                  isActive ? 'text-[#5C2E14]' : 'text-[#8C6D56]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="truncate max-w-full">
+                {MOBILE_TAB_LABELS[item.id]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 };

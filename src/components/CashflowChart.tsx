@@ -83,20 +83,27 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
   const yForValue = (val: number) =>
     padTop + ((maxVal - val) / Math.max(1, maxVal - minVal)) * innerH;
 
+  const updateIndexFromClientX = (clientX: number, rect: DOMRect) => {
+    const relX = ((clientX - rect.left) / Math.max(1, rect.width)) * width;
+    const ratio = (relX - padLeft) / innerW;
+    const idx = Math.round(ratio * (points.length - 1));
+    setHoverIdx(Math.min(points.length - 1, Math.max(0, idx)));
+  };
+
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-3 sm:mb-4">
         <div>
           <h2 className="font-display text-base font-semibold text-[#2B170C]">
             Projeção de Fluxo de Caixa
           </h2>
-          <p className="mt-1 text-xs text-[#7A5E4B]">
+          <p className="mt-0.5 text-xs text-[#7A5E4B]">
             Horizonte de {horizonDays} dias · Contas, faturas e recorrências
           </p>
         </div>
 
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F5EFE8] border border-[#E6DDD3]"
+          className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-lg bg-[#F5EFE8] border border-[#E6DDD3] w-full sm:w-auto"
           role="group"
           aria-label="Horizonte de projeção"
         >
@@ -117,10 +124,10 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
         </div>
       </div>
 
-      {/* Hover readout */}
-      <div className="min-h-[28px] mb-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+      {/* Hover / touch readout */}
+      <div className="min-h-[28px] mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         {activePoint ? (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-semibold text-[#3E1E0C]">
               {activePoint.label}
             </span>
@@ -128,15 +135,19 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
               Saldo: {privacyHidden ? '••••••' : formatBRL(activePoint.balanceCents)}
             </span>
             {activePoint.dayEvents.length > 0 && (
-              <span className="text-[#7A5E4B] truncate max-w-md">
+              <span className="text-[#7A5E4B] truncate max-w-[260px] sm:max-w-md">
                 · {activePoint.dayEvents.join(' · ')}
               </span>
             )}
           </div>
         ) : (
           <div className="flex items-center gap-2 text-[#7A5E4B]">
-            <span className="w-3 h-0.5 bg-[#5C2E14] inline-block" />
-            <span>Saldo projetado (passe o cursor para detalhar)</span>
+            <span className="w-3 h-0.5 bg-[#5C2E14] inline-block shrink-0" />
+            <span>
+              Saldo projetado{' '}
+              <span className="hidden sm:inline">(passe o cursor para detalhar)</span>
+              <span className="sm:hidden">(toque no gráfico para detalhar)</span>
+            </span>
           </div>
         )}
       </div>
@@ -144,14 +155,26 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
       <div className="relative w-full overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-[220px] sm:h-[240px] select-none overflow-visible"
+          className="w-full h-[185px] sm:h-[225px] lg:h-[240px] select-none overflow-visible touch-pan-y"
           onMouseLeave={() => setHoverIdx(null)}
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const relX = ((e.clientX - rect.left) / rect.width) * width;
-            const ratio = (relX - padLeft) / innerW;
-            const idx = Math.round(ratio * (points.length - 1));
-            setHoverIdx(Math.min(points.length - 1, Math.max(0, idx)));
+          onMouseMove={(e) =>
+            updateIndexFromClientX(e.clientX, e.currentTarget.getBoundingClientRect())
+          }
+          onTouchStart={(e) => {
+            if (e.touches[0]) {
+              updateIndexFromClientX(
+                e.touches[0].clientX,
+                e.currentTarget.getBoundingClientRect()
+              );
+            }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches[0]) {
+              updateIndexFromClientX(
+                e.touches[0].clientX,
+                e.currentTarget.getBoundingClientRect()
+              );
+            }
           }}
         >
           <defs>

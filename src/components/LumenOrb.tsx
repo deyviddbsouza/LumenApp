@@ -176,7 +176,7 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
   return (
     <div className="relative flex flex-col items-center justify-center select-none">
       <div
-        className="relative w-[250px] h-[250px] flex items-center justify-center"
+        className="relative w-[200px] h-[200px] sm:w-[240px] sm:h-[240px] flex items-center justify-center"
         onMouseMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
@@ -189,7 +189,7 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
       >
         <canvas
           ref={canvasRef}
-          className="w-[250px] h-[250px] block"
+          className="w-full h-full block"
           aria-label={`Núcleo Lumen: ${statusLabel}, autonomia de ${runwayMonths.toFixed(1)} meses`}
         />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
