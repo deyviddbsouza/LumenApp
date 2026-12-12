@@ -4,6 +4,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   Mail,
   ShieldCheck,
@@ -125,79 +126,104 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
     },
   ];
 
+  const inputClassName = (hasError: string | null) =>
+    `w-full rounded-xl border py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:ring-2 ${
+      hasError
+        ? 'border-rose-300 bg-rose-50 focus:border-rose-400 focus:ring-rose-500/10'
+        : 'border-slate-200 bg-white hover:border-slate-300 focus:border-amber-400 focus:ring-amber-400/15'
+    }`;
+
+  const fieldError = (message: string | null) =>
+    message ? (
+      <p className="mt-2 flex items-start gap-1.5 text-[11px] font-medium text-rose-600">
+        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>{message}</span>
+      </p>
+    ) : null;
+
   return (
-    <div className="min-h-screen bg-[#F7F3EE] flex items-center justify-center p-3.5 sm:p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[#E6DDD3] bg-white shadow-xl shadow-[#3E1E0C]/10 overflow-hidden">
-        {/* Dominant Banking Brown Header */}
-        <div className="bg-gradient-to-br from-[#3E1E0C] via-[#522912] to-[#6E3818] px-5 py-5 sm:px-8 sm:py-6 text-white">
-          <div className="flex items-center gap-3">
-            <svg
-              viewBox="0 0 28 28"
-              className="h-9 w-9 shrink-0 text-[#F2C88A]"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                cx="14"
-                cy="14"
-                r="11"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeDasharray="44 12"
-              />
-              <circle cx="14" cy="14" r="5" fill="currentColor" fillOpacity="0.9" />
-            </svg>
-            <div>
-              <span className="font-display text-2xl font-bold tracking-tight block leading-none">
-                Lumen
-              </span>
-              <span className="text-xs text-[#F2E6DA]/80 mt-1 block">
-                Controle financeiro pessoal e conta individual segura
-              </span>
-            </div>
-          </div>
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#F7F7F4] px-4 py-10 text-slate-950">
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_-5%,rgba(251,191,36,0.16),transparent),radial-gradient(ellipse_50%_40%_at_50%_110%,rgba(34,211,238,0.08),transparent)]"
+        aria-hidden="true"
+      />
+
+      <section className="relative w-full max-w-[420px]">
+        <div className="mb-10 flex flex-col items-center text-center">
+          <svg
+            viewBox="0 0 28 28"
+            className="h-11 w-11 text-amber-500"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="14"
+              cy="14"
+              r="11"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeDasharray="44 12"
+            />
+            <circle cx="14" cy="14" r="4.5" fill="currentColor" />
+          </svg>
+          <span className="font-display mt-4 text-2xl font-bold tracking-tight">
+            Lumen
+          </span>
+          <span className="mt-1 text-sm text-slate-500">
+            Suas finanças, em um só lugar.
+          </span>
         </div>
 
-        <div className="p-5 sm:p-8">
-          {/* Mode Switch */}
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F3ECE4] border border-[#E6DDD3] mb-6">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-slate-900/[0.06] sm:p-8">
+          <h1 className="font-display text-xl font-bold tracking-tight">
+            {mode === 'login' ? 'Bem-vindo de volta' : 'Crie sua conta'}
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            {mode === 'login'
+              ? 'Entre para continuar.'
+              : 'Leva menos de um minuto.'}
+          </p>
+
+          <div className="mt-7 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              aria-pressed={mode === 'login'}
+              className={`min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                 mode === 'login'
-                  ? 'bg-[#5C2E14] text-white shadow-xs'
-                  : 'text-[#5C4636] hover:text-[#231710]'
+                  ? 'bg-slate-950 text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-950'
               }`}
             >
-              Entrar na minha conta
+              Entrar
             </button>
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              aria-pressed={mode === 'register'}
+              className={`min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                 mode === 'register'
-                  ? 'bg-[#5C2E14] text-white shadow-xs'
-                  : 'text-[#5C4636] hover:text-[#231710]'
+                  ? 'bg-slate-950 text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-950'
               }`}
             >
-              Criar nova conta
+              Criar conta
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             {mode === 'register' && (
               <div>
                 <label
                   htmlFor="auth-name"
-                  className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
+                  className="mb-2 block text-xs font-semibold text-slate-700"
                 >
-                  Seu nome completo
+                  Nome completo
                 </label>
-                <div className="relative">
+                <div className="group relative">
                   <User
-                    className={`h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-                      showNameError ? 'text-rose-500' : 'text-[#8C6D56]'
+                    className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                      showNameError ? 'text-rose-600' : 'text-slate-400 group-focus-within:text-amber-500'
                     }`}
                     aria-hidden="true"
                   />
@@ -216,33 +242,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                     }}
                     placeholder="Ex: Maria Silva"
                     aria-invalid={Boolean(showNameError)}
-                    className={`w-full rounded-lg border pl-9 pr-3 py-2.5 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 transition-colors ${
-                      showNameError
-                        ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                        : 'border-[#DDD1C4] bg-[#FAF7F3] focus:ring-[#5C2E14]/35 focus:border-[#5C2E14]'
-                    }`}
+                    className={inputClassName(showNameError)}
                   />
                 </div>
-                {showNameError && (
-                  <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-rose-700">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{showNameError}</span>
-                  </p>
-                )}
+                {fieldError(showNameError)}
               </div>
             )}
 
             <div>
               <label
                 htmlFor="auth-email"
-                className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
+                className="mb-2 block text-xs font-semibold text-slate-700"
               >
                 E-mail
               </label>
-              <div className="relative">
+              <div className="group relative">
                 <Mail
-                  className={`h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-                    showEmailError ? 'text-rose-500' : 'text-[#8C6D56]'
+                  className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                    showEmailError ? 'text-rose-600' : 'text-slate-400 group-focus-within:text-amber-500'
                   }`}
                   aria-hidden="true"
                 />
@@ -261,32 +278,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   }}
                   placeholder="voce@exemplo.com"
                   aria-invalid={Boolean(showEmailError)}
-                  className={`w-full rounded-lg border pl-9 pr-3 py-2.5 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 transition-colors ${
-                    showEmailError
-                      ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                      : 'border-[#DDD1C4] bg-[#FAF7F3] focus:ring-[#5C2E14]/35 focus:border-[#5C2E14]'
-                  }`}
+                  className={inputClassName(showEmailError)}
                 />
               </div>
-              {showEmailError && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-rose-700">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{showEmailError}</span>
-                </p>
-              )}
+              {fieldError(showEmailError)}
             </div>
 
             <div>
               <label
                 htmlFor="auth-password"
-                className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
+                className="mb-2 block text-xs font-semibold text-slate-700"
               >
                 Senha
               </label>
-              <div className="relative">
+              <div className="group relative">
                 <Lock
-                  className={`h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-                    showPasswordError ? 'text-rose-500' : 'text-[#8C6D56]'
+                  className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                    showPasswordError ? 'text-rose-600' : 'text-slate-400 group-focus-within:text-amber-500'
                   }`}
                   aria-hidden="true"
                 />
@@ -304,17 +312,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                     mode === 'register' ? 'Mínimo de 8 caracteres' : 'Digite sua senha'
                   }
                   aria-invalid={Boolean(showPasswordError)}
-                  className={`w-full rounded-lg border pl-9 pr-10 py-2.5 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 transition-colors ${
-                    showPasswordError
-                      ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                      : 'border-[#DDD1C4] bg-[#FAF7F3] focus:ring-[#5C2E14]/35 focus:border-[#5C2E14]'
-                  }`}
+                  className={`${inputClassName(showPasswordError)} pr-12`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#8C6D56] hover:text-[#5C2E14] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:text-slate-700"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -323,82 +327,78 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   )}
                 </button>
               </div>
-
-              {showPasswordError && (
-                <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-rose-700">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{showPasswordError}</span>
-                </p>
-              )}
+              {fieldError(showPasswordError)}
 
               {mode === 'register' && (
-                <div className="mt-2.5 rounded-xl border border-[#EAE0D5] bg-[#FAF7F3] p-3">
-                  <p className="text-[11px] font-semibold text-[#5C4636] mb-2">
-                    Requisitos de segurança da senha:
-                  </p>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {passwordRules.map((rule) => {
-                      const showFail = (touched.password || submitted) && !rule.met;
-                      return (
-                        <li
-                          key={rule.key}
-                          className={`flex items-center gap-1.5 text-[11px] font-medium ${
+                <ul className="mt-3 space-y-1.5">
+                  {passwordRules.map((rule) => {
+                    const showFail = (touched.password || submitted) && !rule.met;
+                    return (
+                      <li
+                        key={rule.key}
+                        className={`flex items-center gap-2 text-[11px] ${
+                          rule.met
+                            ? 'text-emerald-600'
+                            : showFail
+                            ? 'text-rose-600'
+                             : 'text-slate-500'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
                             rule.met
-                              ? 'text-emerald-700'
+                              ? 'border-emerald-500/50 bg-emerald-50'
                               : showFail
-                              ? 'text-rose-700'
-                              : 'text-[#7A5E4B]'
+                              ? 'border-rose-400/60'
+                              : 'border-slate-300'
                           }`}
                         >
-                          <span
-                            className={`h-3.5 w-3.5 rounded-full flex items-center justify-center shrink-0 ${
-                              rule.met
-                                ? 'bg-emerald-600 text-white'
-                                : showFail
-                                ? 'bg-rose-100 text-rose-600 border border-rose-300'
-                                : 'bg-[#EFE7DE] border border-[#D8CBBF]'
-                            }`}
-                          >
-                            {rule.met && <Check className="h-2.5 w-2.5" aria-hidden="true" />}
-                          </span>
-                          <span>{rule.label}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
+                          {rule.met && <Check className="h-2 w-2" aria-hidden="true" />}
+                        </span>
+                        <span>{rule.label}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </div>
 
             {serverError && (
-              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                {serverError}
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{serverError}</span>
               </p>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[44px] rounded-lg bg-[#5C2E14] hover:bg-[#46220D] active:scale-[0.99] disabled:opacity-50 py-2.5 text-sm font-semibold text-white transition-all shadow-sm cursor-pointer"
+              className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading
-                ? 'Processando...'
-                : mode === 'register'
-                ? 'Criar minha conta privada'
-                : 'Acessar minhas finanças'}
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Processando...
+                </>
+              ) : mode === 'register' ? (
+                'Criar conta'
+              ) : (
+                'Entrar'
+              )}
             </button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#EFE7DE] flex items-start gap-2.5 text-xs text-[#6B5444] leading-relaxed">
-            <ShieldCheck className="h-4 w-4 text-[#5C2E14] shrink-0 mt-0.5" aria-hidden="true" />
-            <span>
-              Cada usuário possui ambiente financeiro privado e isolado. Seus dados nunca são compartilhados com terceiros.
-            </span>
-          </div>
-
           <PWAInstallButton variant="auth" />
         </div>
-      </div>
-    </div>
+
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          Ambiente privado e isolado. Seus dados não são compartilhados.
+        </p>
+      </section>
+    </main>
   );
 };
