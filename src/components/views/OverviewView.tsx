@@ -1,22 +1,16 @@
 import React, { useState } from 'react';
 import {
   ArrowDown,
-  ArrowDownCircle,
   ArrowLeftRight,
-  ArrowRight,
   ArrowUp,
-  ArrowUpCircle,
-  Check,
   ChevronRight,
   Eye,
   EyeOff,
   CreditCard as CardIcon,
   Landmark,
-  Pencil,
   ReceiptText,
   Scale,
   Plus,
-  Trash2,
   UserCircle,
   Wallet,
   X,
@@ -34,8 +28,7 @@ import {
   getCardOpenInvoiceCents,
   type LumenState,
 } from '../../data/lumenRepository';
-import { formatBRL, formatDateBR, formatMonthLabel } from '../../utils/formatters';
-import { LumenOrb } from '../LumenOrb';
+import { formatBRL, formatMonthLabel } from '../../utils/formatters';
 import { QuickEntryBar } from '../QuickEntryBar';
 import { CategoryDonutChart } from '../CategoryDonutChart';
 
@@ -69,9 +62,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   onFilterByCategory,
   onOpenNewTransaction,
-  onEditTransaction,
-  onTogglePaid,
-  onDeleteTransaction,
   onOpenNewAccount,
   onOpenNewCard,
 }) => {
@@ -100,22 +90,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     (sum, c) => sum + getCardOpenInvoiceCents(c, state.transactions),
     0
   );
-
-  const monthlyBurn = Math.max(100000, monthExpenseCents);
-  const runwayMonths = totalBalanceCents > 0 ? totalBalanceCents / monthlyBurn : 0;
-  const healthRatio =
-    state.accounts.length === 0
-      ? 0.5
-      : Math.min(1, Math.max(0.15, runwayMonths / 12));
-
-  const recentMonthTx = [...monthTransactions]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 6);
-
-  const pendingTx = [...state.transactions]
-    .filter((tx) => tx.status === 'pending')
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 5);
 
   const hasAnyRecord =
     state.accounts.length > 0 ||
@@ -596,222 +570,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </section>
 
-      {/* Bottom Row: Month Ledger + Núcleo Lumen & Pendências */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-        <section className="lg:col-span-7 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
-            <div className="min-w-0">
-              <h3 className="font-display text-base font-bold text-[#0F172A]">
-                Transações de {formatMonthLabel(selectedMonth)}
-              </h3>
-              <p className="text-xs text-[#64748B]">
-                Efetive, edite ou exclua qualquer lançamento diretamente
-              </p>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => onOpenNewTransaction('expense')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] hover:text-[#0F172A] cursor-pointer whitespace-nowrap py-1"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Nova</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('transactions')}
-                className="text-xs font-semibold text-[#0F172A] hover:underline cursor-pointer whitespace-nowrap py-1"
-              >
-                Ver todas
-              </button>
-            </div>
-          </div>
-
-          {recentMonthTx.length === 0 ? (
-            <div className="py-10 sm:py-12 text-center">
-              <p className="text-sm font-semibold text-[#1E293B]">
-                Nenhuma transação registrada em {formatMonthLabel(selectedMonth)}
-              </p>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Adicione receitas, despesas ou compras no cartão para acompanhar seu mês.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  state.accounts.length === 0 && state.cards.length === 0
-                    ? onOpenNewAccount()
-                    : onOpenNewTransaction('expense')
-                }
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {state.accounts.length === 0 && state.cards.length === 0
-                    ? 'Criar primeira conta'
-                    : 'Registrar transação'}
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="divide-y divide-[#F1F5F9]">
-              {recentMonthTx.map((tx) => {
-                const acc = state.accounts.find((a) => a.id === tx.accountId);
-                const card = tx.cardId
-                  ? state.cards.find((c) => c.id === tx.cardId)
-                  : undefined;
-
-                const metaLine = (
-                  <p className="text-xs text-[#64748B] truncate">
-                    {tx.category} ·{' '}
-                    {card
-                      ? `${card.issuer} ${card.name}`
-                      : acc?.institution ?? 'Conta'}{' '}
-                    · {formatDateBR(tx.date)}
-                    {tx.status === 'pending' && (
-                      <>
-                        {' '}
-                        ·{' '}
-                        <span className="text-amber-700 font-medium">
-                          {tx.cardId ? 'Na fatura' : 'Pendente'}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                );
-
-                const amountDisplay = (
-                  <span
-                    className={`font-mono tabular-nums text-sm font-semibold whitespace-nowrap ${
-                      tx.type === 'income'
-                        ? 'text-emerald-700'
-                        : tx.type === 'transfer'
-                        ? 'text-[#0F172A]'
-                        : 'text-rose-700'
-                    }`}
-                  >
-                    {mask(
-                      formatBRL(
-                        tx.type === 'income' ? tx.amountCents : -tx.amountCents,
-                        true
-                      )
-                    )}
-                  </span>
-                );
-
-                const actionButtons = (
-                  <div className="inline-flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onTogglePaid(tx.id)}
-                      title={
-                        tx.status === 'paid'
-                          ? 'Marcar como pendente'
-                          : 'Marcar como efetivado'
-                      }
-                      aria-label={`Alternar status de ${tx.title}`}
-                      className={`p-2 sm:p-1.5 rounded-md cursor-pointer ${
-                        tx.status === 'paid'
-                          ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                          : 'text-[#94A3B8] hover:text-emerald-700 hover:bg-[#F1F5F9]'
-                      }`}
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEditTransaction(tx)}
-                      aria-label={`Editar ${tx.title}`}
-                      className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTransaction(tx.id)}
-                      aria-label={`Excluir ${tx.title}`}
-                      className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                );
-
-                return (
-                  <div
-                    key={tx.id}
-                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-sm hover:bg-[#F8FAFC] sm:px-2 sm:-mx-2 rounded-lg transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-3 sm:block min-w-0 flex-1">
-                      <p className="font-semibold text-[#0F172A] truncate">
-                        {tx.title}
-                      </p>
-                      <div className="sm:hidden shrink-0">{amountDisplay}</div>
-                      <div className="hidden sm:block mt-0.5">{metaLine}</div>
-                    </div>
-
-                    <div className="flex sm:hidden items-center justify-between gap-2">
-                      <div className="min-w-0 flex-1">{metaLine}</div>
-                      {actionButtons}
-                    </div>
-
-                    <div className="hidden sm:flex items-center gap-3 shrink-0">
-                      {amountDisplay}
-                      {actionButtons}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className="lg:col-span-5 rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs flex flex-col justify-between gap-5">
-          <div className="flex flex-col items-center">
-            <LumenOrb
-              healthRatio={healthRatio}
-              liquidBalanceCents={totalBalanceCents}
-              runwayMonths={runwayMonths}
-              privacyHidden={privacyHidden}
-            />
-          </div>
-
-          <div className="pt-4 border-t border-[#F1F5F9]">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-bold text-[#1E293B]">
-                Pendências em aberto ({pendingTx.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => onNavigate('transactions')}
-                className="text-xs font-semibold text-[#0F172A] hover:underline cursor-pointer"
-              >
-                Gerenciar
-              </button>
-            </div>
-            {pendingTx.length === 0 ? (
-              <p className="text-xs text-[#64748B]">
-                Nenhuma conta ou fatura pendente no momento.
-              </p>
-            ) : (
-              <div className="divide-y divide-[#F1F5F9]">
-                {pendingTx.slice(0, 3).map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="py-2 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="text-[#1E293B] truncate">
-                      {tx.title} · {formatDateBR(tx.date)}
-                    </span>
-                    <span className="font-mono tabular-nums font-semibold text-amber-700 shrink-0">
-                      {mask(formatBRL(tx.amountCents))}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
     </div>
   );
 };
