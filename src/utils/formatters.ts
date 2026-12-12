@@ -331,7 +331,7 @@ export function parseNaturalEntry(
 
   const lower = trimmed.toLowerCase();
 
-  const amountRegex = /([+-]?\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*|\d+)(?:[.,](\d{1,2}))?)/i;
+  const amountRegex = /([+-]?\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?)/i;
   const amountMatch = trimmed.match(amountRegex);
   if (!amountMatch) return null;
 
