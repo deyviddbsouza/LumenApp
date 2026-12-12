@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildCashflowProjection,
   createEmptyState,
@@ -86,13 +86,32 @@ export default function App() {
     document.documentElement.classList.remove('dark');
   }, []);
 
+  // Bumped on every local (optimistic) change so a slow background refresh
+  // never overwrites fresher on-screen data with a stale snapshot.
+  const mutationVersionRef = useRef(0);
+  const applyLocal = useCallback(
+    (updater: (prev: LumenState) => LumenState) => {
+      mutationVersionRef.current += 1;
+      setState(updater);
+    },
+    []
+  );
+
   const refreshData = useCallback(async (silent = false) => {
     if (!silent) {
       setLoadingData(true);
     }
     try {
-      const data = await lumenApi.loadData();
-      setState(data);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const versionAtStart = mutationVersionRef.current;
+        const data = await lumenApi.loadData();
+        if (mutationVersionRef.current === versionAtStart) {
+          setState(data);
+          return;
+        }
+        // Something changed locally while loading: fetch again instead of
+        // applying the stale snapshot.
+      }
     } catch {
       if (!silent) {
         throw new Error('Falha ao carregar dados financeiros.');
@@ -111,7 +130,7 @@ export default function App() {
     const syncNow = () => {
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();
-      if (now - lastSyncAt < 8_000) return;
+      if (now - lastSyncAt < 3_000) return;
       lastSyncAt = now;
       void refreshData(true);
     };
@@ -124,7 +143,7 @@ export default function App() {
       if (document.visibilityState === 'visible') {
         syncNow();
       }
-    }, 30_000);
+    }, 10_000);
 
     return () => {
       document.removeEventListener('visibilitychange', syncNow);
@@ -224,13 +243,29 @@ export default function App() {
     txInput: Omit<Transaction, 'id'>,
     existingId?: string
   ) => {
-    const saved = await lumenApi.saveTransaction(txInput, existingId);
-    setState((prev) => ({
+    const tempId = existingId ?? `temp-${Date.now()}`;
+    const optimistic = { ...txInput, id: tempId } as Transaction;
+    applyLocal((prev) => ({
       ...prev,
       transactions: existingId
-        ? prev.transactions.map((t) => (t.id === existingId ? saved : t))
-        : [saved, ...prev.transactions],
+        ? prev.transactions.map((t) => (t.id === existingId ? optimistic : t))
+        : [optimistic, ...prev.transactions],
     }));
+    try {
+      const saved = await lumenApi.saveTransaction(txInput, existingId);
+      applyLocal((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) =>
+          t.id === tempId ? saved : t
+        ),
+      }));
+    } catch {
+      applyLocal((prev) => ({
+        ...prev,
+        transactions: prev.transactions.filter((t) => t.id !== tempId),
+      }));
+      void refreshData(true);
+    }
   };
 
   const handleQuickCommit = async (entry: ParsedQuickEntry) => {
@@ -262,8 +297,7 @@ export default function App() {
   };
 
   const handleTogglePaid = async (txId: string) => {
-    await lumenApi.toggleTransaction(txId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) =>
         tx.id === txId
@@ -271,14 +305,23 @@ export default function App() {
           : tx
       ),
     }));
+    try {
+      await lumenApi.toggleTransaction(txId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   const handleDeleteTransaction = async (txId: string) => {
-    await lumenApi.deleteTransaction(txId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((tx) => tx.id !== txId),
     }));
+    try {
+      await lumenApi.deleteTransaction(txId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   /* ---------------- ACCOUNTS CRUD ---------------- */
@@ -286,13 +329,27 @@ export default function App() {
     accInput: Omit<Account, 'id'>,
     existingId?: string
   ) => {
-    const saved = await lumenApi.saveAccount(accInput, existingId);
-    setState((prev) => ({
+    const tempId = existingId ?? `temp-${Date.now()}`;
+    const optimistic = { ...accInput, id: tempId } as Account;
+    applyLocal((prev) => ({
       ...prev,
       accounts: existingId
-        ? prev.accounts.map((a) => (a.id === existingId ? saved : a))
-        : [...prev.accounts, saved],
+        ? prev.accounts.map((a) => (a.id === existingId ? optimistic : a))
+        : [...prev.accounts, optimistic],
     }));
+    try {
+      const saved = await lumenApi.saveAccount(accInput, existingId);
+      applyLocal((prev) => ({
+        ...prev,
+        accounts: prev.accounts.map((a) => (a.id === tempId ? saved : a)),
+      }));
+    } catch {
+      applyLocal((prev) => ({
+        ...prev,
+        accounts: prev.accounts.filter((a) => a.id !== tempId),
+      }));
+      void refreshData(true);
+    }
   };
 
   const handleAdjustAccountBalance = async (
@@ -310,8 +367,7 @@ export default function App() {
   };
 
   const handleDeleteAccount = async (accId: string) => {
-    await lumenApi.deleteAccount(accId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       accounts: prev.accounts.filter((a) => a.id !== accId),
       transactions: prev.transactions.filter(
@@ -321,6 +377,11 @@ export default function App() {
         s.accountId === accId ? { ...s, accountId: undefined } : s
       ),
     }));
+    try {
+      await lumenApi.deleteAccount(accId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   /* ---------------- CARDS CRUD ---------------- */
@@ -328,18 +389,31 @@ export default function App() {
     cardInput: Omit<CreditCard, 'id'>,
     existingId?: string
   ) => {
-    const saved = await lumenApi.saveCard(cardInput, existingId);
-    setState((prev) => ({
+    const tempId = existingId ?? `temp-${Date.now()}`;
+    const optimistic = { ...cardInput, id: tempId } as CreditCard;
+    applyLocal((prev) => ({
       ...prev,
       cards: existingId
-        ? prev.cards.map((c) => (c.id === existingId ? saved : c))
-        : [...prev.cards, saved],
+        ? prev.cards.map((c) => (c.id === existingId ? optimistic : c))
+        : [...prev.cards, optimistic],
     }));
+    try {
+      const saved = await lumenApi.saveCard(cardInput, existingId);
+      applyLocal((prev) => ({
+        ...prev,
+        cards: prev.cards.map((c) => (c.id === tempId ? saved : c)),
+      }));
+    } catch {
+      applyLocal((prev) => ({
+        ...prev,
+        cards: prev.cards.filter((c) => c.id !== tempId),
+      }));
+      void refreshData(true);
+    }
   };
 
   const handleDeleteCard = async (cardId: string) => {
-    await lumenApi.deleteCard(cardId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       cards: prev.cards.filter((c) => c.id !== cardId),
       transactions: prev.transactions.filter((t) => t.cardId !== cardId),
@@ -347,6 +421,11 @@ export default function App() {
         s.cardId === cardId ? { ...s, cardId: undefined } : s
       ),
     }));
+    try {
+      await lumenApi.deleteCard(cardId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   const handlePayCardInvoice = async (cardId: string, accountId: string) => {
@@ -359,18 +438,31 @@ export default function App() {
     subInput: Omit<Subscription, 'id'>,
     existingId?: string
   ) => {
-    const saved = await lumenApi.saveSubscription(subInput, existingId);
-    setState((prev) => ({
+    const tempId = existingId ?? `temp-${Date.now()}`;
+    const optimistic = { ...subInput, id: tempId } as Subscription;
+    applyLocal((prev) => ({
       ...prev,
       subscriptions: existingId
-        ? prev.subscriptions.map((s) => (s.id === existingId ? saved : s))
-        : [...prev.subscriptions, saved],
+        ? prev.subscriptions.map((s) => (s.id === existingId ? optimistic : s))
+        : [...prev.subscriptions, optimistic],
     }));
+    try {
+      const saved = await lumenApi.saveSubscription(subInput, existingId);
+      applyLocal((prev) => ({
+        ...prev,
+        subscriptions: prev.subscriptions.map((s) => (s.id === tempId ? saved : s)),
+      }));
+    } catch {
+      applyLocal((prev) => ({
+        ...prev,
+        subscriptions: prev.subscriptions.filter((s) => s.id !== tempId),
+      }));
+      void refreshData(true);
+    }
   };
 
   const handleToggleSubscription = async (subId: string) => {
-    await lumenApi.toggleSubscription(subId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       subscriptions: prev.subscriptions.map((sub) =>
         sub.id === subId
@@ -378,14 +470,23 @@ export default function App() {
           : sub
       ),
     }));
+    try {
+      await lumenApi.toggleSubscription(subId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   const handleDeleteSubscription = async (subId: string) => {
-    await lumenApi.deleteSubscription(subId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       subscriptions: prev.subscriptions.filter((s) => s.id !== subId),
     }));
+    try {
+      await lumenApi.deleteSubscription(subId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   /* ---------------- BUDGETS CRUD ---------------- */
@@ -393,21 +494,39 @@ export default function App() {
     budInput: Omit<Budget, 'id'>,
     existingId?: string
   ) => {
-    const saved = await lumenApi.saveBudget(budInput, existingId);
-    setState((prev) => ({
+    const tempId = existingId ?? `temp-${Date.now()}`;
+    const optimistic = { ...budInput, id: tempId } as Budget;
+    applyLocal((prev) => ({
       ...prev,
       budgets: existingId
-        ? prev.budgets.map((b) => (b.id === existingId ? saved : b))
-        : [...prev.budgets, saved],
+        ? prev.budgets.map((b) => (b.id === existingId ? optimistic : b))
+        : [...prev.budgets, optimistic],
     }));
+    try {
+      const saved = await lumenApi.saveBudget(budInput, existingId);
+      applyLocal((prev) => ({
+        ...prev,
+        budgets: prev.budgets.map((b) => (b.id === tempId ? saved : b)),
+      }));
+    } catch {
+      applyLocal((prev) => ({
+        ...prev,
+        budgets: prev.budgets.filter((b) => b.id !== tempId),
+      }));
+      void refreshData(true);
+    }
   };
 
   const handleDeleteBudget = async (budId: string) => {
-    await lumenApi.deleteBudget(budId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       budgets: prev.budgets.filter((b) => b.id !== budId),
     }));
+    try {
+      await lumenApi.deleteBudget(budId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   /* ---------------- GOALS CRUD ---------------- */
@@ -415,26 +534,43 @@ export default function App() {
     goalInput: Omit<Goal, 'id'>,
     existingId?: string
   ) => {
-    const saved = await lumenApi.saveGoal(goalInput, existingId);
-    setState((prev) => ({
+    const tempId = existingId ?? `temp-${Date.now()}`;
+    const optimistic = { ...goalInput, id: tempId } as Goal;
+    applyLocal((prev) => ({
       ...prev,
       goals: existingId
-        ? prev.goals.map((g) => (g.id === existingId ? saved : g))
-        : [...prev.goals, saved],
+        ? prev.goals.map((g) => (g.id === existingId ? optimistic : g))
+        : [...prev.goals, optimistic],
     }));
+    try {
+      const saved = await lumenApi.saveGoal(goalInput, existingId);
+      applyLocal((prev) => ({
+        ...prev,
+        goals: prev.goals.map((g) => (g.id === tempId ? saved : g)),
+      }));
+    } catch {
+      applyLocal((prev) => ({
+        ...prev,
+        goals: prev.goals.filter((g) => g.id !== tempId),
+      }));
+      void refreshData(true);
+    }
   };
 
   const handleDeleteGoal = async (goalId: string) => {
-    await lumenApi.deleteGoal(goalId);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       goals: prev.goals.filter((g) => g.id !== goalId),
     }));
+    try {
+      await lumenApi.deleteGoal(goalId);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   const handleContributeGoal = async (goalId: string, amountCents: number) => {
-    await lumenApi.contributeGoal(goalId, amountCents);
-    setState((prev) => ({
+    applyLocal((prev) => ({
       ...prev,
       goals: prev.goals.map((g) =>
         g.id === goalId
@@ -445,6 +581,11 @@ export default function App() {
           : g
       ),
     }));
+    try {
+      await lumenApi.contributeGoal(goalId, amountCents);
+    } catch {
+      void refreshData(true);
+    }
   };
 
   const handleClearAllData = async () => {
