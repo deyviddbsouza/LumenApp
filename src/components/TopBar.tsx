@@ -70,7 +70,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={() => onShiftMonth(-1)}
               aria-label="Mês anterior"
-              className="p-1.5 rounded text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+              className="p-1.5 rounded text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -81,7 +81,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={() => onShiftMonth(1)}
               aria-label="Próximo mês"
-              className="p-1.5 rounded text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+              className="p-1.5 rounded text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
             >
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

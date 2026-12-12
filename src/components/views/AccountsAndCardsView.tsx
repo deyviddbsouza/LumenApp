@@ -92,10 +92,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       <section className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-[#0F172A]">
+            <h2 className="text-[15px] font-bold text-[#334155]">
               Contas e Carteiras
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#475569]">
               Total consolidado:{' '}
               <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
                 {mask(formatBRL(totalAccountsCents))}
@@ -105,7 +105,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           <button
             type="button"
             onClick={onAddAccount}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Nova conta</span>
@@ -113,18 +113,18 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         </div>
 
         {state.accounts.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
-            <Landmark className="h-6 w-6 text-[#94A3B8] mx-auto mb-2" aria-hidden="true" />
+          <div className="rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
+            <Landmark className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#1E293B]">
               Nenhuma conta cadastrada
             </p>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <p className="mt-1 text-xs text-[#475569]">
               Adicione suas contas correntes, carteiras ou reservas para acompanhar seu saldo real.
             </p>
             <button
               type="button"
               onClick={onAddAccount}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2.5 text-xs font-semibold text-white cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Criar primeira conta</span>
@@ -137,11 +137,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               return (
                 <div
                   key={acc.id}
-                  className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4 shadow-2xs hover:border-[#0F172A]/45 transition-all"
+                  className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4 shadow-2xs hover:border-[#0F172A]/45 transition-all"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-[#64748B] truncate">
+                      <p className="text-xs font-medium text-[#475569] truncate">
                         {acc.institution} · {KIND_LABELS[acc.kind]}
                       </p>
                       <p className="mt-0.5 text-sm font-bold text-[#0F172A] truncate">
@@ -153,7 +153,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onEditAccount(acc)}
                         aria-label={`Editar ${acc.name}`}
-                        className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -161,7 +161,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteAccount(acc.id)}
                         aria-label={`Excluir ${acc.name}`}
-                        className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -176,7 +176,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     >
                       {mask(formatBRL(balanceCents))}
                     </p>
-                    <p className="mt-1 text-xs text-[#64748B] truncate">
+                    <p className="mt-1 text-xs text-[#475569] truncate">
                       {acc.yieldLabel
                         ? acc.yieldLabel
                         : `Saldo inicial: ${mask(formatBRL(acc.initialBalanceCents))}`}
@@ -205,17 +205,17 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       <section className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-bold text-[#0F172A]">
+            <h2 className="text-[15px] font-bold text-[#334155]">
               Cartões de Crédito e Faturas
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#475569]">
               Faturas calculadas automaticamente a partir das compras no cartão
             </p>
           </div>
           <button
             type="button"
             onClick={onAddCard}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Novo cartão</span>
@@ -223,18 +223,18 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         </div>
 
         {state.cards.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
-            <CardIcon className="h-6 w-6 text-[#94A3B8] mx-auto mb-2" aria-hidden="true" />
+          <div className="rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
+            <CardIcon className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#1E293B]">
               Nenhum cartão de crédito cadastrado
             </p>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <p className="mt-1 text-xs text-[#475569]">
               Adicione seus cartões para controlar limite disponível, fechamento e pagamento de faturas.
             </p>
             <button
               type="button"
               onClick={onAddCard}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2.5 text-xs font-semibold text-white cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Adicionar cartão</span>
@@ -291,7 +291,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                   <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
                     <div className="grid grid-cols-2 gap-3 sm:gap-4">
                       <div className="min-w-0">
-                        <span className="text-xs text-[#64748B] block">
+                        <span className="text-xs text-[#475569] block">
                           Fatura em Aberto
                         </span>
                         <span className="mt-1 font-mono tabular-nums text-lg sm:text-2xl font-bold text-[#0F172A] block truncate">
@@ -299,7 +299,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         </span>
                       </div>
                       <div className="min-w-0 text-right">
-                        <span className="text-xs text-[#64748B] block">
+                        <span className="text-xs text-[#475569] block">
                           Limite Disponível
                         </span>
                         <span className="mt-1 font-mono tabular-nums text-sm sm:text-base font-semibold text-emerald-700 block truncate">
@@ -309,7 +309,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     </div>
 
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] mb-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569] mb-1.5">
                         <span>Uso do limite ({utilization}%)</span>
                         <span className="font-mono tabular-nums">
                           Limite: {mask(formatBRL(card.limitCents))}
@@ -326,7 +326,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     </div>
 
                     <div className="pt-4 border-t border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <span className="text-xs text-[#64748B]">
+                      <span className="text-xs text-[#475569]">
                         Fecha dia {card.closingDay} · Vence dia {card.dueDay}
                       </span>
 
@@ -361,7 +361,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setPayingCardId(null)}
-                              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer"
                             >
                               Cancelar
                             </button>
@@ -375,7 +375,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                             setPayAccountId(state.accounts[0]?.id ?? '');
                             setPayingCardId(card.id);
                           }}
-                          className="w-full sm:w-auto min-h-[38px] rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-40 px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                          className="w-full sm:w-auto min-h-[38px] rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                         >
                           {openInvoiceCents === 0
                             ? 'Sem fatura aberta'
@@ -394,13 +394,13 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       </section>
 
       {/* Subscriptions Section */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white overflow-hidden shadow-2xs">
+      <section className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden shadow-2xs">
         <div className="p-4 sm:p-6 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div>
-            <h2 className="font-display text-base font-bold text-[#0F172A]">
+            <h2 className="text-[15px] font-bold text-[#334155]">
               Assinaturas e Recorrências
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#475569]">
               Custo mensal ativo:{' '}
               <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
                 {mask(formatBRL(activeSubsMonthly))}/mês
@@ -420,11 +420,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
         {state.subscriptions.length === 0 ? (
           <div className="py-10 px-6 text-center">
-            <RefreshCw className="h-5 w-5 text-[#94A3B8] mx-auto mb-2" aria-hidden="true" />
+            <RefreshCw className="h-5 w-5 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#1E293B]">
               Nenhuma assinatura cadastrada
             </p>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <p className="mt-1 text-xs text-[#475569]">
               Cadastre seus serviços mensais ou anuais para enxergar o impacto no seu orçamento.
             </p>
           </div>
@@ -447,12 +447,12 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                   <div className="min-w-0">
                     <p
                       className={`text-sm font-semibold truncate ${
-                        isActive ? 'text-[#0F172A]' : 'text-[#94A3B8] line-through'
+                        isActive ? 'text-[#0F172A]' : 'text-[#64748B] line-through'
                       }`}
                     >
                       {sub.name}
                     </p>
-                    <p className="text-xs text-[#64748B] truncate">
+                    <p className="text-xs text-[#475569] truncate">
                       {sub.category} ·{' '}
                       {card
                         ? `${card.issuer} ${card.name}`
@@ -486,7 +486,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onEditSubscription(sub)}
                         aria-label={`Editar ${sub.name}`}
-                        className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -494,7 +494,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteSubscription(sub.id)}
                         aria-label={`Excluir ${sub.name}`}
-                        className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                        className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -519,10 +519,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-display text-base font-bold text-[#0F172A]">
+            <h3 className="text-[15px] font-bold text-[#334155]">
               Ajustar saldo
             </h3>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <p className="mt-1 text-xs text-[#475569]">
               {adjustingAccount.name} · saldo atual no Lumen:{' '}
               <span className="font-mono font-semibold text-[#0F172A]">
                 {formatBRL(
@@ -530,7 +530,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                 )}
               </span>
             </p>
-            <p className="mt-2 text-xs text-[#64748B]">
+            <p className="mt-2 text-xs text-[#475569]">
               Informe o saldo real que está no banco agora. O Lumen corrige a
               diferença sem apagar nenhum lançamento.
             </p>

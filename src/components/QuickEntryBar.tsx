@@ -61,7 +61,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                   : 'Crie uma conta para lançamentos rápidos...'
               }
               aria-label="Lançamento rápido por texto"
-              className="w-full min-w-0 bg-transparent text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none py-1"
+              className="w-full min-w-0 bg-transparent text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none py-1"
             />
           </div>
 
@@ -77,7 +77,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             <button
               type="submit"
               disabled={!parsed}
-              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#F1F5F9] disabled:text-[#94A3B8] px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#F1F5F9] disabled:text-[#64748B] px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               <span>Lançar</span>
               <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />

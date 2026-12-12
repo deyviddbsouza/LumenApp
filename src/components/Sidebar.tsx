@@ -166,7 +166,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onClearAllData}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-rose-600 transition-colors cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-rose-700 transition-colors cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Limpar meus dados</span>
@@ -237,12 +237,12 @@ export const MobileBottomNav: React.FC<{
         className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[10px] transition-colors cursor-pointer ${
           isActive
             ? 'text-[#B45309] font-bold bg-amber-50'
-            : 'text-[#64748B] font-medium hover:text-[#B45309]'
+            : 'text-[#475569] font-medium hover:text-[#B45309]'
         }`}
       >
         <Icon
           className={`h-5 w-5 shrink-0 ${
-            isActive ? 'text-[#B45309]' : 'text-[#94A3B8]'
+            isActive ? 'text-[#B45309]' : 'text-[#64748B]'
           }`}
           aria-hidden="true"
         />

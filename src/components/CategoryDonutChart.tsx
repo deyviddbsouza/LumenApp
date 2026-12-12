@@ -57,7 +57,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
           <h2 className="font-display text-base font-semibold text-[#0F172A]">
             Despesas por Categoria
           </h2>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-[#475569]">
             Clique em uma categoria para filtrar lançamentos
           </p>
         </div>
@@ -65,13 +65,13 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
 
       {slices.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
-          <div className="h-12 w-12 rounded-full bg-[#F8FAFC] flex items-center justify-center text-[#94A3B8] mb-3">
+          <div className="h-12 w-12 rounded-full bg-[#F8FAFC] flex items-center justify-center text-[#64748B] mb-3">
             <PieChart className="h-5 w-5" aria-hidden="true" />
           </div>
           <p className="text-sm font-medium text-[#1E293B]">
             Sem despesas neste mês
           </p>
-          <p className="mt-1 text-xs text-[#64748B] max-w-xs">
+          <p className="mt-1 text-xs text-[#475569] max-w-xs">
             Registre uma despesa para visualizar a divisão por categorias.
           </p>
           <button
@@ -123,7 +123,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-              <span className="text-[11px] text-[#64748B] truncate max-w-full">
+              <span className="text-[11px] text-[#475569] truncate max-w-full">
                 {activeSlice ? activeSlice.category : 'Total'}
               </span>
               <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-[#0F172A]">
@@ -154,7 +154,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                  <span className="text-[#94A3B8]">
+                  <span className="text-[#64748B]">
                     {Math.round(slice.ratio * 100)}%
                   </span>
                   <span className="font-semibold text-[#0F172A]">
