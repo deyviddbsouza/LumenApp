@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
 import {
+  ArrowDown,
   ArrowDownCircle,
   ArrowLeftRight,
   ArrowRight,
+  ArrowUp,
   ArrowUpCircle,
   Check,
+  ChevronRight,
+  Eye,
+  EyeOff,
   CreditCard as CardIcon,
   Landmark,
   Pencil,
@@ -39,6 +44,7 @@ interface OverviewViewProps {
   projection: CashflowPoint[];
   horizonDays: 30 | 60 | 90;
   privacyHidden: boolean;
+  onTogglePrivacy: () => void;
   onHorizonChange: (days: 30 | 60 | 90) => void;
   onQuickCommit: (entry: ParsedQuickEntry) => void;
   onNavigate: (section: SectionId) => void;
@@ -58,6 +64,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   projection,
   horizonDays,
   privacyHidden,
+  onTogglePrivacy,
   onHorizonChange,
   onQuickCommit,
   onNavigate,
@@ -126,90 +133,229 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Dominant Strong Banking Brown Statement Hero */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#78350F] text-white p-4 sm:p-6 shadow-lg shadow-[#0F172A]/15">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="text-xs font-medium text-[#FCD34D]">
+      {/* Balance hero, Mobills-inspired: month, big balance, income/expense */}
+      <section className="rounded-3xl bg-white px-5 py-6 sm:px-8 sm:py-8 shadow-sm shadow-slate-900/5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className="h-10 w-10 rounded-full flex items-center justify-center text-white text-xs font-display font-bold shrink-0"
+              style={{ backgroundColor: user.avatarColor || '#0F172A' }}
+              aria-hidden="true"
+            >
+              {firstName.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#0F172A] truncate">
                 Olá, {firstName}
-              </span>
-              <span className="text-[#FCD34D]/40" aria-hidden="true">
-                ·
-              </span>
-              <span className="text-xs text-[#E2E8F0]/80">
+              </p>
+              <p className="text-xs text-[#64748B] truncate">
                 {formatMonthLabel(selectedMonth)}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            aria-label="Meu perfil"
+            className="p-2 rounded-full text-[#B45309] hover:bg-amber-50 cursor-pointer shrink-0"
+          >
+            <UserCircle className="h-6 w-6" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-6 text-center">
+          <p className="text-sm text-[#64748B]">Saldo atual em contas</p>
+          <p className="mt-1 font-display tabular-nums text-4xl sm:text-5xl font-bold tracking-tight text-[#0F172A]">
+            {mask(formatBRL(totalBalanceCents))}
+          </p>
+          <button
+            type="button"
+            onClick={onTogglePrivacy}
+            aria-label={privacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
+            className="mt-2 inline-flex p-1.5 rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            {privacyHidden ? (
+              <EyeOff className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Eye className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 max-w-md mx-auto">
+          <button
+            type="button"
+            onClick={() => onOpenNewTransaction('income')}
+            className="flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-emerald-50 transition-colors cursor-pointer"
+          >
+            <span className="h-11 w-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+              <ArrowUp className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs text-[#64748B]">Receitas</span>
+              <span className="block font-mono tabular-nums text-base sm:text-lg font-bold text-emerald-600 truncate">
+                {mask(formatBRL(monthIncomeCents))}
               </span>
-              {user.occupation && (
-                <>
-                  <span className="text-[#FCD34D]/40" aria-hidden="true">
-                    ·
-                  </span>
-                  <span className="text-xs text-[#E2E8F0]/80">{user.occupation}</span>
-                </>
-              )}
-            </div>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenNewTransaction('expense')}
+            className="flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-rose-50 transition-colors cursor-pointer"
+          >
+            <span className="h-11 w-11 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0">
+              <ArrowDown className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs text-[#64748B]">Despesas</span>
+              <span className="block font-mono tabular-nums text-base sm:text-lg font-bold text-rose-600 truncate">
+                {mask(formatBRL(monthExpenseCents))}
+              </span>
+            </span>
+          </button>
+        </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-baseline gap-3 sm:gap-4">
-              <div>
-                <p className="text-[11px] uppercase tracking-wider text-[#FDE68A]/80">
-                  Patrimônio líquido consolidado
-                </p>
-                <p className="mt-0.5 font-mono tabular-nums text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight">
-                  {mask(formatBRL(totalBalanceCents))}
-                </p>
-              </div>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenNewTransaction('expense')}
+            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Novo lançamento
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenNewTransaction('transfer')}
+            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-5 py-2.5 text-xs font-semibold text-[#334155] transition-colors cursor-pointer"
+          >
+            <ArrowLeftRight className="h-4 w-4 text-[#B45309]" aria-hidden="true" />
+            Transferir
+          </button>
+        </div>
+      </section>
 
-              <div className="rounded-lg bg-white/10 border border-white/15 px-3 py-1.5 text-xs flex items-center justify-between sm:block">
-                <span className="text-[#FDE68A] sm:block text-[11px] sm:text-[10px]">
-                  Resultado do mês
-                </span>
-                <span
-                  className={`font-mono font-semibold ${
-                    monthNetCents >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                  }`}
+      {/* Accounts list */}
+      <section>
+        <div className="flex items-center justify-between px-1 mb-2.5">
+          <h2 className="text-sm font-semibold text-[#475569]">Contas</h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('accounts')}
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B45309] hover:underline cursor-pointer"
+          >
+            Ver todas
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
+          {state.accounts.length === 0 ? (
+            <p className="text-sm text-[#64748B] text-center py-2">
+              Nenhuma conta cadastrada ainda.
+            </p>
+          ) : (
+            <div className="divide-y divide-[#F1F5F9]">
+              {state.accounts.map((acc) => (
+                <button
+                  key={acc.id}
+                  type="button"
+                  onClick={() => onNavigate('accounts')}
+                  className="w-full flex items-center gap-3 py-3 text-left cursor-pointer"
                 >
-                  {mask(formatBRL(monthNetCents, true))}
-                </span>
-              </div>
+                  <span className="h-10 w-10 rounded-xl border border-amber-200 text-[#B45309] flex items-center justify-center shrink-0">
+                    <Wallet className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-semibold text-[#0F172A] truncate">
+                      {acc.name}
+                    </span>
+                    <span className="block font-mono tabular-nums text-sm font-semibold text-emerald-600">
+                      {mask(
+                        formatBRL(getAccountBalanceCents(acc, state.transactions))
+                      )}
+                    </span>
+                  </span>
+                  <Plus className="h-5 w-5 text-[#B45309] shrink-0" aria-hidden="true" />
+                </button>
+              ))}
             </div>
+          )}
+          <button
+            type="button"
+            onClick={onOpenNewAccount}
+            className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+          >
+            Adicionar conta
+          </button>
+          <div className="mt-4 pt-4 border-t border-[#F1F5F9] flex items-center justify-between">
+            <span className="text-sm font-semibold text-[#0F172A]">Total</span>
+            <span className="font-mono tabular-nums text-sm font-bold text-[#0F172A]">
+              {mask(formatBRL(totalBalanceCents))}
+            </span>
           </div>
+        </div>
+      </section>
 
-          {/* Interactive Bank Quick Action Bar: 2x2 Grid on Mobile, Inline Bar on Tablet/Desktop */}
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenNewTransaction('income')}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white text-[#0F172A] hover:bg-[#F8FAFC] px-3 sm:px-3.5 py-2 text-xs font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap"
-            >
-              <ArrowUpCircle className="h-3.5 w-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
-              <span>Receita</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenNewTransaction('expense')}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white px-3 sm:px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
-            >
-              <ArrowDownCircle className="h-3.5 w-3.5 text-rose-300 shrink-0" aria-hidden="true" />
-              <span>Despesa</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenNewTransaction('transfer')}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white px-3 sm:px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5 text-[#FCD34D] shrink-0" aria-hidden="true" />
-              <span>Transferir</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('profile')}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-black/20 hover:bg-black/30 border border-white/15 text-[#FCD34D] px-3 sm:px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
-            >
-              <UserCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Meu Perfil</span>
-            </button>
-          </div>
+      {/* Credit cards list */}
+      <section>
+        <div className="flex items-center justify-between px-1 mb-2.5">
+          <h2 className="text-sm font-semibold text-[#475569]">
+            Cartões de crédito
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigate('accounts')}
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B45309] hover:underline cursor-pointer"
+          >
+            Ver todos
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
+          {state.cards.length === 0 ? (
+            <div className="text-center py-3">
+              <CardIcon className="h-8 w-8 text-[#94A3B8] mx-auto mb-2" aria-hidden="true" />
+              <p className="text-sm text-[#64748B]">
+                Você ainda não tem cartões de crédito cadastrados.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F1F5F9]">
+              {state.cards.map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => onNavigate('accounts')}
+                  className="w-full flex items-center gap-3 py-3 text-left cursor-pointer"
+                >
+                  <span className="h-10 w-10 rounded-xl border border-amber-200 text-[#B45309] flex items-center justify-center shrink-0">
+                    <CardIcon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-semibold text-[#0F172A] truncate">
+                      {card.issuer} {card.name}
+                    </span>
+                    <span className="block text-xs text-[#64748B]">
+                      Fatura atual:{' '}
+                      <span className="font-mono tabular-nums font-semibold text-rose-600">
+                        {mask(
+                          formatBRL(getCardOpenInvoiceCents(card, state.transactions))
+                        )}
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-[#94A3B8] shrink-0" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onOpenNewCard}
+            className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+          >
+            Adicionar cartão
+          </button>
         </div>
       </section>
 
@@ -263,122 +409,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         onCommit={onQuickCommit}
         onRequireAccount={onOpenNewAccount}
       />
-
-      {/* Interactive 4-KPI Summary Row: 2x2 Compact Banking Tiles on Mobile, 2x2 Rich on Tablet, 4-Col on Desktop */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('accounts')}
-          className="text-left rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 hover:border-[#0F172A]/50 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer"
-        >
-          <div className="min-w-0 w-full order-2 sm:order-1">
-            <p className="hidden sm:block text-xs font-medium text-[#64748B]">
-              Saldo atual
-            </p>
-            <p className="sm:mt-1.5 font-mono tabular-nums text-base sm:text-2xl font-bold text-[#0F172A] truncate">
-              {mask(formatBRL(totalBalanceCents))}
-            </p>
-            <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-[#64748B] truncate">
-              {state.accounts.length}{' '}
-              {state.accounts.length === 1 ? 'conta' : 'contas'}
-              <span className="hidden sm:inline">
-                {' '}
-                {state.accounts.length === 1 ? 'cadastrada' : 'cadastradas'}
-              </span>
-            </p>
-          </div>
-          <div className="flex items-center justify-between w-full sm:w-auto order-1 sm:order-2">
-            <span className="sm:hidden text-[11px] font-medium text-[#64748B]">
-              Saldo atual
-            </span>
-            <div className="h-8 w-8 sm:h-11 sm:w-11 rounded-full bg-[#0F172A]/12 text-[#0F172A] flex items-center justify-center shrink-0">
-              <Wallet className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenNewTransaction('income')}
-          className="text-left rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 hover:border-emerald-600/40 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer"
-        >
-          <div className="min-w-0 w-full order-2 sm:order-1">
-            <p className="hidden sm:block text-xs font-medium text-[#64748B] truncate">
-              Receitas · {formatMonthLabel(selectedMonth)}
-            </p>
-            <p className="sm:mt-1.5 font-mono tabular-nums text-base sm:text-2xl font-bold text-emerald-700 truncate">
-              {mask(formatBRL(monthIncomeCents))}
-            </p>
-            <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-[#64748B] truncate">
-              <span className="sm:hidden">Toque para lançar</span>
-              <span className="hidden sm:inline">Clique para adicionar receita</span>
-            </p>
-          </div>
-          <div className="flex items-center justify-between w-full sm:w-auto order-1 sm:order-2">
-            <span className="sm:hidden text-[11px] font-medium text-[#64748B]">
-              Receitas
-            </span>
-            <div className="h-8 w-8 sm:h-11 sm:w-11 rounded-full bg-emerald-500/15 text-emerald-700 flex items-center justify-center shrink-0">
-              <ArrowUpCircle className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenNewTransaction('expense')}
-          className="text-left rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 hover:border-rose-600/40 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer"
-        >
-          <div className="min-w-0 w-full order-2 sm:order-1">
-            <p className="hidden sm:block text-xs font-medium text-[#64748B] truncate">
-              Despesas · {formatMonthLabel(selectedMonth)}
-            </p>
-            <p className="sm:mt-1.5 font-mono tabular-nums text-base sm:text-2xl font-bold text-rose-700 truncate">
-              {mask(formatBRL(monthExpenseCents))}
-            </p>
-            <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-[#64748B] truncate">
-              <span className="sm:hidden">Toque para lançar</span>
-              <span className="hidden sm:inline">Clique para adicionar despesa</span>
-            </p>
-          </div>
-          <div className="flex items-center justify-between w-full sm:w-auto order-1 sm:order-2">
-            <span className="sm:hidden text-[11px] font-medium text-[#64748B]">
-              Despesas
-            </span>
-            <div className="h-8 w-8 sm:h-11 sm:w-11 rounded-full bg-rose-500/15 text-rose-700 flex items-center justify-center shrink-0">
-              <ArrowDownCircle className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('accounts')}
-          className="text-left rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 hover:border-[#0F172A]/50 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer"
-        >
-          <div className="min-w-0 w-full order-2 sm:order-1">
-            <p className="hidden sm:block text-xs font-medium text-[#64748B]">
-              Cartão de crédito
-            </p>
-            <p className="sm:mt-1.5 font-mono tabular-nums text-base sm:text-2xl font-bold text-[#0F172A] truncate">
-              {mask(formatBRL(openInvoicesCents))}
-            </p>
-            <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-[#64748B] truncate">
-              {state.cards.length === 0
-                ? 'Sem cartão'
-                : `${state.cards.length} ${state.cards.length === 1 ? 'cartão ativo' : 'cartões ativos'}`}
-            </p>
-          </div>
-          <div className="flex items-center justify-between w-full sm:w-auto order-1 sm:order-2">
-            <span className="sm:hidden text-[11px] font-medium text-[#64748B]">
-              Fatura atual
-            </span>
-            <div className="h-8 w-8 sm:h-11 sm:w-11 rounded-full bg-[#D97706]/15 text-[#D97706] flex items-center justify-center shrink-0">
-              <CardIcon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-            </div>
-          </div>
-        </button>
-      </div>
 
       {/* Middle Row: Donut Breakdown + Cashflow Projection */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
@@ -510,7 +540,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       tx.type === 'income'
                         ? 'text-emerald-700'
                         : tx.type === 'transfer'
-                        ? 'text-[#D97706]'
+                        ? 'text-[#0F172A]'
                         : 'text-rose-700'
                     }`}
                   >

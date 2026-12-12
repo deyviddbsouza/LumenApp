@@ -4,7 +4,10 @@ import {
   CreditCard,
   LayoutDashboard,
   ListOrdered,
+  Home,
   LogOut,
+  MoreHorizontal,
+  Plus,
   Target,
   Trash2,
   UserCircle,
@@ -140,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-slate-950 text-white font-semibold shadow-sm'
-                    : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-950'
+                    : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-white'
                 }`}
               >
                 <Icon
@@ -203,50 +206,69 @@ export const Sidebar: React.FC<SidebarProps> = ({
   );
 };
 
-const MOBILE_TAB_LABELS: Record<SectionId, string> = {
-  overview: 'Início',
-  transactions: 'Extrato',
-  accounts: 'Contas',
-  budgets: 'Metas',
-  profile: 'Perfil',
-};
-
 export const MobileBottomNav: React.FC<{
   activeSection: SectionId;
   onSelectSection: (section: SectionId) => void;
-}> = ({ activeSection, onSelectSection }) => {
+  onNewTransaction: () => void;
+}> = ({ activeSection, onSelectSection, onNewTransaction }) => {
+  const tabs: Array<{
+    id: SectionId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'overview', label: 'Principal', icon: Home },
+    { id: 'transactions', label: 'Transações', icon: ListOrdered },
+  ];
+  const rightTabs: typeof tabs = [
+    { id: 'budgets', label: 'Planejamento', icon: Target },
+    { id: 'profile', label: 'Mais', icon: MoreHorizontal },
+  ];
+
+  const renderTab = (tab: (typeof tabs)[number]) => {
+    const Icon = tab.icon;
+    const isActive =
+      activeSection === tab.id ||
+      (tab.id === 'profile' && activeSection === 'accounts');
+    return (
+      <button
+        key={tab.id}
+        type="button"
+        onClick={() => onSelectSection(tab.id)}
+        className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[10px] transition-colors cursor-pointer ${
+          isActive
+            ? 'text-[#B45309] font-bold bg-amber-50'
+            : 'text-[#64748B] font-medium hover:text-[#B45309]'
+        }`}
+      >
+        <Icon
+          className={`h-5 w-5 shrink-0 ${
+            isActive ? 'text-[#B45309]' : 'text-[#94A3B8]'
+          }`}
+          aria-hidden="true"
+        />
+        <span className="truncate max-w-full">{tab.label}</span>
+      </button>
+    );
+  };
+
   return (
     <nav
       aria-label="Navegação inferior"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E8F0] bg-[#F8FAFC]/95 backdrop-blur-md px-1 pt-1 pb-[calc(env(safe-area-inset-bottom)+0.25rem)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md px-2 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
     >
-      <div className="grid grid-cols-5 gap-0.5">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectSection(item.id)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] transition-colors cursor-pointer ${
-                isActive
-                  ? 'text-[#0F172A] font-bold bg-[#0F172A]/10'
-                  : 'text-[#64748B] font-medium hover:text-[#0F172A]'
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  isActive ? 'text-[#0F172A]' : 'text-[#94A3B8]'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="truncate max-w-full">
-                {MOBILE_TAB_LABELS[item.id]}
-              </span>
-            </button>
-          );
-        })}
+      <div className="grid grid-cols-5 items-end gap-0.5">
+        {tabs.map(renderTab)}
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={onNewTransaction}
+            aria-label="Novo lançamento"
+            className="-mt-7 h-14 w-14 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg shadow-amber-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+          >
+            <Plus className="h-7 w-7" aria-hidden="true" />
+          </button>
+        </div>
+        {rightTabs.map(renderTab)}
       </div>
     </nav>
   );

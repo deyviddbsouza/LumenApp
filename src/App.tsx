@@ -533,6 +533,7 @@ export default function App() {
                   projection={projection}
                   horizonDays={horizonDays}
                   privacyHidden={privacyHidden}
+                  onTogglePrivacy={() => setPrivacyHidden((v) => !v)}
                   onHorizonChange={setHorizonDays}
                   onQuickCommit={handleQuickCommit}
                   onNavigate={setActiveSection}
@@ -717,6 +718,7 @@ export default function App() {
 
       <MobileBottomNav
         activeSection={activeSection}
+        onNewTransaction={() => openCreateTransaction('expense')}
         onSelectSection={(sec) => {
           setActiveSection(sec);
           if (sec !== 'transactions') {
