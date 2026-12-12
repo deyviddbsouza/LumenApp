@@ -47,6 +47,7 @@ import { ProfileView } from './components/views/ProfileView';
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [restoringSession, setRestoringSession] = useState(true);
   const [state, setState] = useState<LumenState>(() => createEmptyState());
   const [loadingData, setLoadingData] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
@@ -132,6 +133,25 @@ export default function App() {
     };
   }, [user, refreshData]);
 
+  // Restore the session from the httpOnly cookie so refreshing the app
+  // does not log the user out.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const restored = await lumenApi.me();
+      if (cancelled) return;
+      if (restored) {
+        setUser(restored);
+        await refreshData(false).catch(() => undefined);
+      }
+      if (!cancelled) setRestoringSession(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleAuthenticated = async (authedUser: AuthUser) => {
     setUser(authedUser);
     setActiveSection('overview');
@@ -140,6 +160,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    void lumenApi.logout().catch(() => undefined);
     setAuthToken(null);
     setUser(null);
     setState(createEmptyState());
@@ -153,6 +174,29 @@ export default function App() {
   );
 
   if (!user) {
+    if (restoringSession) {
+      return (
+        <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-[#F7F7F4]">
+          <svg
+            viewBox="0 0 28 28"
+            className="h-12 w-12 text-amber-500 animate-pulse"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="14"
+              cy="14"
+              r="11"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeDasharray="44 12"
+            />
+            <circle cx="14" cy="14" r="5" fill="#0F172A" />
+          </svg>
+          <p className="text-sm text-slate-500">Carregando sua conta...</p>
+        </div>
+      );
+    }
     return (
       <>
         <AuthScreen onAuthenticated={handleAuthenticated} />

@@ -73,6 +73,49 @@ describe('parseStatement CSV', () => {
   });
 });
 
+describe('parseStatement CSV formatos de bancos brasileiros', () => {
+  test('colunas separadas de crédito e débito, ignorando linhas de saldo', () => {
+    const csv = `Data;Histórico;Crédito;Débito;Saldo
+01/12/2026;Saldo anterior;;;1.000,00
+05/12/2026;Salário;5.400,00;;6.400,00
+08/12/2026;Mercado;;185,40;6.214,60
+10/12/2026;Saldo do dia;;;6.214,60`;
+    const { entries } = parseStatement(csv);
+    expect(entries).toHaveLength(2);
+    expect(entries[0].type).toBe('income');
+    expect(entries[0].amountCents).toBe(540_000);
+    expect(entries[1].type).toBe('expense');
+    expect(entries[1].amountCents).toBe(18_540);
+  });
+
+  test('valores com sufixo D/C e coluna de saldo ao lado do valor', () => {
+    const csv = `Data;Descrição;Valor;Saldo
+05/12/2026;Salário;5.400,00 C;6.400,00
+08/12/2026;Mercado;185,40 D;6.214,60
+09/12/2026;Uber;28,50 D;6.186,10`;
+    const { entries } = parseStatement(csv);
+    expect(entries).toHaveLength(3);
+    expect(entries[0].type).toBe('income');
+    expect(entries[1].type).toBe('expense');
+    expect(entries[1].amountCents).toBe(18_540);
+    expect(entries[2].category).toBe('Transporte');
+  });
+
+  test('metadados antes do cabeçalho e separador por tabulação', () => {
+    const csv = [
+      'Extrato de conta corrente',
+      'Agência: 0001 Conta: 12345-6',
+      'Data\tDescrição\tValor\tSaldo',
+      '05/12/2026\tSalário\t5.400,00\t6.400,00',
+      '08/12/2026\tMercado\t-185,40\t6.214,60',
+    ].join('\n');
+    const { entries } = parseStatement(csv);
+    expect(entries).toHaveLength(2);
+    expect(entries[1].type).toBe('expense');
+    expect(entries[1].amountCents).toBe(18_540);
+  });
+});
+
 describe('markDuplicates', () => {
   const existing: Transaction[] = [
     {

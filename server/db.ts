@@ -94,7 +94,7 @@ const LOCAL_DB_PATH = process.env.VERCEL
   ? '/tmp/.lumen_server_data.json'
   : path.resolve(process.cwd(), '.lumen_server_data.json');
 
-const AVATAR_COLORS = ['#5C2E14', '#783B17', '#4A2511', '#8C4A1F', '#9A5B25'];
+const AVATAR_COLORS = ['#0F172A', '#334155', '#B45309', '#0F766E', '#1D4ED8', '#7C3AED'];
 
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -130,7 +130,7 @@ function mapRowToProfile(r: Record<string, unknown>): UserProfile {
     id: String(r.id),
     name: String(r.name),
     email: String(r.email),
-    avatarColor: String(r.avatar_color ?? '#5C2E14'),
+    avatarColor: String(r.avatar_color ?? '#0F172A'),
     phone: r.phone ? String(r.phone) : undefined,
     city: r.city ? String(r.city) : undefined,
     occupation: r.occupation ? String(r.occupation) : undefined,
@@ -153,7 +153,7 @@ function toPublicProfile(u: StoredUserRecord): UserProfile {
     id: u.id,
     name: u.name,
     email: u.email,
-    avatarColor: u.avatarColor || '#5C2E14',
+    avatarColor: u.avatarColor || '#0F172A',
     phone: u.phone,
     city: u.city,
     occupation: u.occupation,
@@ -169,7 +169,7 @@ function toPublicProfile(u: StoredUserRecord): UserProfile {
 export function toUserMetadataPayload(profile: Partial<UserProfile>) {
   return {
     name: profile.name,
-    avatar_color: profile.avatarColor ?? '#5C2E14',
+    avatar_color: profile.avatarColor ?? '#0F172A',
     phone: profile.phone ?? null,
     city: profile.city ?? null,
     occupation: profile.occupation ?? null,
@@ -657,7 +657,7 @@ class LumenDatabase {
               r.name,
               r.email,
               r.password_hash,
-              r.avatar_color ?? '#5C2E14',
+              r.avatar_color ?? '#0F172A',
               r.phone ?? null,
               r.city ?? null,
               r.occupation ?? null,
@@ -795,7 +795,7 @@ class LumenDatabase {
       name: user.name,
       email: user.email.toLowerCase(),
       ...(passwordHash ? { password_hash: passwordHash } : {}),
-      avatar_color: user.avatarColor || '#5C2E14',
+      avatar_color: user.avatarColor || '#0F172A',
       phone: user.phone ?? null,
       city: user.city ?? null,
       occupation: user.occupation ?? null,
@@ -955,7 +955,7 @@ class LumenDatabase {
               u.name,
               u.email.toLowerCase(),
               u.passwordHash,
-              u.avatarColor || '#5C2E14',
+              u.avatarColor || '#0F172A',
               u.phone ?? null,
               u.city ?? null,
               u.occupation ?? null,

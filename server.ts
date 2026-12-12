@@ -96,17 +96,74 @@ interface AuthenticatedRequest extends Request {
   userId?: string;
 }
 
+const SESSION_COOKIE = 'lumen_session';
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isHttpsRequest(req: Request): boolean {
+  const proto = req.headers['x-forwarded-proto'];
+  return (
+    req.secure ||
+    (typeof proto === 'string' && proto.split(',')[0].trim() === 'https')
+  );
+}
+
+function setSessionCookie(req: Request, res: Response, token: string): void {
+  res.cookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttpsRequest(req),
+    path: '/',
+    maxAge: SESSION_MAX_AGE_MS,
+  });
+}
+
+function clearSessionCookie(req: Request, res: Response): void {
+  res.clearCookie(SESSION_COOKIE, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttpsRequest(req),
+    path: '/',
+  });
+}
+
+function readSessionCookie(req: Request): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === SESSION_COOKIE) {
+      return decodeURIComponent(rest.join('='));
+    }
+  }
+  return null;
+}
+
 async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const bearerToken =
+    authHeader && authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : null;
+  const cookieToken = bearerToken ? null : readSessionCookie(req);
+  const token = bearerToken ?? cookieToken;
+  if (!token) {
     res.status(401).json({ error: 'Sessão não autenticada.' });
     return;
   }
-  const token = authHeader.slice(7).trim();
+  // CSRF guard for cookie-authenticated mutations: the real client always
+  // sends this header, which cross-site forms cannot.
+  if (
+    cookieToken &&
+    req.method !== 'GET' &&
+    req.headers['x-lumen-client'] !== '1'
+  ) {
+    res.status(403).json({ error: 'Requisição não autorizada.' });
+    return;
+  }
   const payload = verifyToken(token);
   if (!payload) {
     res.status(401).json({ error: 'Sessão inválida ou expirada.' });
@@ -322,6 +379,7 @@ export async function createApiApp(): Promise<express.Express> {
         email: user.email,
         exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
       });
+      setSessionCookie(req, res, token);
 
       res.status(201).json({
         token,
@@ -401,6 +459,7 @@ export async function createApiApp(): Promise<express.Express> {
                 email: syncedUser.email,
                 exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
               });
+      setSessionCookie(req, res, token);
               res.json({
                 token,
                 user: syncedUser,
@@ -462,6 +521,7 @@ export async function createApiApp(): Promise<express.Express> {
               email: profile.email,
               exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
             });
+      setSessionCookie(req, res, token);
             res.json({
               token,
               user: profile,
@@ -591,6 +651,7 @@ export async function createApiApp(): Promise<express.Express> {
         email: user.email,
         exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
       });
+      setSessionCookie(req, res, token);
 
       res.json({
         token,
@@ -600,6 +661,11 @@ export async function createApiApp(): Promise<express.Express> {
       console.error('Login error:', err);
       res.status(500).json({ error: 'Erro ao autenticar.' });
     }
+  });
+
+  app.post('/api/auth/logout', (req: Request, res: Response) => {
+    clearSessionCookie(req, res);
+    res.json({ ok: true });
   });
 
   app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -730,6 +796,7 @@ export async function createApiApp(): Promise<express.Express> {
   app.delete('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
       await lumenDb.deleteUserAccount(req.userId!);
+      clearSessionCookie(req, res);
       res.json({ ok: true });
     } catch (err) {
       console.error('Delete account error:', err);

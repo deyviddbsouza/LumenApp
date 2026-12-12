@@ -55,6 +55,7 @@ async function apiRequest<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'X-Lumen-Client': '1',
     ...((options.headers as Record<string, string>) ?? {}),
   };
 
@@ -65,6 +66,7 @@ async function apiRequest<T>(
   const res = await fetch(path, {
     ...options,
     headers,
+    credentials: 'same-origin',
   });
 
   const body = await res.json().catch(() => ({}));
@@ -108,6 +110,21 @@ export const lumenApi = {
     });
     setAuthToken(res.token);
     return res;
+  },
+
+  /** Restores the session from the httpOnly cookie, if still valid. */
+  async me(): Promise<AuthUser | null> {
+    try {
+      const res = await apiRequest<{ user: AuthUser }>('/api/auth/me');
+      return res.user;
+    } catch {
+      return null;
+    }
+  },
+
+  async logout(): Promise<void> {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+    setAuthToken(null);
   },
 
   async updateProfile(

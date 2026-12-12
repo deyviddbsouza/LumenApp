@@ -11,7 +11,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT,
-    avatar_color TEXT NOT NULL DEFAULT '#5C2E14',
+    avatar_color TEXT NOT NULL DEFAULT '#0F172A',
     phone TEXT,
     city TEXT,
     occupation TEXT,
@@ -23,7 +23,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS password_hash TEXT;`,
-  `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS avatar_color TEXT NOT NULL DEFAULT '#5C2E14';`,
+  `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS avatar_color TEXT NOT NULL DEFAULT '#0F172A';`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS phone TEXT;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS city TEXT;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS occupation TEXT;`,

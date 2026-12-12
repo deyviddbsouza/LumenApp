@@ -45,6 +45,12 @@ function toEntry(
   if (!title || signedCents === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return null;
   }
+  // Balance rows ("Saldo do dia", "Saldo anterior"...) are not transactions.
+  const normalizedTitle = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  if (normalizedTitle.startsWith('saldo')) return null;
   const type = signedCents > 0 ? 'income' : 'expense';
   return {
     externalId,
@@ -141,9 +147,15 @@ function parseCsvDate(raw: string): string | null {
 }
 
 function parseCsvAmountCents(raw: string): number | null {
-  let value = raw.replace(/[R$\s]/g, '').trim();
+  let value = raw.replace(/[R$\s]/g, '').replace(/\u2212/g, '-').trim();
   if (!value) return null;
   let sign = 1;
+  // Some banks mark debit/credit with a trailing D/C instead of a sign.
+  const dcMatch = value.match(/^(.+?)([DC])$/i);
+  if (dcMatch && /\d/.test(dcMatch[1])) {
+    sign = dcMatch[2].toUpperCase() === 'D' ? -1 : 1;
+    value = dcMatch[1];
+  }
   if (value.startsWith('-') || value.endsWith('-')) sign = -1;
   if (value.startsWith('(') && value.endsWith(')')) sign = -1;
   value = value.replace(/[-()]/g, '');
@@ -183,34 +195,69 @@ export function parseCsv(content: string): ParsedStatement {
     .filter((line) => line.trim().length > 0);
   if (lines.length === 0) return { format: 'csv', entries: [], skipped: 0 };
 
-  const delimiter = (lines[0].match(/;/g) ?? []).length >=
-    (lines[0].match(/,/g) ?? []).length && lines[0].includes(';')
-    ? ';'
-    : ',';
-
-  // Find a header row within the first lines (some banks prepend metadata).
+  // Find the header row, trying each common delimiter. Some banks prepend
+  // metadata lines, separate credit/debit columns, or use tabs.
+  let delimiter = ',';
   let headerIndex = -1;
   let dateCol = 0;
   let titleCol = 1;
   let amountCol = 2;
-  for (let i = 0; i < Math.min(lines.length, 10); i++) {
-    const headers = splitCsvLine(lines[i], delimiter).map(normalizeHeader);
-    const d = headers.findIndex((h) => DATE_HEADERS.some((k) => h.includes(k)));
-    const a = headers.findIndex((h) =>
-      AMOUNT_HEADERS.some((k) => h === k || h.startsWith(k))
-    );
-    if (d >= 0 && a >= 0) {
+  let creditCol = -1;
+  let debitCol = -1;
+
+  outer: for (let i = 0; i < Math.min(lines.length, 15); i++) {
+    for (const candidate of [';', ',', '\t', '|']) {
+      const headers = splitCsvLine(lines[i], candidate).map(normalizeHeader);
+      if (headers.length < 3) continue;
+      const d = headers.findIndex((h) =>
+        DATE_HEADERS.some((k) => h.includes(k))
+      );
+      if (d < 0) continue;
+      const credit = headers.findIndex(
+        (h) => h.includes('credito') || h === 'entrada' || h === 'entradas'
+      );
+      const debit = headers.findIndex(
+        (h) => h.includes('debito') || h === 'saida' || h === 'saidas'
+      );
+      const a = headers.findIndex(
+        (h) =>
+          !h.includes('saldo') &&
+          AMOUNT_HEADERS.some((k) => h === k || h.startsWith(k))
+      );
+      if (a < 0 && credit < 0 && debit < 0) continue;
+
+      delimiter = candidate;
       headerIndex = i;
       dateCol = d;
       amountCol = a;
+      creditCol = credit;
+      debitCol = debit;
       let t = -1;
       for (const keyword of TITLE_HEADERS) {
-        t = headers.findIndex((h) => h.includes(keyword));
+        t = headers.findIndex(
+          (h, idx) =>
+            idx !== d && idx !== a && idx !== credit && idx !== debit &&
+            h.includes(keyword)
+        );
         if (t >= 0) break;
       }
-      titleCol = t >= 0 ? t : headers.findIndex((_, idx) => idx !== d && idx !== a);
-      break;
+      titleCol =
+        t >= 0
+          ? t
+          : headers.findIndex(
+              (_, idx) =>
+                idx !== d && idx !== a && idx !== credit && idx !== debit
+            );
+      break outer;
     }
+  }
+
+  if (headerIndex < 0) {
+    // No header: guess the delimiter from the first data line.
+    delimiter =
+      [';', '\t', '|', ','].find((candidate) =>
+        lines[0].includes(candidate)
+      ) ?? ',';
   }
 
   const entries: StatementEntry[] = [];
@@ -219,8 +266,29 @@ export function parseCsv(content: string): ParsedStatement {
   for (let i = start; i < lines.length; i++) {
     const cells = splitCsvLine(lines[i], delimiter);
     const date = parseCsvDate(cells[dateCol] ?? '');
-    const cents = parseCsvAmountCents(cells[amountCol] ?? '');
-    const title = cells[titleCol] ?? '';
+    let cents: number | null;
+    if (amountCol >= 0) {
+      cents = parseCsvAmountCents(cells[amountCol] ?? '');
+    } else {
+      // Separate credit/debit columns: amount = credit - debit.
+      const credit =
+        creditCol >= 0
+          ? Math.abs(parseCsvAmountCents(cells[creditCol] ?? '') ?? 0)
+          : 0;
+      const debit =
+        debitCol >= 0
+          ? Math.abs(parseCsvAmountCents(cells[debitCol] ?? '') ?? 0)
+          : 0;
+      cents = credit - debit;
+    }
+    let title = cells[titleCol] ?? '';
+    if (!title.trim()) {
+      title =
+        cells.find(
+          (cell, idx) =>
+            idx !== dateCol && idx !== amountCol && /[a-zA-Z]/.test(cell)
+        ) ?? '';
+    }
     if (!date || cents === null) {
       skipped++;
       continue;
