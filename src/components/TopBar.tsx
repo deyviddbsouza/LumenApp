@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff, Menu, Plus } from 'lucide-react
 import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
 import { formatMonthLabel } from '../utils/formatters';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopBarProps {
   user: AuthUser;
@@ -89,6 +90,8 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0">
+        <PWAInstallButton variant="topbar" />
+
         <button
           type="button"
           onClick={onTogglePrivacy}

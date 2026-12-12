@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Account, AccountKind } from '../../types/lumen';
-import { formatCentsToInput, parseBRLInputToCents } from '../../utils/formatters';
+import {
+  formatCentsToInput,
+  formatCurrencyInputLive,
+  formatTitleCaseBR,
+  parseBRLInputToCents,
+} from '../../utils/formatters';
 
 interface AccountModalProps {
   open: boolean;
@@ -106,6 +111,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               type="text"
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
+              onBlur={() => setInstitution((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Nubank, Itaú, Inter, Carteira"
               className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
             />
@@ -123,6 +129,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Conta Principal, Reserva"
               className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
             />
@@ -156,14 +163,29 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               >
                 Saldo Inicial (R$)
               </label>
-              <input
-                id="acc-balance"
-                type="text"
-                value={initialBalanceInput}
-                onChange={(e) => setInitialBalanceInput(e.target.value)}
-                placeholder="0,00"
-                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
-              />
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                >
+                  R$
+                </span>
+                <input
+                  id="acc-balance"
+                  type="text"
+                  inputMode="decimal"
+                  value={initialBalanceInput}
+                  onChange={(e) =>
+                    setInitialBalanceInput(
+                      formatCurrencyInputLive(e.target.value, {
+                        allowNegative: true,
+                      })
+                    )
+                  }
+                  placeholder="0,00"
+                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                />
+              </div>
             </div>
           </div>
 

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="lumenBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3E1E0C" />
+      <stop offset="55%" stop-color="#522912" />
+      <stop offset="100%" stop-color="#6E3818" />
+    </linearGradient>
+    <radialGradient id="lumenOrb" cx="42%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#FFE6BF" />
+      <stop offset="65%" stop-color="#F2C88A" />
+      <stop offset="100%" stop-color="#D49B4B" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#lumenBg)" />
+  <circle
+    cx="256"
+    cy="256"
+    r="148"
+    fill="none"
+    stroke="#F2C88A"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-dasharray="730 200"
+    transform="rotate(-25 256 256)"
+  />
+  <circle cx="256" cy="256" r="68" fill="url(#lumenOrb)" />
+</svg>

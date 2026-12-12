@@ -225,73 +225,168 @@ async function startServer() {
   app.post('/api/auth/login', async (req: Request, res: Response) => {
     try {
       const { email, password } = req.body ?? {};
-      if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
+      if (!isNonEmptyString(email) || typeof password !== 'string' || password.length === 0) {
         res.status(400).json({ error: 'Informe e-mail e senha.' });
         return;
       }
 
       const normalizedEmail = email.trim().toLowerCase();
       const storedUser = await lumenDb.findUserByEmail(normalizedEmail);
-
-      // If user registered directly in Supabase Auth previously, sync local/table profile on login
       const supabase = createSupabaseAnonClient();
-      if (!storedUser && supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: normalizedEmail,
-          password,
-        });
-        if (error?.message?.toLowerCase().includes('email not confirmed')) {
-          res.status(401).json({
-            error: 'Confirme o seu e-mail no link enviado pelo Supabase antes de entrar.',
-          });
-          return;
-        }
-        if (!error && data.user) {
-          if (data.session?.access_token) {
-            lumenDb.setUserSupabaseSession(
-              data.user.id,
-              data.session.access_token,
-              data.session.refresh_token ?? ''
-            );
-          }
-          const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
-          const displayName =
-            typeof meta.name === 'string' && meta.name.trim()
-              ? meta.name.trim()
-              : normalizedEmail.split('@')[0];
-          const created = await lumenDb.createUser({
-            id: data.user.id,
-            name: displayName,
+
+      const localPasswordMatched = Boolean(
+        storedUser && verifyPassword(password, storedUser.passwordHash)
+      );
+
+      // If user isn't in lumen_users yet OR their local password_hash is empty/outdated,
+      // authenticate directly against Supabase Auth and re-sync the database row.
+      if (!localPasswordMatched) {
+        if (supabase) {
+          const { data, error } = await supabase.auth.signInWithPassword({
             email: normalizedEmail,
-            passwordHash: hashPassword(password),
-            phone: typeof meta.phone === 'string' ? meta.phone : undefined,
-            city: typeof meta.city === 'string' ? meta.city : undefined,
-            occupation: typeof meta.occupation === 'string' ? meta.occupation : undefined,
-            birthDate: typeof meta.birth_date === 'string' ? meta.birth_date : undefined,
-            monthlyIncomeCents:
-              typeof meta.monthly_income_cents === 'number'
-                ? meta.monthly_income_cents
-                : null,
-            bio: typeof meta.bio === 'string' ? meta.bio : undefined,
-            customFields: Array.isArray(meta.custom_fields) ? meta.custom_fields : [],
-            avatarColor:
-              typeof meta.avatar_color === 'string' ? meta.avatar_color : undefined,
+            password,
           });
-          const token = signToken({
-            sub: created.id,
-            email: created.email,
-            exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
-          });
-          res.json({
-            token,
-            user: created,
-            databaseProvider: lumenDb.getProvider(),
-          });
-          return;
+
+          if (!error && data.user) {
+            lumenDb.setLastAuthError(null);
+
+            if (storedUser) {
+              await lumenDb.updateUserPassword(
+                storedUser.id,
+                hashPassword(password),
+                password
+              );
+              let syncedUser: UserProfile = {
+                id: storedUser.id,
+                name: storedUser.name,
+                email: storedUser.email,
+                avatarColor: storedUser.avatarColor,
+                phone: storedUser.phone,
+                city: storedUser.city,
+                occupation: storedUser.occupation,
+                birthDate: storedUser.birthDate,
+                monthlyIncomeCents: storedUser.monthlyIncomeCents ?? null,
+                bio: storedUser.bio,
+                customFields: storedUser.customFields ?? [],
+                createdAt: storedUser.createdAt,
+                updatedAt: storedUser.updatedAt,
+              };
+              if (data.user.id !== storedUser.id) {
+                const rekeyed = await lumenDb.rekeyLocalUserId(
+                  storedUser.id,
+                  data.user.id
+                );
+                if (rekeyed) syncedUser = rekeyed;
+              }
+              if (data.session?.access_token) {
+                lumenDb.setUserSupabaseSession(
+                  syncedUser.id,
+                  data.session.access_token,
+                  data.session.refresh_token ?? ''
+                );
+              }
+              const token = signToken({
+                sub: syncedUser.id,
+                email: syncedUser.email,
+                exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+              });
+              res.json({
+                token,
+                user: syncedUser,
+                databaseProvider: lumenDb.getProvider(),
+              });
+              return;
+            }
+
+            // No row matched normalizedEmail; check if UUID already exists (e.g. email updated in Auth)
+            const existingById = await lumenDb.findUserById(data.user.id);
+            const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+            const displayName =
+              typeof meta.name === 'string' && meta.name.trim()
+                ? meta.name.trim()
+                : existingById?.name || normalizedEmail.split('@')[0];
+
+            let profile: UserProfile;
+            if (existingById) {
+              await lumenDb.updateUserPassword(
+                existingById.id,
+                hashPassword(password),
+                password
+              );
+              profile =
+                (await lumenDb.updateUserProfile(existingById.id, {
+                  email: normalizedEmail,
+                  name: displayName,
+                })) ?? existingById;
+            } else {
+              profile = await lumenDb.createUser({
+                id: data.user.id,
+                name: displayName,
+                email: normalizedEmail,
+                passwordHash: hashPassword(password),
+                phone: typeof meta.phone === 'string' ? meta.phone : undefined,
+                city: typeof meta.city === 'string' ? meta.city : undefined,
+                occupation: typeof meta.occupation === 'string' ? meta.occupation : undefined,
+                birthDate: typeof meta.birth_date === 'string' ? meta.birth_date : undefined,
+                monthlyIncomeCents:
+                  typeof meta.monthly_income_cents === 'number'
+                    ? meta.monthly_income_cents
+                    : null,
+                bio: typeof meta.bio === 'string' ? meta.bio : undefined,
+                customFields: Array.isArray(meta.custom_fields) ? meta.custom_fields : [],
+                avatarColor:
+                  typeof meta.avatar_color === 'string' ? meta.avatar_color : undefined,
+              });
+            }
+
+            if (data.session?.access_token) {
+              lumenDb.setUserSupabaseSession(
+                profile.id,
+                data.session.access_token,
+                data.session.refresh_token ?? ''
+              );
+            }
+
+            const token = signToken({
+              sub: profile.id,
+              email: profile.email,
+              exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+            });
+            res.json({
+              token,
+              user: profile,
+              databaseProvider: lumenDb.getProvider(),
+            });
+            return;
+          }
+
+          if (error) {
+            const msg = error.message?.toLowerCase() ?? '';
+            if (
+              msg.includes('email not confirmed') ||
+              (await lumenDb.isAuthEmailUnconfirmed(normalizedEmail))
+            ) {
+              res.status(401).json({
+                error:
+                  'Confirme o seu e-mail no link enviado pelo Supabase antes de entrar.',
+              });
+              return;
+            }
+            if (msg.includes('rate limit') || msg.includes('too many')) {
+              res.status(429).json({
+                error:
+                  'Muitas tentativas seguidas no Supabase Auth. Aguarde alguns instantes e tente novamente.',
+              });
+              return;
+            }
+          }
         }
+
+        res.status(401).json({ error: 'E-mail ou senha incorretos.' });
+        return;
       }
 
-      if (!storedUser || !verifyPassword(password, storedUser.passwordHash)) {
+      if (!storedUser) {
         res.status(401).json({ error: 'E-mail ou senha incorretos.' });
         return;
       }

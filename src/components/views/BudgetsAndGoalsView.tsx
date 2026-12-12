@@ -7,6 +7,7 @@ import {
 import type { Budget, Goal } from '../../types/lumen';
 import {
   formatBRL,
+  formatCurrencyInputLive,
   formatFullDateBR,
   formatMonthLabel,
   parseBRLInputToCents,
@@ -296,14 +297,27 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         }}
                         className="flex items-center gap-2"
                       >
-                        <input
-                          type="text"
-                          value={aporteInput}
-                          onChange={(e) => setAporteInput(e.target.value)}
-                          placeholder="Valor R$"
-                          autoFocus
-                          className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-2.5 py-1.5 text-xs font-mono text-[#231710] focus:outline-none"
-                        />
+                        <div className="relative flex-1">
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono font-semibold text-[#7A5E4B]"
+                          >
+                            R$
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={aporteInput}
+                            onChange={(e) =>
+                              setAporteInput(
+                                formatCurrencyInputLive(e.target.value)
+                              )
+                            }
+                            placeholder="0,00"
+                            autoFocus
+                            className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-8 pr-2.5 py-1.5 text-xs font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                          />
+                        </div>
                         <button
                           type="submit"
                           className="rounded-lg bg-[#5C2E14] hover:bg-[#46220D] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer shrink-0"

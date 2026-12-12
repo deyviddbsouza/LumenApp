@@ -26,6 +26,7 @@ import {
   shiftMonthKey,
 } from './utils/formatters';
 import { AuthScreen } from './components/AuthScreen';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { TransactionModal } from './components/TransactionModal';
@@ -112,7 +113,12 @@ export default function App() {
   );
 
   if (!user) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return (
+      <>
+        <AuthScreen onAuthenticated={handleAuthenticated} />
+        <OfflineIndicator />
+      </>
+    );
   }
 
   /* ---------------- TRANSACTIONS CRUD ---------------- */
@@ -570,6 +576,8 @@ export default function App() {
         }}
         onSave={handleSaveSubscription}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

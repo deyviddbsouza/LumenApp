@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { CardNetwork, CreditCard } from '../../types/lumen';
-import { formatCentsToInput, parseBRLInputToCents } from '../../utils/formatters';
+import {
+  formatCentsToInput,
+  formatCurrencyInputLive,
+  formatTitleCaseBR,
+  parseBRLInputToCents,
+} from '../../utils/formatters';
 
 interface CardModalProps {
   open: boolean;
@@ -122,6 +127,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 type="text"
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
+                onBlur={() => setIssuer((prev) => formatTitleCaseBR(prev))}
                 placeholder="Ex: Nubank, Itaú"
                 className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
               />
@@ -138,6 +144,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
                 placeholder="Ex: Platinum, Black"
                 className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
               />
@@ -175,6 +182,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               <input
                 id="card-digits"
                 type="text"
+                inputMode="numeric"
                 maxLength={4}
                 value={lastFour}
                 onChange={(e) => setLastFour(e.target.value.replace(/\D/g, ''))}
@@ -191,14 +199,25 @@ export const CardModal: React.FC<CardModalProps> = ({
             >
               Limite Total (R$)
             </label>
-            <input
-              id="card-limit"
-              type="text"
-              value={limitInput}
-              onChange={(e) => setLimitInput(e.target.value)}
-              placeholder="5.000,00"
-              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
-            />
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+              >
+                R$
+              </span>
+              <input
+                id="card-limit"
+                type="text"
+                inputMode="decimal"
+                value={limitInput}
+                onChange={(e) =>
+                  setLimitInput(formatCurrencyInputLive(e.target.value))
+                }
+                placeholder="0,00"
+                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">

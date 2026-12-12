@@ -29,7 +29,13 @@ import type { ProfileCustomField } from '../../types/lumen';
 import {
   formatBRL,
   formatCentsToInput,
+  formatCityUFOnBlur,
+  formatCurrencyInputLive,
+  formatCustomFieldValueLive,
   formatFullDateBR,
+  formatPhoneBRInput,
+  formatTitleCaseBR,
+  getCustomFieldPlaceholder,
   parseBRLInputToCents,
 } from '../../utils/formatters';
 import {
@@ -58,6 +64,7 @@ const AVATAR_SWATCHES = [
 
 const SUGGESTED_CUSTOM_LABELS = [
   'Chave PIX',
+  'CPF / CNPJ',
   'Banco principal',
   'Contato de emergência',
   'Objetivo anual',
@@ -72,7 +79,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 }) => {
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
-  const [phone, setPhone] = useState(user.phone ?? '');
+  const [phone, setPhone] = useState(formatPhoneBRInput(user.phone ?? ''));
   const [city, setCity] = useState(user.city ?? '');
   const [occupation, setOccupation] = useState(user.occupation ?? '');
   const [birthDate, setBirthDate] = useState(user.birthDate ?? '');
@@ -128,7 +135,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   useEffect(() => {
     setName(user.name);
     setEmail(user.email);
-    setPhone(user.phone ?? '');
+    setPhone(formatPhoneBRInput(user.phone ?? ''));
     setCity(user.city ?? '');
     setOccupation(user.occupation ?? '');
     setBirthDate(user.birthDate ?? '');
@@ -221,12 +228,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setSavingProfile(true);
     setProfileFeedback(null);
     try {
+      const normalizedCity = city.trim() ? formatCityUFOnBlur(city) : null;
+      const normalizedOccupation = occupation.trim()
+        ? formatTitleCaseBR(occupation)
+        : null;
+      const normalizedPhone = phone.trim() ? formatPhoneBRInput(phone) : null;
+
       const res = await lumenApi.updateProfile({
         name: nameValidation.normalized,
         email: emailValidation.normalized,
-        phone: phone.trim() ? phone.trim() : null,
-        city: city.trim() ? city.trim() : null,
-        occupation: occupation.trim() ? occupation.trim() : null,
+        phone: normalizedPhone,
+        city: normalizedCity,
+        occupation: normalizedOccupation,
         birthDate: birthDate.trim() ? birthDate.trim() : null,
         monthlyIncomeCents: parsedIncome,
         bio: bio.trim() ? bio.trim() : null,
@@ -726,8 +739,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <input
                   id="prof-name"
                   type="text"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
+                  placeholder="Ex: Maria Silva"
                   className={`w-full rounded-lg border px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 ${
                     !nameValidation.valid
                       ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
@@ -751,8 +767,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <input
                   id="prof-email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => setEmail((prev) => prev.trim().toLowerCase())}
+                  placeholder="voce@exemplo.com"
                   className={`w-full rounded-lg border px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 ${
                     !emailValidation.valid
                       ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
@@ -786,11 +806,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
                 <input
                   id="prof-phone"
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={15}
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(formatPhoneBRInput(e.target.value))}
                   placeholder="Ex: (11) 99999-9999"
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] placeholder:font-sans placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
                 />
               </div>
 
@@ -817,6 +839,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
+                  onBlur={() => setCity((prev) => formatCityUFOnBlur(prev))}
                   placeholder="Ex: São Paulo, SP"
                   className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
                 />
@@ -845,6 +868,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   type="text"
                   value={occupation}
                   onChange={(e) => setOccupation(e.target.value)}
+                  onBlur={() => setOccupation((prev) => formatTitleCaseBR(prev))}
                   placeholder="Ex: Empresário, Engenheiro"
                   className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
                 />
@@ -897,14 +921,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       </button>
                     )}
                 </div>
-                <input
-                  id="prof-income"
-                  type="text"
-                  value={incomeInput}
-                  onChange={(e) => setIncomeInput(e.target.value)}
-                  placeholder="Ex: 6.500,00"
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
-                />
+                <div className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                  >
+                    R$
+                  </span>
+                  <input
+                    id="prof-income"
+                    type="text"
+                    inputMode="decimal"
+                    value={incomeInput}
+                    onChange={(e) =>
+                      setIncomeInput(formatCurrencyInputLive(e.target.value))
+                    }
+                    placeholder="0,00"
+                    className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                  />
+                </div>
               </div>
 
               <div className="sm:col-span-2">
@@ -967,7 +1002,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   key={label}
                   type="button"
-                  onClick={() => setNewFieldLabel(label)}
+                  onClick={() => {
+                    setNewFieldLabel(label);
+                    setNewFieldValue((prev) =>
+                      formatCustomFieldValueLive(label, prev)
+                    );
+                  }}
                   className="rounded-md border border-[#E2D6C8] bg-[#FAF7F3] hover:border-[#5C2E14] hover:text-[#5C2E14] px-2.5 py-1 text-[11px] font-medium text-[#5C4636] transition-colors cursor-pointer"
                 >
                   + {label}
@@ -985,6 +1025,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   type="text"
                   value={newFieldLabel}
                   onChange={(e) => setNewFieldLabel(e.target.value)}
+                  onBlur={() => setNewFieldLabel((prev) => prev.trim())}
                   placeholder="Título (ex: Chave PIX)"
                   aria-label="Título da nova informação"
                   className="rounded-lg border border-[#DDD1C4] bg-white px-3 py-2 text-xs text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
@@ -992,8 +1033,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <input
                   type="text"
                   value={newFieldValue}
-                  onChange={(e) => setNewFieldValue(e.target.value)}
-                  placeholder="Conteúdo / Valor"
+                  onChange={(e) =>
+                    setNewFieldValue(
+                      formatCustomFieldValueLive(newFieldLabel, e.target.value)
+                    )
+                  }
+                  placeholder={getCustomFieldPlaceholder(newFieldLabel)}
                   aria-label="Valor da nova informação"
                   className="rounded-lg border border-[#DDD1C4] bg-white px-3 py-2 text-xs text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
                 />
@@ -1039,7 +1084,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             <input
                               type="text"
                               value={editFieldValue}
-                              onChange={(e) => setEditFieldValue(e.target.value)}
+                              onChange={(e) =>
+                                setEditFieldValue(
+                                  formatCustomFieldValueLive(
+                                    editFieldLabel,
+                                    e.target.value
+                                  )
+                                )
+                              }
+                              placeholder={getCustomFieldPlaceholder(editFieldLabel)}
                               className="rounded-lg border border-[#DDD1C4] bg-white px-2.5 py-1.5 text-xs text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
                             />
                           </div>

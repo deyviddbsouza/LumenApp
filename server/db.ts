@@ -196,13 +196,18 @@ export function hashPassword(password: string): string {
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) return false;
-  const [salt, keyHex] = parts;
-  const keyBuf = Buffer.from(keyHex, 'hex');
-  const derivedBuf = crypto.scryptSync(password, salt, 64);
-  if (keyBuf.length !== derivedBuf.length) return false;
-  return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const parts = storedHash.trim().split(':');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  try {
+    const [salt, keyHex] = parts;
+    const keyBuf = Buffer.from(keyHex, 'hex');
+    const derivedBuf = crypto.scryptSync(password, salt, 64);
+    if (keyBuf.length !== derivedBuf.length) return false;
+    return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  } catch {
+    return false;
+  }
 }
 
 interface ParsedPgConfig {
@@ -518,6 +523,21 @@ class LumenDatabase {
     return true;
   }
 
+  async isAuthEmailUnconfirmed(email: string): Promise<boolean> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized || !this.isPostgresActive() || !this.pool) return false;
+    try {
+      const res = await this.pool.query(
+        `SELECT email_confirmed_at FROM auth.users WHERE LOWER(BTRIM(email)) = $1 LIMIT 1`,
+        [normalized]
+      );
+      if (res.rows.length === 0) return false;
+      return res.rows[0].email_confirmed_at == null;
+    } catch {
+      return false;
+    }
+  }
+
   getProjectHost(): string | null {
     const cfg = getSupabaseRuntimeConfig();
     if (!cfg.url) return null;
@@ -621,7 +641,7 @@ class LumenDatabase {
         );
         if (res.rows.length > 0) {
           const r = res.rows[0];
-          const tempEmail = `__migrating_${oldId}_${String(r.email)}`;
+          const tempEmail = `migrating-${oldId.replace(/[^a-zA-Z0-9_-]/g, '')}@lumen.invalid`;
           await client.query(
             `UPDATE public.lumen_users SET email = $1 WHERE id = $2`,
             [tempEmail, oldId]
@@ -632,6 +652,7 @@ class LumenDatabase {
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, NOW())
              ON CONFLICT (id) DO UPDATE SET
                email = EXCLUDED.email,
+               password_hash = COALESCE(NULLIF(EXCLUDED.password_hash, ''), public.lumen_users.password_hash),
                updated_at = NOW()`,
             [
               newId,
@@ -1147,6 +1168,7 @@ class LumenDatabase {
   }
 
   async syncUserWithRlsIfAvailable(userId: string): Promise<number> {
+    if (this.isPostgresActive()) return 0;
     const rlsClient = await this.getUserRlsClient(userId);
     if (!rlsClient) return 0;
     const user = await this.findUserById(userId);
@@ -1238,7 +1260,7 @@ class LumenDatabase {
     if (this.isPostgresActive() && this.pool) {
       const res = await this.pool.query(
         `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at
-         FROM public.lumen_users WHERE LOWER(email) = $1 LIMIT 1`,
+         FROM public.lumen_users WHERE LOWER(BTRIM(email)) = $1 LIMIT 1`,
         [normalized]
       );
       if (res.rows.length === 0) return null;
@@ -1380,6 +1402,7 @@ class LumenDatabase {
          ON CONFLICT (id) DO UPDATE SET
            name = EXCLUDED.name,
            email = EXCLUDED.email,
+           password_hash = COALESCE(NULLIF(EXCLUDED.password_hash, ''), public.lumen_users.password_hash),
            updated_at = NOW()
          RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at`,
         [

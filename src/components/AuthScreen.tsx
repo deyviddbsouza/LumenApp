@@ -16,6 +16,8 @@ import {
   validateFullName,
   validatePassword,
 } from '../utils/authValidation';
+import { formatTitleCaseBR } from '../utils/formatters';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
@@ -147,10 +149,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             </svg>
             <div>
               <span className="font-display text-2xl font-bold tracking-tight block leading-none">
-                Lumen Bank
+                Lumen
               </span>
               <span className="text-xs text-[#F2E6DA]/80 mt-1 block">
-                Gestão patrimonial e conta individual segura
+                Controle financeiro pessoal e conta individual segura
               </span>
             </div>
           </div>
@@ -208,7 +210,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                       setName(e.target.value);
                       if (serverError) setServerError('');
                     }}
-                    onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                    onBlur={() => {
+                      setTouched((prev) => ({ ...prev, name: true }));
+                      setName((prev) => formatTitleCaseBR(prev));
+                    }}
                     placeholder="Ex: Maria Silva"
                     aria-invalid={Boolean(showNameError)}
                     className={`w-full rounded-lg border pl-9 pr-3 py-2.5 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 transition-colors ${
@@ -250,7 +255,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                     setEmail(e.target.value);
                     if (serverError) setServerError('');
                   }}
-                  onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                  onBlur={() => {
+                    setTouched((prev) => ({ ...prev, email: true }));
+                    setEmail((prev) => prev.trim().toLowerCase());
+                  }}
                   placeholder="voce@exemplo.com"
                   aria-invalid={Boolean(showEmailError)}
                   className={`w-full rounded-lg border pl-9 pr-3 py-2.5 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 transition-colors ${
@@ -384,9 +392,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
           <div className="mt-6 pt-5 border-t border-[#EFE7DE] flex items-start gap-2.5 text-xs text-[#6B5444] leading-relaxed">
             <ShieldCheck className="h-4 w-4 text-[#5C2E14] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Cada usuário possui ambiente bancário privado e isolado. Seus dados nunca são compartilhados com terceiros.
+              Cada usuário possui ambiente financeiro privado e isolado. Seus dados nunca são compartilhados com terceiros.
             </span>
           </div>
+
+          <PWAInstallButton variant="auth" />
         </div>
       </div>
     </div>

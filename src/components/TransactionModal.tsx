@@ -11,6 +11,8 @@ import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
   formatCentsToInput,
+  formatCurrencyInputLive,
+  formatTitleCaseBR,
   getTodayISO,
   parseBRLInputToCents,
 } from '../utils/formatters';
@@ -267,6 +269,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => setTitle((prev) => formatTitleCaseBR(prev))}
                 placeholder="Ex: Supermercado, Salário, Conta de luz"
                 className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
               />
@@ -279,14 +282,25 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               >
                 Valor (R$)
               </label>
-              <input
-                id="tx-amount"
-                type="text"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="0,00"
-                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
-              />
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                >
+                  R$
+                </span>
+                <input
+                  id="tx-amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={amountInput}
+                  onChange={(e) =>
+                    setAmountInput(formatCurrencyInputLive(e.target.value))
+                  }
+                  placeholder="0,00"
+                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                />
+              </div>
             </div>
 
             <div>
@@ -441,6 +455,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   <input
                     id="tx-inst-cur"
                     type="number"
+                    inputMode="numeric"
                     min={1}
                     max={36}
                     value={installmentCurrent}
@@ -458,6 +473,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   <input
                     id="tx-inst-tot"
                     type="number"
+                    inputMode="numeric"
                     min={2}
                     max={36}
                     placeholder="À vista"

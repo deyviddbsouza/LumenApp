@@ -4,6 +4,8 @@ import type { Account, Budget, CreditCard, Goal, Subscription } from '../../type
 import {
   EXPENSE_CATEGORIES,
   formatCentsToInput,
+  formatCurrencyInputLive,
+  formatTitleCaseBR,
   getTodayISO,
   parseBRLInputToCents,
 } from '../../utils/formatters';
@@ -106,14 +108,25 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
             >
               Limite Mensal (R$)
             </label>
-            <input
-              id="bud-limit"
-              type="text"
-              value={limitInput}
-              onChange={(e) => setLimitInput(e.target.value)}
-              placeholder="1.500,00"
-              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none"
-            />
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+              >
+                R$
+              </span>
+              <input
+                id="bud-limit"
+                type="text"
+                inputMode="decimal"
+                value={limitInput}
+                onChange={(e) =>
+                  setLimitInput(formatCurrencyInputLive(e.target.value))
+                }
+                placeholder="0,00"
+                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+              />
+            </div>
           </div>
 
           {error && <p className="text-xs text-rose-700">{error}</p>}
@@ -242,8 +255,9 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => setTitle((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Reserva de Emergência, Viagem"
-              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none"
+              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
             />
           </div>
 
@@ -255,14 +269,25 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               >
                 Valor Alvo (R$)
               </label>
-              <input
-                id="goal-target"
-                type="text"
-                value={targetInput}
-                onChange={(e) => setTargetInput(e.target.value)}
-                placeholder="10.000,00"
-                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none"
-              />
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                >
+                  R$
+                </span>
+                <input
+                  id="goal-target"
+                  type="text"
+                  inputMode="decimal"
+                  value={targetInput}
+                  onChange={(e) =>
+                    setTargetInput(formatCurrencyInputLive(e.target.value))
+                  }
+                  placeholder="0,00"
+                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                />
+              </div>
             </div>
             <div>
               <label
@@ -271,14 +296,25 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               >
                 Já Guardado (R$)
               </label>
-              <input
-                id="goal-current"
-                type="text"
-                value={currentInput}
-                onChange={(e) => setCurrentInput(e.target.value)}
-                placeholder="0,00"
-                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none"
-              />
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                >
+                  R$
+                </span>
+                <input
+                  id="goal-current"
+                  type="text"
+                  inputMode="decimal"
+                  value={currentInput}
+                  onChange={(e) =>
+                    setCurrentInput(formatCurrencyInputLive(e.target.value))
+                  }
+                  placeholder="0,00"
+                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                />
+              </div>
             </div>
           </div>
 
@@ -290,14 +326,25 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               >
                 Aporte Mensal (R$)
               </label>
-              <input
-                id="goal-monthly"
-                type="text"
-                value={monthlyInput}
-                onChange={(e) => setMonthlyInput(e.target.value)}
-                placeholder="500,00"
-                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none"
-              />
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                >
+                  R$
+                </span>
+                <input
+                  id="goal-monthly"
+                  type="text"
+                  inputMode="decimal"
+                  value={monthlyInput}
+                  onChange={(e) =>
+                    setMonthlyInput(formatCurrencyInputLive(e.target.value))
+                  }
+                  placeholder="0,00"
+                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                />
+              </div>
             </div>
             <div>
               <label
@@ -464,8 +511,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
+              onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Streaming, Academia, Software"
-              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none"
+              className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
             />
           </div>
 
@@ -477,14 +525,25 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               >
                 Valor (R$)
               </label>
-              <input
-                id="sub-amount"
-                type="text"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="49,90"
-                className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none"
-              />
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                >
+                  R$
+                </span>
+                <input
+                  id="sub-amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={amountInput}
+                  onChange={(e) =>
+                    setAmountInput(formatCurrencyInputLive(e.target.value))
+                  }
+                  placeholder="0,00"
+                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/35"
+                />
+              </div>
             </div>
 
             <div>

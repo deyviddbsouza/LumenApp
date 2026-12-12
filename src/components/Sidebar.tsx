@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SidebarProps {
   user: AuthUser;
@@ -157,6 +158,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Workspace Utilities */}
       <div className="pt-4 border-t border-[#5A3018] space-y-1">
+        <PWAInstallButton variant="sidebar" />
+
         <button
           type="button"
           onClick={onClearAllData}
