@@ -81,18 +81,25 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       aria-labelledby="modal-acc-title"
     >
       <div className="w-full max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
+        <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="11" stroke="currentColor" strokeWidth="1.75" strokeDasharray="44 12" />
+              <circle cx="14" cy="14" r="5" fill="#0F172A" />
+            </svg>
           <h2
             id="modal-acc-title"
             className="font-display text-base sm:text-lg font-bold text-[#0F172A]"
           >
             {editingAccount ? 'Editar Conta' : 'Nova Conta'}
           </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="p-2 sm:p-1.5 rounded-lg text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+            className="p-2 rounded-full text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
