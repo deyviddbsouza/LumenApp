@@ -37,21 +37,21 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
     const getPalette = () => {
       if (healthRatio >= 0.72) {
         return {
-          primary: '92, 46, 20', // Strong Bank Brown (#5C2E14)
-          secondary: '180, 118, 52', // Warm Bronze / Gold
-          ring: '138, 72, 28',
+          primary: '15, 23, 42', // Slate 900
+          secondary: '245, 158, 11', // Amber 500
+          ring: '217, 119, 6',
         };
       }
       if (healthRatio >= 0.45) {
         return {
-          primary: '140, 74, 31', // Medium Mahogany
-          secondary: '217, 119, 6', // Warm Amber
-          ring: '180, 100, 40',
+          primary: '217, 119, 6', // Amber 600
+          secondary: '245, 158, 11', // Amber 500
+          ring: '180, 83, 9',
         };
       }
       return {
         primary: '190, 18, 60', // Alert Crimson
-        secondary: '140, 74, 31',
+        secondary: '15, 23, 42',
         ring: '225, 29, 72',
       };
     };
@@ -88,7 +88,7 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
         ctx.lineTo(x2, y2);
         ctx.strokeStyle = isMajor
           ? `rgba(${palette.primary}, 0.55)`
-          : 'rgba(130, 96, 72, 0.22)';
+          : 'rgba(100, 116, 139, 0.22)';
         ctx.lineWidth = isMajor ? 1.5 : 1;
         ctx.stroke();
       }
@@ -193,19 +193,19 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
           aria-label={`Núcleo Lumen: ${statusLabel}, autonomia de ${runwayMonths.toFixed(1)} meses`}
         />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-[11px] font-semibold tracking-wide text-[#3E1E0C] bg-white/85 px-2.5 py-0.5 rounded shadow-2xs">
+          <span className="text-[11px] font-semibold tracking-wide text-[#0F172A] bg-white/85 px-2.5 py-0.5 rounded shadow-2xs">
             {runwayMonths.toFixed(1)} meses
           </span>
         </div>
       </div>
 
       <div className="mt-2 text-center">
-        <p className="text-xs font-medium text-[#7A5E4B]">
+        <p className="text-xs font-medium text-[#64748B]">
           Núcleo Lumen · {statusLabel}
         </p>
-        <p className="mt-0.5 font-mono tabular-nums text-lg font-bold text-[#2B170C]">
+        <p className="mt-0.5 font-mono tabular-nums text-lg font-bold text-[#0F172A]">
           {privacyHidden ? '••••••' : formatCompactBRL(liquidBalanceCents)}{' '}
-          <span className="text-xs font-normal font-sans text-[#7A5E4B]">
+          <span className="text-xs font-normal font-sans text-[#64748B]">
             líquidos
           </span>
         </p>

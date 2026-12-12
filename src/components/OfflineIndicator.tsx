@@ -11,9 +11,9 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 md:bottom-4 left-3 right-3 sm:left-4 sm:right-auto z-50 inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-[#3E1E0C] px-3.5 py-2 text-xs font-medium text-[#FAF7F3] shadow-lg"
+      className="fixed bottom-20 md:bottom-4 left-3 right-3 sm:left-4 sm:right-auto z-50 inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-[#0F172A] px-3.5 py-2 text-xs font-medium text-[#F8FAFC] shadow-lg"
     >
-      <WifiOff className="h-3.5 w-3.5 text-[#F2C88A] shrink-0" aria-hidden="true" />
+      <WifiOff className="h-3.5 w-3.5 text-[#FCD34D] shrink-0" aria-hidden="true" />
       <span>Sem conexão — exibindo interface em modo offline.</span>
     </div>
   );

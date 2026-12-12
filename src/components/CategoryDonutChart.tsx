@@ -54,10 +54,10 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between gap-2 mb-4">
         <div>
-          <h2 className="font-display text-base font-semibold text-[#2B170C]">
+          <h2 className="font-display text-base font-semibold text-[#0F172A]">
             Despesas por Categoria
           </h2>
-          <p className="text-xs text-[#7A5E4B]">
+          <p className="text-xs text-[#64748B]">
             Clique em uma categoria para filtrar lançamentos
           </p>
         </div>
@@ -65,19 +65,19 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
 
       {slices.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
-          <div className="h-12 w-12 rounded-full bg-[#F5EFE8] flex items-center justify-center text-[#8C6D56] mb-3">
+          <div className="h-12 w-12 rounded-full bg-[#F8FAFC] flex items-center justify-center text-[#94A3B8] mb-3">
             <PieChart className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm font-medium text-[#3E2B1E]">
+          <p className="text-sm font-medium text-[#1E293B]">
             Sem despesas neste mês
           </p>
-          <p className="mt-1 text-xs text-[#7A5E4B] max-w-xs">
+          <p className="mt-1 text-xs text-[#64748B] max-w-xs">
             Registre uma despesa para visualizar a divisão por categorias.
           </p>
           <button
             type="button"
             onClick={onAddExpense}
-            className="mt-4 px-3.5 py-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] text-xs font-semibold text-white transition-colors cursor-pointer"
+            className="mt-4 px-3.5 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-xs font-semibold text-white transition-colors cursor-pointer"
           >
             Lançar despesa
           </button>
@@ -91,7 +91,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 cy="90"
                 r={radius}
                 fill="none"
-                stroke="#F2EAE1"
+                stroke="#F8FAFC"
                 strokeWidth={strokeWidth}
               />
               {slices.map((slice) => {
@@ -123,10 +123,10 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-              <span className="text-[11px] text-[#7A5E4B] truncate max-w-full">
+              <span className="text-[11px] text-[#64748B] truncate max-w-full">
                 {activeSlice ? activeSlice.category : 'Total'}
               </span>
-              <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-[#2B170C]">
+              <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-[#0F172A]">
                 {privacyHidden
                   ? '••••••'
                   : formatBRL(activeSlice ? activeSlice.amountCents : totalCents)}
@@ -142,22 +142,22 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 onMouseEnter={() => setHoveredCat(slice.category)}
                 onMouseLeave={() => setHoveredCat(null)}
                 onClick={() => onSelectCategory?.(slice.category)}
-                className="w-full flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#FAF6F1] transition-colors cursor-pointer text-left"
+                className="w-full flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className="h-2.5 w-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: slice.color }}
                   />
-                  <span className="text-[#3E2B1E] font-medium truncate">
+                  <span className="text-[#1E293B] font-medium truncate">
                     {slice.category}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                  <span className="text-[#8C715E]">
+                  <span className="text-[#94A3B8]">
                     {Math.round(slice.ratio * 100)}%
                   </span>
-                  <span className="font-semibold text-[#2B170C]">
+                  <span className="font-semibold text-[#0F172A]">
                     {privacyHidden ? '••••' : formatBRL(slice.amountCents)}
                   </span>
                 </div>

@@ -47,12 +47,12 @@ interface ProfileViewProps {
 }
 
 const AVATAR_SWATCHES = [
-  { color: '#5C2E14', label: 'Marrom Banco' },
-  { color: '#3E1E0C', label: 'Expresso' },
-  { color: '#783B17', label: 'Caramelo Forte' },
-  { color: '#8C4A1F', label: 'Mogno' },
-  { color: '#9A5B25', label: 'Bronze' },
+  { color: '#0F172A', label: 'Preto' },
   { color: '#334155', label: 'Grafite' },
+  { color: '#D97706', label: 'Âmbar' },
+  { color: '#0284C7', label: 'Azul' },
+  { color: '#0D9488', label: 'Verde' },
+  { color: '#7C3AED', label: 'Violeta' },
 ];
 
 const SUGGESTED_CUSTOM_LABELS = [
@@ -423,12 +423,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Dominant Banking Brown Identity Hero */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#3E1E0C] via-[#5C2E14] to-[#783B17] text-white p-4 sm:p-6 lg:p-7 shadow-lg shadow-[#3E1E0C]/15">
+      <section className="rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#78350F] text-white p-4 sm:p-6 lg:p-7 shadow-lg shadow-[#0F172A]/15">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             <div
-              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center text-white font-display font-bold text-xl sm:text-2xl shrink-0 ring-4 ring-[#F2C88A]/35 shadow-md"
-              style={{ backgroundColor: user.avatarColor || '#5C2E14' }}
+              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center text-white font-display font-bold text-xl sm:text-2xl shrink-0 ring-4 ring-[#FCD34D]/35 shadow-md"
+              style={{ backgroundColor: user.avatarColor || '#0F172A' }}
             >
               {initials || 'U'}
             </div>
@@ -438,14 +438,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <h2 className="font-display text-xl sm:text-2xl font-bold truncate">
                   {user.name}
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[#FDE8C8]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[#FEF3C7]">
                   <UserCheck className="h-3 w-3" aria-hidden="true" />
                   Conta privada ativa
                 </span>
               </div>
-              <p className="text-sm text-[#F2E6DA]/85 truncate">{user.email}</p>
+              <p className="text-sm text-[#E2E8F0]/85 truncate">{user.email}</p>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#E9C9A1]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#FDE68A]">
                 {user.occupation && (
                   <span className="inline-flex items-center gap-1">
                     <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
@@ -472,7 +472,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               {/* Avatar Color Interactive Picker */}
               <div className="pt-2 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] text-[#E9C9A1]/85 mr-1">
+                <span className="text-[11px] text-[#FDE68A]/85 mr-1">
                   Cor do perfil:
                 </span>
                 {AVATAR_SWATCHES.map((sw) => {
@@ -500,16 +500,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {/* Completeness & Quick Stats */}
           <div className="lg:w-72 rounded-xl bg-black/20 border border-white/15 p-4 space-y-3 shrink-0">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#F2E6DA]/90 font-medium">
+              <span className="text-[#E2E8F0]/90 font-medium">
                 Completude do perfil
               </span>
-              <span className="font-mono font-bold text-[#F2C88A]">
+              <span className="font-mono font-bold text-[#FCD34D]">
                 {completeness}%
               </span>
             </div>
             <div className="h-2 w-full rounded-full bg-white/15 overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#F2C88A] transition-all duration-300"
+                className="h-full rounded-full bg-[#FCD34D] transition-all duration-300"
                 style={{ width: `${completeness}%` }}
               />
             </div>
@@ -519,19 +519,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <span className="font-mono text-sm font-bold block">
                   {state.accounts.length}
                 </span>
-                <span className="text-[10px] text-[#E9C9A1]">Contas</span>
+                <span className="text-[10px] text-[#FDE68A]">Contas</span>
               </div>
               <div className="rounded-lg bg-white/10 py-2 px-1">
                 <span className="font-mono text-sm font-bold block">
                   {state.cards.length}
                 </span>
-                <span className="text-[10px] text-[#E9C9A1]">Cartões</span>
+                <span className="text-[10px] text-[#FDE68A]">Cartões</span>
               </div>
               <div className="rounded-lg bg-white/10 py-2 px-1">
                 <span className="font-mono text-sm font-bold block">
                   {state.transactions.length}
                 </span>
-                <span className="text-[10px] text-[#E9C9A1]">Registros</span>
+                <span className="text-[10px] text-[#FDE68A]">Registros</span>
               </div>
             </div>
           </div>
@@ -561,13 +561,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Main Grid: Personal Details Form + Custom Profile Information */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6">
         {/* Core Information Form (Add / Modify / Clear any field) */}
-        <section className="xl:col-span-7 rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs space-y-4 sm:space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[#EFE7DE]">
+        <section className="xl:col-span-7 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4 sm:space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
             <div>
-              <h3 className="font-display text-base font-bold text-[#2B170C]">
+              <h3 className="font-display text-base font-bold text-[#0F172A]">
                 Informações Pessoais e Financeiras
               </h3>
-              <p className="text-xs text-[#7A5E4B]">
+              <p className="text-xs text-[#64748B]">
                 Adicione, altere ou apague individualmente qualquer informação do seu cadastro
               </p>
             </div>
@@ -575,7 +575,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="button"
               onClick={handleClearAllOptionalFields}
               disabled={savingProfile}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-[#E2D6C8] hover:border-rose-300 hover:bg-rose-50 px-3 py-1.5 text-xs font-medium text-[#6B5444] hover:text-rose-700 transition-colors cursor-pointer"
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] hover:border-rose-300 hover:bg-rose-50 px-3 py-1.5 text-xs font-medium text-[#64748B] hover:text-rose-700 transition-colors cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Apagar opcionais</span>
@@ -587,7 +587,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div>
                 <label
                   htmlFor="prof-name"
-                  className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
+                  className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                 >
                   Nome completo (primeiro e segundo nome)
                 </label>
@@ -599,10 +599,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   onChange={(e) => setName(e.target.value)}
                   onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
                   placeholder="Ex: Maria Silva"
-                  className={`w-full rounded-lg border px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 ${
+                  className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
                     !nameValidation.valid
                       ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                      : 'border-[#DDD1C4] bg-[#FAF7F3] focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]'
+                      : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
                   }`}
                 />
                 {!nameValidation.valid && nameValidation.error && (
@@ -615,7 +615,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div>
                 <label
                   htmlFor="prof-email"
-                  className="block text-xs font-semibold text-[#3E2B1E] mb-1.5"
+                  className="block text-xs font-semibold text-[#1E293B] mb-1.5"
                 >
                   E-mail da conta
                 </label>
@@ -628,10 +628,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   onChange={(e) => setEmail(e.target.value)}
                   onBlur={() => setEmail((prev) => prev.trim().toLowerCase())}
                   placeholder="voce@exemplo.com"
-                  className={`w-full rounded-lg border px-3 py-2 text-sm text-[#231710] focus:outline-none focus:ring-2 ${
+                  className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
                     !emailValidation.valid
                       ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                      : 'border-[#DDD1C4] bg-[#FAF7F3] focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]'
+                      : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
                   }`}
                 />
                 {!emailValidation.valid && emailValidation.error && (
@@ -645,7 +645,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="prof-phone"
-                    className="text-xs font-semibold text-[#3E2B1E]"
+                    className="text-xs font-semibold text-[#1E293B]"
                   >
                     Telefone / WhatsApp
                   </label>
@@ -667,7 +667,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(formatPhoneBRInput(e.target.value))}
                   placeholder="Ex: (11) 99999-9999"
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono tabular-nums text-[#231710] placeholder:font-sans placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] placeholder:font-sans placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                 />
               </div>
 
@@ -675,7 +675,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="prof-city"
-                    className="text-xs font-semibold text-[#3E2B1E]"
+                    className="text-xs font-semibold text-[#1E293B]"
                   >
                     Cidade / UF
                   </label>
@@ -696,7 +696,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   onChange={(e) => setCity(e.target.value)}
                   onBlur={() => setCity((prev) => formatCityUFOnBlur(prev))}
                   placeholder="Ex: São Paulo, SP"
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                 />
               </div>
 
@@ -704,7 +704,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="prof-occ"
-                    className="text-xs font-semibold text-[#3E2B1E]"
+                    className="text-xs font-semibold text-[#1E293B]"
                   >
                     Profissão / Ocupação
                   </label>
@@ -725,7 +725,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   onChange={(e) => setOccupation(e.target.value)}
                   onBlur={() => setOccupation((prev) => formatTitleCaseBR(prev))}
                   placeholder="Ex: Empresário, Engenheiro"
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                 />
               </div>
 
@@ -733,7 +733,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="prof-birth"
-                    className="text-xs font-semibold text-[#3E2B1E]"
+                    className="text-xs font-semibold text-[#1E293B]"
                   >
                     Data de nascimento
                   </label>
@@ -752,7 +752,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm font-mono text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                 />
               </div>
 
@@ -760,9 +760,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="prof-income"
-                    className="text-xs font-semibold text-[#3E2B1E] inline-flex items-center gap-1.5"
+                    className="text-xs font-semibold text-[#1E293B] inline-flex items-center gap-1.5"
                   >
-                    <Wallet className="h-3.5 w-3.5 text-[#5C2E14]" aria-hidden="true" />
+                    <Wallet className="h-3.5 w-3.5 text-[#0F172A]" aria-hidden="true" />
                     <span>Renda mensal declarada (R$)</span>
                   </label>
                   {user.monthlyIncomeCents !== null &&
@@ -779,7 +779,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="relative">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#7A5E4B]"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#64748B]"
                   >
                     R$
                   </span>
@@ -792,7 +792,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       setIncomeInput(formatCurrencyInputLive(e.target.value))
                     }
                     placeholder="0,00"
-                    className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                   />
                 </div>
               </div>
@@ -801,7 +801,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="prof-bio"
-                    className="text-xs font-semibold text-[#3E2B1E]"
+                    className="text-xs font-semibold text-[#1E293B]"
                   >
                     Objetivo financeiro ou notas pessoais
                   </label>
@@ -821,7 +821,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Descreva sua meta principal, perfil de investidor ou lembretes..."
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-sm text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30 focus:border-[#5C2E14]"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                 />
               </div>
             </div>
@@ -830,7 +830,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-50 px-5 py-2.5 text-xs font-semibold text-white transition-colors shadow-xs cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 px-5 py-2.5 text-xs font-semibold text-white transition-colors shadow-xs cursor-pointer"
               >
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{savingProfile ? 'Salvando...' : 'Salvar informações'}</span>
@@ -840,13 +840,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
 
         {/* Custom Profile Information CRUD */}
-        <section className="xl:col-span-5 rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs flex flex-col justify-between gap-4 sm:gap-5">
+        <section className="xl:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs flex flex-col justify-between gap-4 sm:gap-5">
           <div className="space-y-4">
-            <div className="pb-3.5 sm:pb-4 border-b border-[#EFE7DE]">
-              <h3 className="font-display text-base font-bold text-[#2B170C]">
+            <div className="pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
+              <h3 className="font-display text-base font-bold text-[#0F172A]">
                 Informações Extras do Perfil
               </h3>
-              <p className="text-xs text-[#7A5E4B]">
+              <p className="text-xs text-[#64748B]">
                 Adicione, edite ou apague dados livres como Chave PIX, agência ou referências
               </p>
             </div>
@@ -863,7 +863,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       formatCustomFieldValueLive(label, prev)
                     );
                   }}
-                  className="rounded-md border border-[#E2D6C8] bg-[#FAF7F3] hover:border-[#5C2E14] hover:text-[#5C2E14] px-2.5 py-1 text-[11px] font-medium text-[#5C4636] transition-colors cursor-pointer"
+                  className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0F172A] hover:text-[#0F172A] px-2.5 py-1 text-[11px] font-medium text-[#475569] transition-colors cursor-pointer"
                 >
                   + {label}
                 </button>
@@ -873,7 +873,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             {/* Add new custom info */}
             <form
               onSubmit={handleAddCustomField}
-              className="rounded-xl border border-[#E6DDD3] bg-[#FAF7F3] p-3.5 space-y-2.5"
+              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
@@ -883,7 +883,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   onBlur={() => setNewFieldLabel((prev) => prev.trim())}
                   placeholder="Título (ex: Chave PIX)"
                   aria-label="Título da nova informação"
-                  className="rounded-lg border border-[#DDD1C4] bg-white px-3 py-2 text-xs text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
+                  className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
                 />
                 <input
                   type="text"
@@ -895,13 +895,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   }
                   placeholder={getCustomFieldPlaceholder(newFieldLabel)}
                   aria-label="Valor da nova informação"
-                  className="rounded-lg border border-[#DDD1C4] bg-white px-3 py-2 text-xs text-[#231710] placeholder:text-[#9A8473] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
+                  className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!newFieldLabel.trim() || !newFieldValue.trim()}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:bg-[#E2D6C8] disabled:text-[#9A8473] py-2 text-xs font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#E2E8F0] disabled:text-[#94A3B8] py-2 text-xs font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Adicionar informação ao perfil</span>
@@ -910,11 +910,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             {/* Saved custom items list */}
             {customFields.length === 0 ? (
-              <div className="py-8 text-center rounded-xl border border-dashed border-[#DDD1C4]">
-                <p className="text-xs font-medium text-[#5C4636]">
+              <div className="py-8 text-center rounded-xl border border-dashed border-[#E2E8F0]">
+                <p className="text-xs font-medium text-[#475569]">
                   Nenhuma informação extra adicionada ainda.
                 </p>
-                <p className="mt-1 text-[11px] text-[#8C715E]">
+                <p className="mt-1 text-[11px] text-[#94A3B8]">
                   Use os campos acima para registrar informações úteis do seu perfil.
                 </p>
               </div>
@@ -925,7 +925,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-[#E6DDD3] bg-[#FDFBF8] p-3"
+                      className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3"
                     >
                       {isEditing ? (
                         <div className="space-y-2">
@@ -934,7 +934,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                               type="text"
                               value={editFieldLabel}
                               onChange={(e) => setEditFieldLabel(e.target.value)}
-                              className="rounded-lg border border-[#DDD1C4] bg-white px-2.5 py-1.5 text-xs text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
+                              className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
                             />
                             <input
                               type="text"
@@ -948,21 +948,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                                 )
                               }
                               placeholder={getCustomFieldPlaceholder(editFieldLabel)}
-                              className="rounded-lg border border-[#DDD1C4] bg-white px-2.5 py-1.5 text-xs text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
+                              className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
                             />
                           </div>
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setEditingFieldId(null)}
-                              className="px-2.5 py-1 text-[11px] text-[#6B5444] hover:text-[#231710] cursor-pointer"
+                              className="px-2.5 py-1 text-[11px] text-[#64748B] hover:text-[#0F172A] cursor-pointer"
                             >
                               Cancelar
                             </button>
                             <button
                               type="button"
                               onClick={() => handleSaveEditedCustomField(item.id)}
-                              className="inline-flex items-center gap-1 rounded-md bg-[#5C2E14] hover:bg-[#46220D] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
                             >
                               <Check className="h-3 w-3" aria-hidden="true" />
                               <span>Salvar</span>
@@ -972,10 +972,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       ) : (
                         <div className="flex items-center justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#7A5E4B]">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
                               {item.label}
                             </p>
-                            <p className="text-sm font-medium text-[#231710] truncate">
+                            <p className="text-sm font-medium text-[#0F172A] truncate">
                               {item.value}
                             </p>
                           </div>
@@ -988,7 +988,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                                 setEditFieldValue(item.value);
                               }}
                               aria-label={`Editar ${item.label}`}
-                              className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-[#5C2E14] hover:bg-[#EFE7DE] cursor-pointer"
+                              className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -996,7 +996,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                               type="button"
                               onClick={() => handleDeleteCustomField(item.id)}
                               aria-label={`Apagar ${item.label}`}
-                              className="p-2 sm:p-1.5 rounded-md text-[#8C6D56] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              className="p-2 sm:p-1.5 rounded-md text-[#94A3B8] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
@@ -1015,16 +1015,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Security & Account Management Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* Password Change */}
-        <section className="rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#EFE7DE]">
-            <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center shrink-0">
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
+            <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-[#2B170C]">
+              <h3 className="font-display text-sm font-bold text-[#0F172A]">
                 Segurança de Acesso
               </h3>
-              <p className="text-xs text-[#7A5E4B]">
+              <p className="text-xs text-[#64748B]">
                 Altere sua senha de acesso privado
               </p>
             </div>
@@ -1035,7 +1035,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div>
                 <label
                   htmlFor="pwd-current"
-                  className="block text-xs font-semibold text-[#3E2B1E] mb-1"
+                  className="block text-xs font-semibold text-[#1E293B] mb-1"
                 >
                   Senha atual
                 </label>
@@ -1045,21 +1045,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Sua senha atual"
-                  className="w-full rounded-lg border border-[#DDD1C4] bg-[#FAF7F3] px-3 py-2 text-xs text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
+                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label
                     htmlFor="pwd-new"
-                    className="block text-xs font-semibold text-[#3E2B1E]"
+                    className="block text-xs font-semibold text-[#1E293B]"
                   >
                     Nova senha (mín. 8)
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowNewPassword((prev) => !prev)}
-                    className="text-[11px] font-medium text-[#5C2E14] hover:underline cursor-pointer"
+                    className="text-[11px] font-medium text-[#0F172A] hover:underline cursor-pointer"
                   >
                     {showNewPassword ? 'Ocultar' : 'Mostrar'}
                   </button>
@@ -1070,18 +1070,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Mín. 8 caracteres fortes"
-                  className={`w-full rounded-lg border px-3 py-2 text-xs text-[#231710] focus:outline-none focus:ring-2 ${
+                  className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 ${
                     (passwordSubmitted || newPassword.length > 0) &&
                     !newPasswordValidation.valid
                       ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20'
-                      : 'border-[#DDD1C4] bg-[#FAF7F3] focus:ring-[#5C2E14]/30'
+                      : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30'
                   }`}
                 />
               </div>
             </div>
 
             {(newPassword.length > 0 || passwordSubmitted) && (
-              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl border border-[#EAE0D5] bg-[#FAF7F3] p-2.5 text-[11px]">
+              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-2.5 text-[11px]">
                 {[
                   { label: '8+ caracteres', ok: newPasswordChecks.minLength },
                   { label: '1 maiúscula', ok: newPasswordChecks.hasUppercase },
@@ -1118,7 +1118,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="submit"
                 disabled={savingPassword}
-                className="w-full sm:w-auto min-h-[40px] rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="w-full sm:w-auto min-h-[40px] rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 {savingPassword ? 'Atualizando...' : 'Atualizar senha'}
               </button>
@@ -1127,16 +1127,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
 
         {/* Account Management & Removal */}
-        <section className="rounded-2xl border border-[#E6DDD3] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#EFE7DE]">
-            <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center shrink-0">
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
+            <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
               <ShieldAlert className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-[#2B170C]">
+              <h3 className="font-display text-sm font-bold text-[#0F172A]">
                 Controle da Conta
               </h3>
-              <p className="text-xs text-[#7A5E4B]">
+              <p className="text-xs text-[#64748B]">
                 Gerencie sua sessão e os dados da sua conta
               </p>
             </div>
@@ -1146,20 +1146,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] cursor-pointer"
+              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#1E293B] cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Encerrar sessão</span>
             </button>
           </div>
 
-          <div className="pt-3 border-t border-[#EFE7DE] space-y-3">
+          <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               {!confirmClearData ? (
                 <button
                   type="button"
                   onClick={() => setConfirmClearData(true)}
-                  className="text-xs font-medium text-[#7A5E4B] hover:text-rose-700 cursor-pointer"
+                  className="text-xs font-medium text-[#64748B] hover:text-rose-700 cursor-pointer"
                 >
                   Apagar apenas lançamentos, contas e cartões
                 </button>
@@ -1185,7 +1185,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmClearData(false)}
-                    className="text-[11px] text-[#6B5444] cursor-pointer"
+                    className="text-[11px] text-[#64748B] cursor-pointer"
                   >
                     Cancelar
                   </button>

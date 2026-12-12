@@ -53,14 +53,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
     .join('');
 
   const navContent = (
-    <div className="flex h-full flex-col justify-between bg-[#3E1E0C] text-[#FBF7F2] border-r border-[#572D15] px-4 py-5 shadow-lg">
+    <div className="flex h-full flex-col justify-between bg-white text-slate-950 border-r border-slate-200 px-4 py-5">
       <div>
         {/* Brand Zone */}
         <div className="flex items-center justify-between px-2 pb-5">
           <div className="flex items-center gap-2.5">
             <svg
               viewBox="0 0 28 28"
-              className="h-7 w-7 shrink-0 text-[#F2C88A]"
+              className="h-7 w-7 shrink-0 text-amber-500"
               fill="none"
               aria-hidden="true"
             >
@@ -75,10 +75,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <circle cx="14" cy="14" r="5" fill="currentColor" fillOpacity="0.9" />
             </svg>
             <div>
-              <span className="font-display text-xl font-bold tracking-tight text-white whitespace-nowrap block leading-none">
+              <span className="font-display text-xl font-bold tracking-tight text-slate-950 whitespace-nowrap block leading-none">
                 Lumen
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-[#E9C9A1]/75">
+              <span className="text-[10px] uppercase tracking-widest text-slate-400">
                 Private Finance
               </span>
             </div>
@@ -88,7 +88,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onCloseMobile}
             aria-label="Fechar menu"
-            className="lg:hidden p-1.5 rounded-lg text-[#E9C9A1] hover:text-white hover:bg-[#522912] cursor-pointer"
+            className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-950 hover:bg-slate-100 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -103,25 +103,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
           className={`w-full mb-5 p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 text-left cursor-pointer ${
             activeSection === 'profile'
-              ? 'bg-[#6A3617] border-[#F2C88A]/50 shadow-sm'
-              : 'bg-[#522912] border-[#6B381B] hover:bg-[#5E3016]'
+              ? 'bg-slate-100 border-slate-300 shadow-sm'
+              : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="h-9 w-9 rounded-full flex items-center justify-center text-white text-xs font-display font-bold shrink-0 ring-2 ring-[#F2C88A]/40"
-              style={{ backgroundColor: user.avatarColor || '#5C2E14' }}
+              className="h-9 w-9 rounded-full flex items-center justify-center text-white text-xs font-display font-bold shrink-0 ring-2 ring-amber-400/40"
+              style={{ backgroundColor: user.avatarColor || '#0F172A' }}
             >
               {initials || 'U'}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-white truncate">
+              <p className="text-xs font-semibold text-slate-950 truncate">
                 {user.name}
               </p>
-              <p className="text-[11px] text-[#E9C9A1]/80 truncate">{user.email}</p>
+              <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
             </div>
           </div>
-          <ChevronRight className="h-3.5 w-3.5 text-[#F2C88A] shrink-0" aria-hidden="true" />
+          <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
         </button>
 
         {/* Navigation Links */}
@@ -139,13 +139,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-white text-[#3E1E0C] font-semibold shadow-sm'
-                    : 'text-[#F2E6DA]/85 font-medium hover:bg-[#522912] hover:text-white'
+                    ? 'bg-slate-950 text-white font-semibold shadow-sm'
+                    : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-950'
                 }`}
               >
                 <Icon
                   className={`h-4 w-4 shrink-0 ${
-                    isActive ? 'text-[#5C2E14]' : 'text-[#E9C9A1]'
+                    isActive ? 'text-amber-400' : 'text-slate-400'
                   }`}
                   aria-hidden="true"
                 />
@@ -157,13 +157,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Workspace Utilities */}
-      <div className="pt-4 border-t border-[#5A3018] space-y-1">
+      <div className="pt-4 border-t border-slate-200 space-y-1">
         <PWAInstallButton variant="sidebar" />
 
         <button
           type="button"
           onClick={onClearAllData}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-[#E9C9A1]/80 hover:bg-[#522912] hover:text-rose-200 transition-colors cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-rose-600 transition-colors cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Limpar meus dados</span>
@@ -172,7 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onLogout}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-[#F2E6DA]/90 hover:bg-[#522912] hover:text-white transition-colors cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950 transition-colors cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Sair da conta</span>
@@ -190,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#1F0E05]/65 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#020617]/65 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
@@ -218,7 +218,7 @@ export const MobileBottomNav: React.FC<{
   return (
     <nav
       aria-label="Navegação inferior"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E6DDD3] bg-[#FAF7F3]/95 backdrop-blur-md px-1 pt-1 pb-[calc(env(safe-area-inset-bottom)+0.25rem)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E8F0] bg-[#F8FAFC]/95 backdrop-blur-md px-1 pt-1 pb-[calc(env(safe-area-inset-bottom)+0.25rem)]"
     >
       <div className="grid grid-cols-5 gap-0.5">
         {NAV_ITEMS.map((item) => {
@@ -231,13 +231,13 @@ export const MobileBottomNav: React.FC<{
               onClick={() => onSelectSection(item.id)}
               className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] transition-colors cursor-pointer ${
                 isActive
-                  ? 'text-[#5C2E14] font-bold bg-[#5C2E14]/10'
-                  : 'text-[#7A5E4B] font-medium hover:text-[#3E1E0C]'
+                  ? 'text-[#0F172A] font-bold bg-[#0F172A]/10'
+                  : 'text-[#64748B] font-medium hover:text-[#0F172A]'
               }`}
             >
               <Icon
                 className={`h-4 w-4 shrink-0 ${
-                  isActive ? 'text-[#5C2E14]' : 'text-[#8C6D56]'
+                  isActive ? 'text-[#0F172A]' : 'text-[#94A3B8]'
                 }`}
                 aria-hidden="true"
               />

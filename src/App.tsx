@@ -383,7 +383,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F7F3EE] text-[#231710]">
+    <div className="min-h-screen flex bg-[#F7F7F4] text-[#0F172A]">
       <Sidebar
         user={user}
         activeSection={activeSection}
@@ -418,23 +418,23 @@ export default function App() {
           {(activeSection === 'overview' ||
             activeSection === 'transactions' ||
             activeSection === 'budgets') && (
-            <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#E6DDD3] bg-white px-2 py-1.5 shadow-2xs">
+            <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2 py-1.5 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
                 aria-label="Mês anterior"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#5C2E14] hover:bg-[#F5EFE8] cursor-pointer"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="text-xs font-semibold text-[#3E1E0C] capitalize">
+              <span className="text-xs font-semibold text-[#0F172A] capitalize">
                 {formatMonthLabel(selectedMonth)}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
                 aria-label="Próximo mês"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#5C2E14] hover:bg-[#F5EFE8] cursor-pointer"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -443,12 +443,12 @@ export default function App() {
 
           {loadingData ? (
             <div className="space-y-4">
-              <div className="h-32 rounded-2xl bg-[#3E1E0C]/20 animate-pulse" />
+              <div className="h-32 rounded-2xl bg-[#0F172A]/20 animate-pulse" />
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {[0, 1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-24 sm:h-28 rounded-xl bg-white border border-[#E6DDD3] animate-pulse"
+                    className="h-24 sm:h-28 rounded-xl bg-white border border-[#E2E8F0] animate-pulse"
                   />
                 ))}
               </div>

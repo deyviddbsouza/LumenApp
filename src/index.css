@@ -52,12 +52,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(92, 46, 20, 0.25);
+  background: rgba(15, 23, 42, 0.18);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(92, 46, 20, 0.45);
+  background: rgba(15, 23, 42, 0.32);
 }
 
 @media (prefers-reduced-motion: reduce) {
