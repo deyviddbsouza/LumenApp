@@ -3,13 +3,13 @@ import fs from 'fs';
 import path from 'path';
 import { Pool } from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ensureSupabaseSchema } from './schema';
+import { ensureSupabaseSchema } from './schema.ts';
 import {
   createSupabaseAdminClient,
   createSupabaseAnonClient,
   createSupabaseUserClient,
   getSupabaseRuntimeConfig,
-} from './supabaseConfig';
+} from './supabaseConfig.ts';
 import type {
   Account,
   Budget,
@@ -18,7 +18,7 @@ import type {
   ProfileCustomField,
   Subscription,
   Transaction,
-} from '../src/types/lumen';
+} from '../src/types/lumen.ts';
 
 export interface UserProfile {
   id: string;

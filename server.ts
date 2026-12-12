@@ -10,9 +10,9 @@ import {
   UUID_REGEX,
   verifyPassword,
   type UserProfile,
-} from './server/db';
-import { LUMEN_SCHEMA_SQL } from './server/schema';
-import { createSupabaseAnonClient } from './server/supabaseConfig';
+} from './server/db.ts';
+import { LUMEN_SCHEMA_SQL } from './server/schema.ts';
+import { createSupabaseAnonClient } from './server/supabaseConfig.ts';
 import type {
   Account,
   Budget,
@@ -20,12 +20,12 @@ import type {
   Goal,
   Subscription,
   Transaction,
-} from './src/types/lumen';
+} from './src/types/lumen.ts';
 import {
   validateEmail,
   validateFullName,
   validatePassword,
-} from './src/utils/authValidation';
+} from './src/utils/authValidation.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const SESSION_SECRET =
@@ -1137,6 +1137,10 @@ async function startServer() {
   app.delete('/api/goals/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     await lumenDb.deleteGoal(req.userId!, req.params.id);
     res.json({ ok: true });
+  });
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Endpoint da API não encontrado.' });
   });
 
   /* ---------------- VITE / STATIC SERVING ---------------- */
