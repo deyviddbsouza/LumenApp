@@ -648,6 +648,7 @@ export default function App() {
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
+        {activeSection !== 'overview' && (
         <TopBar
           user={user}
           activeSection={activeSection}
@@ -661,10 +662,10 @@ export default function App() {
           onOpenNewTransaction={() => openCreateTransaction('expense')}
           onOpenProfile={() => setActiveSection('profile')}
         />
+        )}
 
         <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:py-6 pb-24 md:pb-8">
-          {(activeSection === 'overview' ||
-            activeSection === 'transactions' ||
+          {(activeSection === 'transactions' ||
             activeSection === 'budgets') && (
             <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2 py-1.5 shadow-2xs">
               <button
@@ -712,6 +713,9 @@ export default function App() {
                   horizonDays={horizonDays}
                   privacyHidden={privacyHidden}
                   onTogglePrivacy={() => setPrivacyHidden((v) => !v)}
+                  onShiftMonth={(delta) =>
+                    setSelectedMonth((m) => shiftMonthKey(m, delta))
+                  }
                   onHorizonChange={setHorizonDays}
                   onQuickCommit={handleQuickCommit}
                   onNavigate={setActiveSection}

@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
+  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -40,6 +41,7 @@ interface OverviewViewProps {
   horizonDays: 30 | 60 | 90;
   privacyHidden: boolean;
   onTogglePrivacy: () => void;
+  onShiftMonth: (delta: number) => void;
   onHorizonChange: (days: 30 | 60 | 90) => void;
   onQuickCommit: (entry: ParsedQuickEntry) => void;
   onNavigate: (section: SectionId) => void;
@@ -58,6 +60,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   selectedMonth,
   privacyHidden,
   onTogglePrivacy,
+  onShiftMonth,
   onQuickCommit,
   onNavigate,
   onFilterByCategory,
@@ -122,7 +125,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 Olá, {firstName}
               </p>
               <p className="text-xs text-[#475569] truncate">
-                {formatMonthLabel(selectedMonth)}
+                Suas finanças em um só lugar
               </p>
             </div>
           </div>
@@ -136,7 +139,29 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </button>
         </div>
 
-        <div className="mt-6 text-center">
+        <div className="mt-5 flex items-center justify-center gap-1">
+          <button
+            type="button"
+            onClick={() => onShiftMonth(-1)}
+            aria-label="Mês anterior"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <span className="min-w-[150px] text-center text-sm font-bold text-[#0F172A] capitalize">
+            {formatMonthLabel(selectedMonth)}
+          </span>
+          <button
+            type="button"
+            onClick={() => onShiftMonth(1)}
+            aria-label="Próximo mês"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-3 text-center">
           <p className="text-sm text-[#475569]">Saldo atual em contas</p>
           <p className="mt-1 font-display tabular-nums text-4xl sm:text-5xl font-bold tracking-tight text-[#0F172A]">
             {mask(formatBRL(totalBalanceCents))}
