@@ -3,15 +3,12 @@ import {
   Briefcase,
   Calendar,
   Check,
-  Copy,
-  Database,
   KeyRound,
   LogOut,
   MapPin,
   Pencil,
   Phone,
   Plus,
-  RefreshCw,
   Save,
   ShieldAlert,
   Trash2,
@@ -19,11 +16,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {
-  lumenApi,
-  type AuthUser,
-  type SchemaStatusResponse,
-} from '../../data/apiClient';
+import { lumenApi, type AuthUser } from '../../data/apiClient';
 import type { LumenState } from '../../data/lumenRepository';
 import type { ProfileCustomField } from '../../types/lumen';
 import {
@@ -117,20 +110,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     text: string;
   } | null>(null);
 
-  // Schema sync & Danger zone state
-  const [syncStatus, setSyncStatus] = useState<SchemaStatusResponse | null>(null);
-  const [syncingSchema, setSyncingSchema] = useState(false);
-  const [schemaFeedback, setSchemaFeedback] = useState('');
-  const [copyingSql, setCopyingSql] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
+  // Danger zone state
   const [confirmClearData, setConfirmClearData] = useState(false);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [deletePhrase, setDeletePhrase] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
-  const [linkPassword, setLinkPassword] = useState('');
-  const [linkingAuth, setLinkingAuth] = useState(false);
-
-  const dbProvider = syncStatus?.provider ?? null;
 
   useEffect(() => {
     setName(user.name);
@@ -147,19 +131,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setBio(user.bio ?? '');
     setCustomFields(user.customFields ?? []);
   }, [user]);
-
-  useEffect(() => {
-    let mounted = true;
-    lumenApi
-      .getSyncStatus()
-      .then((res) => {
-        if (mounted) setSyncStatus(res);
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   const initials = user.name
     .split(' ')
@@ -244,21 +215,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         monthlyIncomeCents: parsedIncome,
         bio: bio.trim() ? bio.trim() : null,
       });
-      if (res.databaseProvider) {
-        setSyncStatus((prev) =>
-          prev ? { ...prev, provider: res.databaseProvider! } : prev
-        );
-      }
       onUserUpdated(res.user);
       setProfileFeedback({
         type: 'ok',
-        text:
-          res.databaseProvider === 'supabase_postgres' ||
-          res.databaseProvider === 'supabase_rest'
-            ? 'Todos os campos do perfil foram salvos e sincronizados no Supabase.'
-            : res.databaseProvider === 'supabase_auth_only'
-            ? 'Perfil salvo e sincronizado com o Supabase Auth.'
-            : 'Informações do perfil salvas com sucesso.',
+        text: 'Suas informações do perfil foram salvas com sucesso.',
       });
     } catch (err) {
       setProfileFeedback({
@@ -446,111 +406,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       });
     } finally {
       setSavingPassword(false);
-    }
-  };
-
-  const handleSyncSchema = async () => {
-    setSyncingSchema(true);
-    setSchemaFeedback('');
-    try {
-      const res = await lumenApi.syncSchema();
-      setSyncStatus({
-        provider: res.provider,
-        supabaseConnected:
-          res.provider === 'supabase_postgres' || res.provider === 'supabase_rest',
-        supabaseAuthConfigured: res.supabaseAuthConfigured,
-        supabaseAuthSynced: res.supabaseAuthSynced,
-        tablesReady: res.tablesReady,
-        projectHost: res.projectHost,
-        tablesCount: res.tablesCount,
-      });
-      if (res.provider === 'supabase_postgres') {
-        setSchemaFeedback(
-          `Supabase PostgreSQL sincronizado: ${res.tablesCount} tabelas verificadas e ${res.syncedRecords} registro(s) atualizados.`
-        );
-      } else if (res.provider === 'supabase_rest') {
-        setSchemaFeedback(
-          `Supabase REST sincronizado: ${res.syncedRecords} registro(s) atualizados nas tabelas e no Auth.`
-        );
-      } else if (res.provider === 'supabase_auth_only') {
-        if (res.tablesReady) {
-          setSchemaFeedback(
-            `Supabase Auth e ${res.tablesCount} tabelas sincronizados (${res.syncedRecords} registro(s) atualizados).`
-          );
-        } else if (res.supabaseAuthSynced) {
-          setSchemaFeedback(
-            `Conta vinculada ao Supabase Auth (${res.projectHost ?? 'nuvem'}). Para gravar também nas 7 tabelas SQL do banco, copie o SQL abaixo e execute uma única vez no SQL Editor do Supabase (ou adicione SUPABASE_DB_URL nos Secrets).`
-          );
-        } else {
-          setSchemaFeedback(
-            `Supabase conectado (${res.projectHost ?? 'nuvem'}). Entre novamente com sua senha para vincular esta conta local ao Supabase Auth automaticamente.`
-          );
-        }
-      } else {
-        setSchemaFeedback(
-          'Estrutura local pronta. Configure SUPABASE_DB_URL ou SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY nos Secrets para sincronizar na nuvem.'
-        );
-      }
-    } catch (err) {
-      setSchemaFeedback(
-        err instanceof Error ? err.message : 'Falha ao sincronizar tabelas.'
-      );
-    } finally {
-      setSyncingSchema(false);
-    }
-  };
-
-  const handleCopySchemaSql = async () => {
-    setCopyingSql(true);
-    setSchemaFeedback('');
-    try {
-      const { sql } = await lumenApi.getSchemaSql();
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(sql);
-      } else {
-        const el = document.createElement('textarea');
-        el.value = sql;
-        el.style.position = 'fixed';
-        el.style.opacity = '0';
-        document.body.appendChild(el);
-        el.select();
-        document.execCommand('copy');
-        document.body.removeChild(el);
-      }
-      setCopiedSql(true);
-      setSchemaFeedback(
-        'SQL das 7 tabelas copiado! Cole no SQL Editor do seu painel Supabase e execute uma única vez, depois clique em "Sincronizar tudo no Supabase".'
-      );
-      window.setTimeout(() => setCopiedSql(false), 3500);
-    } catch (err) {
-      setSchemaFeedback(
-        err instanceof Error ? err.message : 'Não foi possível copiar o SQL.'
-      );
-    } finally {
-      setCopyingSql(false);
-    }
-  };
-
-  const handleLinkSupabaseAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!linkPassword) return;
-    setLinkingAuth(true);
-    setSchemaFeedback('');
-    try {
-      const res = await lumenApi.linkSupabaseAuth(linkPassword);
-      setLinkPassword('');
-      onUserUpdated(res.user);
-      const updatedStatus = await lumenApi.getSyncStatus().catch(() => null);
-      if (updatedStatus) setSyncStatus(updatedStatus);
-      setSchemaFeedback(
-        'Conta vinculada com sucesso! Agora ela aparece tanto em Authentication → Users quanto na tabela lumen_users do Supabase.'
-      );
-    } catch (err) {
-      setSchemaFeedback(
-        err instanceof Error ? err.message : 'Não foi possível vincular ao Supabase Auth.'
-      );
-    } finally {
-      setLinkingAuth(false);
     }
   };
 
@@ -1157,7 +1012,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
       </div>
 
-      {/* Security, Supabase Sync & Account Deletion Row */}
+      {/* Security & Account Management Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Password Change */}
         <section className="rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xs space-y-4">
@@ -1271,156 +1126,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </form>
         </section>
 
-        {/* Database Sync & Account Removal */}
+        {/* Account Management & Removal */}
         <section className="rounded-2xl border border-[#E6DDD3] bg-white p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-[#EFE7DE]">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center">
-                <Database className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div>
-                <h3 className="font-display text-sm font-bold text-[#2B170C]">
-                  Sincronização e Controle de Conta
-                </h3>
-                <p className="text-xs text-[#7A5E4B]">
-                  Todos os campos do perfil e registros financeiros em sincronia com o Supabase
-                </p>
-              </div>
+          <div className="flex items-center gap-2.5 pb-3 border-b border-[#EFE7DE]">
+            <div className="h-8 w-8 rounded-lg bg-[#5C2E14]/10 text-[#5C2E14] flex items-center justify-center">
+              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
             </div>
-            {dbProvider && (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold border shrink-0 ${
-                  dbProvider === 'supabase_postgres' ||
-                  dbProvider === 'supabase_rest'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : dbProvider === 'supabase_auth_only'
-                    ? 'bg-[#FDF4E7] border-[#E6C597] text-[#5C2E14]'
-                    : 'bg-amber-50 border-amber-200 text-amber-800'
-                }`}
-              >
-                {dbProvider === 'supabase_postgres'
-                  ? 'Supabase PostgreSQL ativo'
-                  : dbProvider === 'supabase_rest'
-                  ? 'Supabase REST ativo'
-                  : dbProvider === 'supabase_auth_only'
-                  ? 'Supabase Auth ativo'
-                  : 'Armazenamento local'}
-              </span>
-            )}
+            <div>
+              <h3 className="font-display text-sm font-bold text-[#2B170C]">
+                Controle da Conta
+              </h3>
+              <p className="text-xs text-[#7A5E4B]">
+                Gerencie sua sessão e os dados da sua conta
+              </p>
+            </div>
           </div>
 
-          {syncStatus && (syncStatus.provider === 'supabase_postgres' || syncStatus.provider === 'supabase_auth_only') && (
-            <div className="rounded-xl border border-[#E6DDD3] bg-[#FAF7F3] p-3.5 space-y-2.5 text-xs text-[#4A3528]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[#2B170C]">
-                  Projeto: {syncStatus.projectHost ?? 'Supabase conectado'}
-                </span>
-                <span
-                  className={`font-medium ${
-                    syncStatus.supabaseAuthSynced
-                      ? 'text-emerald-700'
-                      : 'text-amber-700'
-                  }`}
-                >
-                  {syncStatus.supabaseAuthSynced
-                    ? 'Authentication → Users vinculado (UUID)'
-                    : 'Ainda não vinculado em Authentication → Users'}
-                </span>
-              </div>
-
-              {syncStatus.provider === 'supabase_postgres' && syncStatus.supabaseAuthSynced ? (
-                <p className="text-[11px] text-[#6B5444]">
-                  Sua conta e os 7 módulos financeiros estão sincronizados em <strong>Authentication → Users</strong> e nas tabelas do <strong>Table Editor</strong>.
-                </p>
-              ) : syncStatus.provider === 'supabase_postgres' && !syncStatus.supabaseAuthSynced ? (
-                <div className="space-y-2">
-                  <p className="text-[11px] text-[#6B5444]">
-                    Seu cadastro já está salvo na tabela <strong>lumen_users</strong> do banco PostgreSQL. Para que ele também apareça em <strong>Authentication → Users</strong> no painel do Supabase, confirme sua senha abaixo:
-                  </p>
-                  {syncStatus.lastAuthError && (
-                    <p className="text-[11px] text-rose-700 font-medium">
-                      Último retorno do Supabase Auth: {syncStatus.lastAuthError}
-                    </p>
-                  )}
-                  <form onSubmit={handleLinkSupabaseAuth} className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="password"
-                      value={linkPassword}
-                      onChange={(e) => setLinkPassword(e.target.value)}
-                      placeholder="Digite sua senha atual"
-                      className="flex-1 min-w-44 rounded-lg border border-[#DDD1C4] bg-white px-3 py-1.5 text-xs text-[#231710] focus:outline-none focus:ring-2 focus:ring-[#5C2E14]/30"
-                    />
-                    <button
-                      type="submit"
-                      disabled={linkingAuth || !linkPassword}
-                      className="rounded-lg bg-[#5C2E14] hover:bg-[#46220D] disabled:opacity-40 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      {linkingAuth ? 'Vinculando...' : 'Vincular ao Auth'}
-                    </button>
-                  </form>
-                </div>
-              ) : (
-                <p className="text-[11px] text-[#6B5444]">
-                  {syncStatus.tablesReady
-                    ? 'As 7 tabelas SQL estão prontas no Supabase. Use "Sincronizar tudo no Supabase" para enviar registros locais pendentes.'
-                    : syncStatus.postgresError?.toLowerCase().includes('password authentication failed')
-                    ? 'A senha informada em SUPABASE_DB_URL foi recusada pelo PostgreSQL do Supabase. Confira se não ficaram colchetes [], se a senha está correta (Project Settings → Database → Reset database password) ou copie o SQL abaixo para criar as 7 tabelas direto no SQL Editor.'
-                    : (syncStatus.postgresError?.includes('ECONNREFUSED') ||
-                        syncStatus.postgresError?.includes('ENETUNREACH')) &&
-                      syncStatus.postgresError?.includes(':')
-                    ? 'O endereço Direct Connection do Supabase usa IPv6, bloqueado neste ambiente em nuvem. No Supabase, abra Connect → altere Method para "Session pooler" (compatível com IPv4) e salve essa URI em SUPABASE_DB_URL — ou use "Copiar SQL das 7 tabelas" abaixo.'
-                    : syncStatus.postgresError
-                    ? `Conexão PostgreSQL indisponível (${syncStatus.postgresError}). Dica: no Supabase, use a URI do Session Pooler (IPv4) em SUPABASE_DB_URL ou copie e execute o SQL abaixo no SQL Editor do Supabase.`
-                    : !syncStatus.hasDbUrlConfigured
-                    ? 'Sua conta aparece em Authentication → Users no Supabase. O servidor ainda não recebeu SUPABASE_DB_URL nas variáveis de ambiente — confira em Configurações → Secrets ou copie e execute o SQL abaixo uma única vez no SQL Editor do Supabase.'
-                    : 'Sua conta aparece em Authentication → Users no Supabase. Copie e execute o SQL abaixo uma única vez no SQL Editor do Supabase para liberar as 7 tabelas.'}
-                </p>
-              )}
-            </div>
-          )}
-
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleSyncSchema}
-              disabled={syncingSchema}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DDD1C4] hover:bg-[#FAF7F3] px-3.5 py-2 text-xs font-semibold text-[#3E2B1E] cursor-pointer"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 text-[#5C2E14] ${
-                  syncingSchema ? 'animate-spin' : ''
-                }`}
-                aria-hidden="true"
-              />
-              <span>
-                {syncingSchema
-                  ? 'Sincronizando...'
-                  : 'Sincronizar tudo no Supabase'}
-              </span>
-            </button>
-
-            {syncStatus && !syncStatus.tablesReady && syncStatus.supabaseAuthConfigured && (
-              <button
-                type="button"
-                onClick={handleCopySchemaSql}
-                disabled={copyingSql}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#5C2E14]/30 bg-[#5C2E14]/5 hover:bg-[#5C2E14]/10 px-3.5 py-2 text-xs font-semibold text-[#5C2E14] cursor-pointer"
-              >
-                {copiedSql ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>
-                  {copiedSql
-                    ? 'SQL copiado!'
-                    : copyingSql
-                    ? 'Carregando SQL...'
-                    : 'Copiar SQL das 7 tabelas'}
-                </span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={onLogout}
@@ -1430,12 +1152,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span>Encerrar sessão</span>
             </button>
           </div>
-
-          {schemaFeedback && (
-            <p className="text-xs text-[#5C4636] bg-[#FAF7F3] border border-[#E6DDD3] rounded-lg px-3 py-2">
-              {schemaFeedback}
-            </p>
-          )}
 
           <div className="pt-3 border-t border-[#EFE7DE] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
