@@ -916,6 +916,38 @@ export async function createApiApp(): Promise<express.Express> {
     res.status(201).json(saved);
   });
 
+  app.post('/api/transactions/bulk', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    const items = Array.isArray(req.body?.transactions)
+      ? req.body.transactions
+      : null;
+    if (!items || items.length === 0 || items.length > 500) {
+      res.status(400).json({ error: 'Envie entre 1 e 500 lançamentos para importar.' });
+      return;
+    }
+    const created: Transaction[] = [];
+    for (const b of items) {
+      if (!isNonEmptyString(b?.title) || !isValidCents(b?.amountCents) || !isNonEmptyString(b?.date)) {
+        res.status(400).json({ error: 'Um dos lançamentos do extrato é inválido.' });
+        return;
+      }
+      const tx: Transaction = {
+        id: `tx_${crypto.randomUUID()}`,
+        title: b.title.trim().slice(0, 120),
+        amountCents: Math.abs(b.amountCents),
+        type: ['income', 'expense', 'transfer'].includes(b.type) ? b.type : 'expense',
+        category: isNonEmptyString(b.category) ? b.category.trim() : 'Outros',
+        accountId: String(b.accountId ?? ''),
+        targetAccountId: isNonEmptyString(b.targetAccountId) ? b.targetAccountId : undefined,
+        cardId: isNonEmptyString(b.cardId) ? b.cardId : undefined,
+        date: b.date,
+        status: b.status === 'pending' ? 'pending' : 'paid',
+        notes: isNonEmptyString(b.notes) ? b.notes.trim() : undefined,
+      };
+      created.push(await lumenDb.upsertTransaction(req.userId!, tx, false));
+    }
+    res.status(201).json({ created });
+  });
+
   app.put('/api/transactions/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const b = req.body ?? {};
     if (!isNonEmptyString(b.title) || !isValidCents(b.amountCents) || !isNonEmptyString(b.date)) {

@@ -197,6 +197,19 @@ export const lumenApi = {
     });
   },
 
+  async importTransactions(
+    inputs: Array<Omit<Transaction, 'id'>>
+  ): Promise<Transaction[]> {
+    const res = await apiRequest<{ created: Transaction[] }>(
+      '/api/transactions/bulk',
+      {
+        method: 'POST',
+        body: JSON.stringify({ transactions: inputs }),
+      }
+    );
+    return res.created;
+  },
+
   async toggleTransaction(id: string): Promise<void> {
     await apiRequest(`/api/transactions/${encodeURIComponent(id)}/toggle`, {
       method: 'PATCH',

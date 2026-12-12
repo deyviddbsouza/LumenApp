@@ -205,6 +205,17 @@ export default function App() {
     });
   };
 
+  const handleImportTransactions = async (
+    inputs: Array<Omit<Transaction, 'id'>>
+  ): Promise<number> => {
+    const created = await lumenApi.importTransactions(inputs);
+    setState((prev) => ({
+      ...prev,
+      transactions: [...created, ...prev.transactions],
+    }));
+    return created.length;
+  };
+
   const handleTogglePaid = async (txId: string) => {
     await lumenApi.toggleTransaction(txId);
     setState((prev) => ({
@@ -496,6 +507,7 @@ export default function App() {
                   onEditTransaction={openEditTransaction}
                   onTogglePaid={handleTogglePaid}
                   onDeleteTransaction={handleDeleteTransaction}
+                  onImportTransactions={handleImportTransactions}
                 />
               )}
 

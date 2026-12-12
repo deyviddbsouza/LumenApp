@@ -321,6 +321,19 @@ const CATEGORY_KEYWORDS: Array<{ category: string; keywords: string[] }> = [
   { category: 'Investimentos', keywords: ['dividendo', 'rendimento', 'cdb', 'tesouro', 'aporte'] },
 ];
 
+export function suggestCategory(
+  title: string,
+  type: 'income' | 'expense'
+): string {
+  const lower = title.toLowerCase();
+  for (const entry of CATEGORY_KEYWORDS) {
+    if (entry.keywords.some((kw) => lower.includes(kw))) {
+      return entry.category;
+    }
+  }
+  return type === 'income' ? 'Receitas' : 'Outros';
+}
+
 export function parseNaturalEntry(
   rawInput: string,
   accounts: Account[],
@@ -358,13 +371,7 @@ export function parseNaturalEntry(
     type = 'income';
   }
 
-  let category = type === 'income' ? 'Receitas' : 'Outros';
-  for (const entry of CATEGORY_KEYWORDS) {
-    if (entry.keywords.some((kw) => lower.includes(kw))) {
-      category = entry.category;
-      break;
-    }
-  }
+  const category = suggestCategory(trimmed, type);
 
   let matchedCard: CreditCard | undefined;
   for (const card of cards) {

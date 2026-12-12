@@ -1,0 +1,371 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { FileUp, X } from 'lucide-react';
+import type { Account, CreditCard, Transaction } from '../types/lumen';
+import {
+  decodeStatementBytes,
+  markDuplicates,
+  parseStatement,
+  type StatementEntry,
+} from '../utils/statementImport';
+import {
+  ALL_CATEGORIES,
+  formatBRL,
+  formatFullDateBR,
+} from '../utils/formatters';
+
+interface StatementImportModalProps {
+  accounts: Account[];
+  cards: CreditCard[];
+  existingTransactions: Transaction[];
+  onClose: () => void;
+  onImport: (inputs: Array<Omit<Transaction, 'id'>>) => Promise<number>;
+}
+
+interface PreviewRow {
+  entry: StatementEntry;
+  category: string;
+  duplicate: boolean;
+  selected: boolean;
+}
+
+export const StatementImportModal: React.FC<StatementImportModalProps> = ({
+  accounts,
+  cards,
+  existingTransactions,
+  onClose,
+  onImport,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [destination, setDestination] = useState<string>(
+    accounts[0] ? `account:${accounts[0].id}` : ''
+  );
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [rows, setRows] = useState<PreviewRow[]>([]);
+  const [skipped, setSkipped] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importedCount, setImportedCount] = useState<number | null>(null);
+
+  const isCardDestination = destination.startsWith('card:');
+
+  const buildRows = (
+    entries: StatementEntry[],
+    dest: string
+  ): PreviewRow[] => {
+    const duplicates = markDuplicates(entries, existingTransactions, {
+      accountId: dest.startsWith('account:') ? dest.slice(8) : undefined,
+      cardId: dest.startsWith('card:') ? dest.slice(5) : undefined,
+    });
+    return entries.map((entry, i) => ({
+      entry,
+      category: entry.category,
+      duplicate: duplicates[i],
+      // Duplicates and card credits/payments start unchecked.
+      selected:
+        !duplicates[i] &&
+        !(dest.startsWith('card:') && entry.type === 'income'),
+    }));
+  };
+
+  const handleFile = async (file: File) => {
+    setError(null);
+    setImportedCount(null);
+    try {
+      const content = decodeStatementBytes(await file.arrayBuffer());
+      const parsed = parseStatement(content);
+      if (parsed.entries.length === 0) {
+        setError(
+          'Não encontrei lançamentos nesse arquivo. Confira se é um extrato OFX ou CSV do seu banco.'
+        );
+        setRows([]);
+        setFileName(file.name);
+        return;
+      }
+      const sorted = [...parsed.entries].sort((a, b) =>
+        b.date.localeCompare(a.date)
+      );
+      setFileName(file.name);
+      setSkipped(parsed.skipped);
+      setRows(buildRows(sorted, destination));
+    } catch {
+      setError('Não consegui ler esse arquivo. Tente exportar o extrato novamente.');
+    }
+  };
+
+  const handleDestinationChange = (dest: string) => {
+    setDestination(dest);
+    if (rows.length > 0) {
+      setRows(buildRows(rows.map((r) => r.entry), dest));
+    }
+  };
+
+  const selectedRows = useMemo(() => rows.filter((r) => r.selected), [rows]);
+  const duplicateCount = rows.filter((r) => r.duplicate).length;
+  const selectedTotals = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    for (const row of selectedRows) {
+      if (row.entry.type === 'income') income += row.entry.amountCents;
+      else expense += row.entry.amountCents;
+    }
+    return { income, expense };
+  }, [selectedRows]);
+
+  const handleImport = async () => {
+    if (selectedRows.length === 0 || !destination) return;
+    setImporting(true);
+    setError(null);
+    try {
+      const accountId = isCardDestination
+        ? accounts[0]?.id ?? ''
+        : destination.slice(8);
+      const inputs: Array<Omit<Transaction, 'id'>> = selectedRows.map(
+        (row) => ({
+          title: row.entry.title,
+          amountCents: row.entry.amountCents,
+          type: row.entry.type,
+          category: row.category,
+          accountId,
+          cardId: isCardDestination ? destination.slice(5) : undefined,
+          date: row.entry.date,
+          status: isCardDestination ? 'pending' : 'paid',
+          notes: 'Importado do extrato bancário',
+        })
+      );
+      const count = await onImport(inputs);
+      setImportedCount(count);
+      setRows([]);
+      setFileName(null);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Falha ao importar. Nenhum lançamento foi salvo, tente de novo.'
+      );
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-import-title"
+    >
+      <div className="w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
+          <h2
+            id="modal-import-title"
+            className="font-display text-base sm:text-lg font-bold text-[#0F172A]"
+          >
+            Importar extrato do banco
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar modal"
+            className="p-2 sm:p-1.5 rounded-lg text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          <p className="text-sm text-[#64748B]">
+            Exporte o extrato no app do seu banco em <strong>OFX</strong> ou{' '}
+            <strong>CSV</strong> e selecione o arquivo. Você revisa tudo antes
+            de importar, e lançamentos repetidos são detectados
+            automaticamente.
+          </p>
+
+          <div>
+            <label
+              htmlFor="import-destination"
+              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+            >
+              Importar para
+            </label>
+            <select
+              id="import-destination"
+              value={destination}
+              onChange={(e) => handleDestinationChange(e.target.value)}
+              className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/35"
+            >
+              {accounts.map((acc) => (
+                <option key={acc.id} value={`account:${acc.id}`}>
+                  {acc.institution} · {acc.name}
+                </option>
+              ))}
+              {cards.map((card) => (
+                <option key={card.id} value={`card:${card.id}`}>
+                  Cartão {card.issuer} {card.name} •••• {card.lastFour}
+                </option>
+              ))}
+            </select>
+            {accounts.length === 0 && (
+              <p className="mt-1.5 text-xs text-rose-600">
+                Cadastre uma conta antes de importar o extrato.
+              </p>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".ofx,.csv,.txt"
+            className="hidden"
+            aria-label="Arquivo do extrato"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleFile(file);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#CBD5E1] hover:border-amber-400 hover:bg-amber-50 px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+          >
+            <FileUp className="h-4 w-4 text-amber-500" aria-hidden="true" />
+            {fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX ou CSV'}
+          </button>
+
+          {error && (
+            <p className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-sm text-rose-700">
+              {error}
+            </p>
+          )}
+
+          {importedCount !== null && (
+            <p className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-700">
+              {importedCount}{' '}
+              {importedCount === 1
+                ? 'lançamento importado'
+                : 'lançamentos importados'}{' '}
+              com sucesso. 🎉
+            </p>
+          )}
+
+          {rows.length > 0 && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+                <span>
+                  {rows.length} lançamentos encontrados
+                  {duplicateCount > 0 &&
+                    ` · ${duplicateCount} já existem (desmarcados)`}
+                  {skipped > 0 && ` · ${skipped} linhas ignoradas`}
+                </span>
+                <span>
+                  Selecionados: {selectedRows.length} · Entradas{' '}
+                  <strong className="text-emerald-600">
+                    {formatBRL(selectedTotals.income)}
+                  </strong>{' '}
+                  · Saídas{' '}
+                  <strong className="text-rose-600">
+                    {formatBRL(selectedTotals.expense)}
+                  </strong>
+                </span>
+              </div>
+
+              <ul className="divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0] max-h-[40dvh] overflow-y-auto">
+                {rows.map((row, i) => (
+                  <li
+                    key={`${row.entry.date}-${row.entry.title}-${i}`}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 ${
+                      row.duplicate ? 'opacity-50' : ''
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={row.selected}
+                      aria-label={`Importar ${row.entry.title}`}
+                      onChange={(e) =>
+                        setRows((prev) =>
+                          prev.map((r, idx) =>
+                            idx === i
+                              ? { ...r, selected: e.target.checked }
+                              : r
+                          )
+                        )
+                      }
+                      className="h-4 w-4 shrink-0 accent-[#0F172A] cursor-pointer"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-[#0F172A] truncate">
+                        {row.entry.title}
+                        {row.duplicate && (
+                          <span className="ml-2 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B]">
+                            já existe
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-xs text-[#94A3B8]">
+                        {formatFullDateBR(row.entry.date)}
+                      </p>
+                    </div>
+                    <select
+                      value={row.category}
+                      aria-label={`Categoria de ${row.entry.title}`}
+                      onChange={(e) =>
+                        setRows((prev) =>
+                          prev.map((r, idx) =>
+                            idx === i
+                              ? { ...r, category: e.target.value }
+                              : r
+                          )
+                        )
+                      }
+                      className="hidden sm:block max-w-[140px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs text-[#1E293B] focus:outline-none"
+                    >
+                      {ALL_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                    <span
+                      className={`shrink-0 text-sm font-semibold ${
+                        row.entry.type === 'income'
+                          ? 'text-emerald-600'
+                          : 'text-rose-600'
+                      }`}
+                    >
+                      {row.entry.type === 'income' ? '+' : '-'}
+                      {formatBRL(row.entry.amountCents)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+            >
+              {importedCount !== null ? 'Fechar' : 'Cancelar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleImport()}
+              disabled={
+                importing || selectedRows.length === 0 || accounts.length === 0
+              }
+              className="flex-1 min-h-[44px] rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            >
+              {importing
+                ? 'Importando...'
+                : `Importar ${selectedRows.length} ${
+                    selectedRows.length === 1 ? 'lançamento' : 'lançamentos'
+                  }`}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
