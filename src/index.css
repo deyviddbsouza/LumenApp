@@ -67,3 +67,25 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* --- Motion: view transitions, sheets and toasts --- */
+@keyframes lumen-view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes lumen-sheet-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes lumen-toast-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes lumen-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-view-in { animation: lumen-view-in 0.28s ease-out both; }
+.animate-sheet-in { animation: lumen-sheet-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-toast-in { animation: lumen-toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-backdrop-in { animation: lumen-backdrop-in 0.2s ease-out both; }

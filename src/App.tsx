@@ -51,6 +51,20 @@ export default function App() {
   const [restoringSession, setRestoringSession] = useState(true);
   const [state, setState] = useState<LumenState>(() => createEmptyState());
   const [loadingData, setLoadingData] = useState(false);
+  const [toast, setToast] = useState<{
+    id: number;
+    message: string;
+    kind: 'success' | 'error';
+  } | null>(null);
+  const toastTimerRef = useRef<number | undefined>(undefined);
+  const showToast = useCallback(
+    (message: string, kind: 'success' | 'error' = 'success') => {
+      window.clearTimeout(toastTimerRef.current);
+      setToast({ id: Date.now(), message, kind });
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+    },
+    []
+  );
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey()
@@ -259,12 +273,14 @@ export default function App() {
           t.id === tempId ? saved : t
         ),
       }));
+      showToast('Lançamento salvo');
     } catch {
       applyLocal((prev) => ({
         ...prev,
         transactions: prev.transactions.filter((t) => t.id !== tempId),
       }));
       void refreshData(true);
+      showToast('Não foi possível salvar. Tente de novo.', 'error');
     }
   };
 
@@ -293,6 +309,11 @@ export default function App() {
       ...prev,
       transactions: [...created, ...prev.transactions],
     }));
+    showToast(
+      created.length === 1
+        ? '1 lançamento importado'
+        : `${created.length} lançamentos importados`
+    );
     return created.length;
   };
 
@@ -319,6 +340,7 @@ export default function App() {
     }));
     try {
       await lumenApi.deleteTransaction(txId);
+      showToast('Lançamento excluído');
     } catch {
       void refreshData(true);
     }
@@ -343,12 +365,14 @@ export default function App() {
         ...prev,
         accounts: prev.accounts.map((a) => (a.id === tempId ? saved : a)),
       }));
+      showToast('Conta salva');
     } catch {
       applyLocal((prev) => ({
         ...prev,
         accounts: prev.accounts.filter((a) => a.id !== tempId),
       }));
       void refreshData(true);
+      showToast('Não foi possível salvar. Tente de novo.', 'error');
     }
   };
 
@@ -379,6 +403,7 @@ export default function App() {
     }));
     try {
       await lumenApi.deleteAccount(accId);
+      showToast('Conta excluída');
     } catch {
       void refreshData(true);
     }
@@ -403,12 +428,14 @@ export default function App() {
         ...prev,
         cards: prev.cards.map((c) => (c.id === tempId ? saved : c)),
       }));
+      showToast('Cartão salvo');
     } catch {
       applyLocal((prev) => ({
         ...prev,
         cards: prev.cards.filter((c) => c.id !== tempId),
       }));
       void refreshData(true);
+      showToast('Não foi possível salvar. Tente de novo.', 'error');
     }
   };
 
@@ -423,6 +450,7 @@ export default function App() {
     }));
     try {
       await lumenApi.deleteCard(cardId);
+      showToast('Cartão excluído');
     } catch {
       void refreshData(true);
     }
@@ -452,12 +480,14 @@ export default function App() {
         ...prev,
         subscriptions: prev.subscriptions.map((s) => (s.id === tempId ? saved : s)),
       }));
+      showToast('Assinatura salva');
     } catch {
       applyLocal((prev) => ({
         ...prev,
         subscriptions: prev.subscriptions.filter((s) => s.id !== tempId),
       }));
       void refreshData(true);
+      showToast('Não foi possível salvar. Tente de novo.', 'error');
     }
   };
 
@@ -484,6 +514,7 @@ export default function App() {
     }));
     try {
       await lumenApi.deleteSubscription(subId);
+      showToast('Assinatura excluída');
     } catch {
       void refreshData(true);
     }
@@ -508,12 +539,14 @@ export default function App() {
         ...prev,
         budgets: prev.budgets.map((b) => (b.id === tempId ? saved : b)),
       }));
+      showToast('Planejamento salvo');
     } catch {
       applyLocal((prev) => ({
         ...prev,
         budgets: prev.budgets.filter((b) => b.id !== tempId),
       }));
       void refreshData(true);
+      showToast('Não foi possível salvar. Tente de novo.', 'error');
     }
   };
 
@@ -524,6 +557,7 @@ export default function App() {
     }));
     try {
       await lumenApi.deleteBudget(budId);
+      showToast('Planejamento excluído');
     } catch {
       void refreshData(true);
     }
@@ -548,12 +582,14 @@ export default function App() {
         ...prev,
         goals: prev.goals.map((g) => (g.id === tempId ? saved : g)),
       }));
+      showToast('Meta salva');
     } catch {
       applyLocal((prev) => ({
         ...prev,
         goals: prev.goals.filter((g) => g.id !== tempId),
       }));
       void refreshData(true);
+      showToast('Não foi possível salvar. Tente de novo.', 'error');
     }
   };
 
@@ -564,6 +600,7 @@ export default function App() {
     }));
     try {
       await lumenApi.deleteGoal(goalId);
+      showToast('Meta excluída');
     } catch {
       void refreshData(true);
     }
@@ -654,18 +691,18 @@ export default function App() {
 
           {loadingData ? (
             <div className="space-y-4">
-              <div className="h-32 rounded-2xl bg-[#0F172A]/20 animate-pulse" />
+              <div className="h-44 rounded-3xl bg-white shadow-sm animate-pulse" />
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {[0, 1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-24 sm:h-28 rounded-xl bg-white border border-[#E2E8F0] animate-pulse"
+                    className="h-24 sm:h-28 rounded-3xl bg-white shadow-sm animate-pulse"
                   />
                 ))}
               </div>
             </div>
           ) : (
-            <>
+            <div key={activeSection} className="animate-view-in">
               {activeSection === 'overview' && (
                 <OverviewView
                   user={user}
@@ -785,7 +822,7 @@ export default function App() {
                   onLogout={handleLogout}
                 />
               )}
-            </>
+            </div>
           )}
         </main>
       </div>
@@ -867,6 +904,31 @@ export default function App() {
           }
         }}
       />
+
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          className="animate-toast-in fixed left-1/2 bottom-24 sm:bottom-8 z-[60] -translate-x-1/2"
+        >
+          <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 pr-5 py-2.5 shadow-xl shadow-slate-900/25">
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                toast.kind === 'success'
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'bg-rose-500 text-white'
+              }`}
+              aria-hidden="true"
+            >
+              {toast.kind === 'success' ? '✓' : '!'}
+            </span>
+            <span className="text-sm font-semibold text-white whitespace-nowrap">
+              {toast.message}
+            </span>
+          </div>
+        </div>
+      )}
 
       <OfflineIndicator />
     </div>
