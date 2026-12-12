@@ -3,7 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   buildCashflowProjection,
   createEmptyState,
@@ -32,19 +40,60 @@ import { AuthScreen } from './components/AuthScreen';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { TransactionModal } from './components/TransactionModal';
-import { AccountModal } from './components/modals/AccountModal';
-import { CardModal } from './components/modals/CardModal';
-import {
-  BudgetModal,
-  GoalModal,
-  SubscriptionModal,
-} from './components/modals/PlanningModals';
 import { OverviewView } from './components/views/OverviewView';
-import { TransactionsView } from './components/views/TransactionsView';
-import { AccountsAndCardsView } from './components/views/AccountsAndCardsView';
-import { BudgetsAndGoalsView } from './components/views/BudgetsAndGoalsView';
-import { ProfileView } from './components/views/ProfileView';
+
+// Code splitting: secondary screens and modals load on demand, keeping the
+// first paint (login + dashboard) light.
+const TransactionModal = lazy(() =>
+  import('./components/TransactionModal').then((m) => ({
+    default: m.TransactionModal,
+  }))
+);
+const AccountModal = lazy(() =>
+  import('./components/modals/AccountModal').then((m) => ({
+    default: m.AccountModal,
+  }))
+);
+const CardModal = lazy(() =>
+  import('./components/modals/CardModal').then((m) => ({
+    default: m.CardModal,
+  }))
+);
+const BudgetModal = lazy(() =>
+  import('./components/modals/PlanningModals').then((m) => ({
+    default: m.BudgetModal,
+  }))
+);
+const GoalModal = lazy(() =>
+  import('./components/modals/PlanningModals').then((m) => ({
+    default: m.GoalModal,
+  }))
+);
+const SubscriptionModal = lazy(() =>
+  import('./components/modals/PlanningModals').then((m) => ({
+    default: m.SubscriptionModal,
+  }))
+);
+const TransactionsView = lazy(() =>
+  import('./components/views/TransactionsView').then((m) => ({
+    default: m.TransactionsView,
+  }))
+);
+const AccountsAndCardsView = lazy(() =>
+  import('./components/views/AccountsAndCardsView').then((m) => ({
+    default: m.AccountsAndCardsView,
+  }))
+);
+const BudgetsAndGoalsView = lazy(() =>
+  import('./components/views/BudgetsAndGoalsView').then((m) => ({
+    default: m.BudgetsAndGoalsView,
+  }))
+);
+const ProfileView = lazy(() =>
+  import('./components/views/ProfileView').then((m) => ({
+    default: m.ProfileView,
+  }))
+);
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -703,6 +752,7 @@ export default function App() {
               </div>
             </div>
           ) : (
+            <Suspense fallback={<div className="h-44 rounded-3xl bg-white shadow-sm animate-pulse" />}>
             <div key={activeSection} className="animate-view-in">
               {activeSection === 'overview' && (
                 <OverviewView
@@ -827,11 +877,13 @@ export default function App() {
                 />
               )}
             </div>
+            </Suspense>
           )}
         </main>
       </div>
 
       {/* All CRUD Modals */}
+      <Suspense fallback={null}>
       <TransactionModal
         open={txModalOpen}
         accounts={state.accounts}
@@ -897,6 +949,7 @@ export default function App() {
         }}
         onSave={handleSaveSubscription}
       />
+      </Suspense>
 
       <MobileBottomNav
         activeSection={activeSection}
