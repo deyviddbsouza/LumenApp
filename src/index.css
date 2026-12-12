@@ -89,3 +89,28 @@
 .animate-sheet-in { animation: lumen-sheet-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .animate-toast-in { animation: lumen-toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .animate-backdrop-in { animation: lumen-backdrop-in 0.2s ease-out both; }
+
+/* --- Login finance motion backdrop --- */
+@keyframes lumen-float {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-14px) rotate(var(--tilt, 0deg)); }
+}
+@keyframes lumen-chart-draw {
+  0% { stroke-dashoffset: 1400; }
+  55% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -1400; }
+}
+@keyframes lumen-bar-grow {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1); }
+}
+.animate-float { animation: lumen-float 7s ease-in-out infinite; }
+.animate-float-slow { animation: lumen-float 10s ease-in-out infinite; }
+.animate-chart-draw {
+  stroke-dasharray: 1400;
+  animation: lumen-chart-draw 9s ease-in-out infinite;
+}
+.animate-bar-grow {
+  transform-origin: bottom;
+  animation: lumen-bar-grow 4.5s ease-in-out infinite;
+}

@@ -144,9 +144,81 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   return (
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#F7F7F4] px-4 py-10 text-slate-950">
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_-5%,rgba(251,191,36,0.16),transparent),radial-gradient(ellipse_50%_40%_at_50%_110%,rgba(34,211,238,0.08),transparent)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_-5%,rgba(251,191,36,0.18),transparent),radial-gradient(ellipse_50%_40%_at_50%_110%,rgba(245,158,11,0.10),transparent)]"
         aria-hidden="true"
       />
+
+      {/* Finance motion backdrop: animated chart, bars and floating cards */}
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <svg
+          className="absolute bottom-0 left-1/2 h-[46vh] w-[160%] max-w-none -translate-x-1/2 opacity-70"
+          viewBox="0 0 1200 420"
+          preserveAspectRatio="none"
+          fill="none"
+        >
+          <defs>
+            <linearGradient id="lumen-chart-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0 360 L140 320 L280 345 L420 260 L560 290 L700 200 L840 235 L980 140 L1120 175 L1200 110 L1200 420 L0 420 Z"
+            fill="url(#lumen-chart-fill)"
+          />
+          <path
+            className="animate-chart-draw"
+            d="M0 360 L140 320 L280 345 L420 260 L560 290 L700 200 L840 235 L980 140 L1120 175 L1200 110"
+            stroke="#F59E0B"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M0 395 L180 375 L360 388 L540 340 L720 355 L900 300 L1080 318 L1200 275"
+            stroke="#0F172A"
+            strokeOpacity="0.14"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+
+        <div className="animate-float absolute left-[6%] top-[16%] hidden sm:block rounded-2xl bg-white/80 backdrop-blur px-4 py-3 shadow-lg shadow-slate-900/5 [--tilt:-4deg]">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+            Saldo
+          </p>
+          <p className="text-base font-bold text-[#0F172A]">R$ 2.130,78</p>
+          <p className="text-[11px] font-semibold text-emerald-700">
+            ▲ 12% este mês
+          </p>
+        </div>
+
+        <div className="animate-float-slow absolute right-[6%] top-[22%] hidden sm:flex items-end gap-1.5 rounded-2xl bg-white/80 backdrop-blur px-4 py-3 shadow-lg shadow-slate-900/5 [--tilt:3deg]">
+          {[26, 40, 32, 52, 44, 64].map((h, i) => (
+            <span
+              key={i}
+              className={`animate-bar-grow w-2.5 rounded-full ${
+                i === 5 ? 'bg-amber-400' : 'bg-slate-300'
+              }`}
+              style={{ height: `${h}px`, animationDelay: `${i * 0.35}s` }}
+            />
+          ))}
+        </div>
+
+        <div className="animate-float absolute right-[10%] bottom-[18%] hidden lg:block rounded-full bg-[#0F172A] px-4 py-2 shadow-lg shadow-slate-900/20 [--tilt:2deg]">
+          <p className="text-xs font-bold text-white">
+            <span className="text-amber-400">+ R$ 5.400</span> salário
+          </p>
+        </div>
+
+        <div className="animate-float-slow absolute left-[9%] bottom-[24%] hidden lg:flex h-14 w-14 items-center justify-center rounded-full bg-amber-400 shadow-lg shadow-amber-500/30 [--tilt:-6deg]">
+          <span className="text-lg font-black text-slate-950">R$</span>
+        </div>
+      </div>
 
       <section className="relative w-full max-w-[420px]">
         <div className="mb-10 flex flex-col items-center text-center">
