@@ -9,12 +9,11 @@ import '../../../core/theme/lumen_glass_card.dart';
 import '../../../core/theme/lumen_typography.dart';
 import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/utils/money_formatter.dart';
+import '../../../data/supabase/supabase_service.dart';
 
 /// Tela inicial (Fase 0): apresenta identidade Lumen, tokens visuais e atalhos dos módulos.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
-
-  static const int _sampleBalanceCents = 428590;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,6 +22,8 @@ class DashboardScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final hideValues = ref.watch(privacyMaskProvider);
     final isDark = themeMode == ThemeMode.dark;
+    // Buscar saldo real do Supabase
+    final userBalanceFuture = SupabaseService().supaFetchTable(table: 'user_balances');
 
     return SafeArea(
       child: ListView(
@@ -70,70 +71,125 @@ class DashboardScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          LumenGlassCard(
-            accentColor: LumenColors.primaryAmber,
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const RadialGradient(
-                      colors: [
-                        LumenColors.primaryGold,
-                        LumenColors.primaryAmber,
-                        Color(0x33FFB84D),
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: LumenColors.primaryAmber.withValues(alpha: 0.35),
-                        blurRadius: 28,
-                        spreadRadius: 2,
+          // Card de saldo - carregando ou dados reais
+          FutureBuilder(
+            future: userBalanceFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return LumenGlassCard(
+                  accentColor: LumenColors.primaryAmber,
+                  padding: const EdgeInsets.all(24),
+                  child: const Column(
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text('Carregando saldo...'),
+                    ],
+                  ),
+                );
+              }
+              if (snapshot.hasError || !snapshot.hasData || snapshot.data!.isEmpty) {
+                return LumenGlassCard(
+                  accentColor: LumenColors.primaryAmber,
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 40,
+                        color: LumenColors.textSecondaryDark,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.sampleBalanceLabel,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'R$ 0,00',
+                        style: LumenTypography.tabular(
+                          theme.textTheme.headlineLarge ?? const TextStyle(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.foundationSubtitle,
+                        style: theme.textTheme.bodySmall,
+                        textAlign: TextAlign.center,
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.wb_sunny_rounded,
-                    color: LumenColors.backgroundDark,
-                    size: 40,
-                  ),
+                );
+              }
+              final balanceData = snapshot.data!.first;
+              final balanceCents = balanceData['balance_cents'] ?? 0;
+              final hideCurrent = ref.watch(privacyMaskProvider);
+              return LumenGlassCard(
+                accentColor: LumenColors.primaryAmber,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 96,
+                      height: 96,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const RadialGradient(
+                          colors: [
+                            LumenColors.primaryGold,
+                            LumenColors.primaryAmber,
+                            Color(0x33FFB84D),
+                          ],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: LumenColors.primaryAmber.withValues(alpha: 0.35),
+                            blurRadius: 28,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.wb_sunny_rounded,
+                        color: LumenColors.backgroundDark,
+                        size: 40,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Chip(
+                      avatar: const Icon(
+                        Icons.verified_outlined,
+                        size: 16,
+                        color: LumenColors.positive,
+                      ),
+                      label: Text(l10n.foundationReadyBadge),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.sampleBalanceLabel,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      MoneyFormatter.formatBrl(
+                        balanceCents,
+                        hidden: hideCurrent,
+                        hiddenMask: l10n.privacyMaskedValue,
+                      ),
+                      style: LumenTypography.tabular(
+                        theme.textTheme.headlineLarge ?? const TextStyle(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.foundationSubtitle,
+                      style: theme.textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Chip(
-                  avatar: const Icon(
-                    Icons.verified_outlined,
-                    size: 16,
-                    color: LumenColors.positive,
-                  ),
-                  label: Text(l10n.foundationReadyBadge),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.sampleBalanceLabel,
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  MoneyFormatter.formatBrl(
-                    _sampleBalanceCents,
-                    hidden: hideValues,
-                    hiddenMask: l10n.privacyMaskedValue,
-                  ),
-                  style: LumenTypography.tabular(
-                    theme.textTheme.headlineLarge ?? const TextStyle(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.foundationSubtitle,
-                  style: theme.textTheme.bodySmall,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: 16),
           Wrap(

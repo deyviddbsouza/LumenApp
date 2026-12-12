@@ -10,3 +10,21 @@ final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
   }
   return Supabase.instance.client;
 });
+
+/// Provider de estado de autenticação
+final authStateChangesProvider = StreamProvider((ref) {
+  final client = ref.read(supabaseClientProvider);
+  if (client == null) {
+    return const Stream.empty();
+  }
+  return client.auth.onAuthStateChanged;
+});
+
+/// Provider do usuário atual
+final userProvider = FutureProvider((ref) {
+  final client = ref.read(supabaseClientProvider);
+  if (client == null) {
+    return Future.value(null);
+  }
+  return client.auth.getSession();
+});
