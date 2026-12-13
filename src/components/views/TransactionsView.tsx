@@ -132,9 +132,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="lumen-stagger space-y-4 sm:space-y-6">
       {/* Toolbar */}
-      <div className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-3.5 sm:p-4 shadow-2xs flex flex-col gap-3">
+      <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-3.5 sm:p-4 shadow-2xs flex flex-col gap-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
             <div className="relative w-full sm:max-w-xs">
@@ -273,20 +273,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
-        <div className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
+      <div className="lumen-stagger grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#475569]">Receitas no filtro</span>
           <span className="font-numbers text-sm font-bold text-emerald-700">
             {mask(formatBRL(totals.income, true))}
           </span>
         </div>
-        <div className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
+        <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#475569]">Despesas no filtro</span>
           <span className="font-numbers text-sm font-bold text-rose-700">
             {mask(formatBRL(-totals.expense))}
           </span>
         </div>
-        <div className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
+        <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#475569]">
             Balanço ({filtered.length} itens)
           </span>
@@ -297,7 +297,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Ledger: Card View on Mobile (< md), Adaptive Table on Tablet & Desktop (>= md) */}
-      <div className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden shadow-2xs">
+      <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden shadow-2xs">
         {filtered.length === 0 ? (
           <div className="py-12 sm:py-14 px-6 text-center">
             <p className="text-sm font-semibold text-[#1E293B]">

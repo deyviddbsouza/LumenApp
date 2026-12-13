@@ -94,7 +94,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="lumen-stagger space-y-6 sm:space-y-8">
       {/* Bank Accounts Section */}
       <section className="space-y-3.5 sm:space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -120,7 +120,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         </div>
 
         {state.accounts.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
+          <div className="lumen-card rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
             <Landmark className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#1E293B]">
               Nenhuma conta cadastrada
@@ -138,13 +138,13 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+          <div className="lumen-stagger grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
             {state.accounts.map((acc) => {
               const balanceCents = getAccountBalanceCents(acc, state.transactions);
               return (
                 <div
                   key={acc.id}
-                  className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4 shadow-2xs hover:border-[#0F172A]/45 transition-all"
+                  className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4 shadow-2xs hover:border-[#0F172A]/45 transition-all"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -237,7 +237,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         </div>
 
         {state.cards.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
+          <div className="lumen-card rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
             <CardIcon className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#1E293B]">
               Nenhum cartão de crédito cadastrado
@@ -255,7 +255,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+          <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
             {state.cards.map((card) => {
               const openInvoiceCents = getCardOpenInvoiceCents(card, state.transactions);
               const utilization = Math.min(
@@ -267,7 +267,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               return (
                 <div
                   key={card.id}
-                  className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden shadow-2xs"
+                  className="lumen-card rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden shadow-2xs"
                 >
                   {/* Visual Banking Brown Card Face */}
                   <div className="bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#78350F] text-white p-4 sm:p-5 flex items-start justify-between gap-3">
@@ -334,7 +334,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       </div>
                       <div className="h-2.5 w-full rounded-full bg-[#F1F5F9] overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all ${
+                          className={`lumen-progress-bar h-full rounded-full ${
                             utilization > 75 ? 'bg-amber-600' : 'bg-[#0F172A]'
                           }`}
                           style={{ width: `${utilization}%` }}
@@ -417,7 +417,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       </section>
 
       {/* Subscriptions Section */}
-      <section className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden shadow-2xs">
+      <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden shadow-2xs">
         <div className="p-4 sm:p-6 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div>
             <h2 className="text-[15px] font-bold text-[#334155]">

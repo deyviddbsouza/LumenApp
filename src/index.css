@@ -121,3 +121,70 @@
   transform-origin: bottom;
   animation: lumen-bar-grow 4.5s ease-in-out infinite;
 }
+
+/* --- Motion: animated cards --- */
+@keyframes lumen-card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Entrada suave com stagger entre irmãos (fill backwards libera o hover depois) */
+.lumen-stagger > * {
+  animation: lumen-card-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.lumen-stagger > *:nth-child(2) { animation-delay: 50ms; }
+.lumen-stagger > *:nth-child(3) { animation-delay: 100ms; }
+.lumen-stagger > *:nth-child(4) { animation-delay: 150ms; }
+.lumen-stagger > *:nth-child(5) { animation-delay: 200ms; }
+.lumen-stagger > *:nth-child(6) { animation-delay: 250ms; }
+.lumen-stagger > *:nth-child(7) { animation-delay: 300ms; }
+.lumen-stagger > *:nth-child(8) { animation-delay: 350ms; }
+.lumen-stagger > *:nth-child(n + 9) { animation-delay: 400ms; }
+
+/* Card principal: transição suave + elevação leve no hover (só mouse/trackpad) */
+.lumen-card {
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lumen-card:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 10px 24px -12px rgba(15, 23, 42, 0.18),
+      0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  }
+}
+
+/* Toque/clique em itens clicáveis dos cards */
+.lumen-press {
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.lumen-press:active {
+  transform: scale(0.99);
+}
+
+/* Barras de progresso: crescem ao aparecer e deslizam ao mudar de valor */
+@keyframes lumen-progress-in {
+  from { width: 0; }
+}
+.lumen-progress-bar {
+  animation: lumen-progress-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lumen-stagger > *,
+  .lumen-progress-bar {
+    animation: none !important;
+  }
+  .lumen-card,
+  .lumen-press,
+  .lumen-progress-bar {
+    transition: none !important;
+  }
+  .lumen-card:hover,
+  .lumen-press:active {
+    transform: none !important;
+  }
+}

@@ -32,6 +32,7 @@ import {
 import { formatBRL, formatMonthLabel } from '../../utils/formatters';
 import { QuickEntryBar } from '../QuickEntryBar';
 import { CategoryDonutChart } from '../CategoryDonutChart';
+import { useCountUp } from '../useCountUp';
 
 interface OverviewViewProps {
   user: AuthUser;
@@ -107,10 +108,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
 
+  const animatedBalanceCents = useCountUp(totalBalanceCents, {
+    enabled: !privacyHidden,
+    resetKey: selectedMonth,
+  });
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="lumen-stagger space-y-4 sm:space-y-6">
       {/* Balance hero, Mobills-inspired: month, big balance, income/expense */}
-      <section className="rounded-3xl bg-white px-5 py-6 sm:px-8 sm:py-8 shadow-sm shadow-slate-900/5">
+      <section className="lumen-card rounded-3xl bg-white px-5 py-6 sm:px-8 sm:py-8 shadow-sm shadow-slate-900/5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
@@ -164,7 +170,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <div className="mt-3 text-center">
           <p className="text-sm text-[#475569]">Saldo atual em contas</p>
           <p className="mt-1 font-numbers text-4xl sm:text-5xl font-bold tracking-tight text-[#0F172A]">
-            {mask(formatBRL(totalBalanceCents))}
+            <span className="sr-only">{mask(formatBRL(totalBalanceCents))}</span>
+            <span aria-hidden="true">
+              {mask(formatBRL(animatedBalanceCents))}
+            </span>
           </p>
           <button
             type="button"
@@ -184,7 +193,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenNewTransaction('income')}
-            className="flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-emerald-50 transition-colors cursor-pointer"
+            className="lumen-press flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-emerald-50 transition-colors cursor-pointer"
           >
             <span className="h-11 w-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
               <ArrowUp className="h-5 w-5" aria-hidden="true" />
@@ -199,7 +208,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenNewTransaction('expense')}
-            className="flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-rose-50 transition-colors cursor-pointer"
+            className="lumen-press flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-rose-50 transition-colors cursor-pointer"
           >
             <span className="h-11 w-11 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0">
               <ArrowDown className="h-5 w-5" aria-hidden="true" />
@@ -246,7 +255,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
           {state.accounts.length === 0 ? (
             <p className="text-sm text-[#475569] text-center py-2">
               Nenhuma conta cadastrada ainda.
@@ -258,7 +267,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   key={acc.id}
                   type="button"
                   onClick={() => onNavigate('accounts')}
-                  className="w-full flex items-center gap-3 py-3 text-left cursor-pointer"
+                  className="lumen-press w-full flex items-center gap-3 py-3 text-left cursor-pointer"
                 >
                   <span className="h-10 w-10 rounded-xl border border-amber-200 text-[#B45309] flex items-center justify-center shrink-0">
                     <Wallet className="h-5 w-5" aria-hidden="true" />
@@ -309,7 +318,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
           {state.cards.length === 0 ? (
             <div className="text-center py-3">
               <CardIcon className="h-8 w-8 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
@@ -324,7 +333,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   key={card.id}
                   type="button"
                   onClick={() => onNavigate('accounts')}
-                  className="w-full flex items-center gap-3 py-3 text-left cursor-pointer"
+                  className="lumen-press w-full flex items-center gap-3 py-3 text-left cursor-pointer"
                 >
                   <span className="h-10 w-10 rounded-xl border border-amber-200 text-[#B45309] flex items-center justify-center shrink-0">
                     <CardIcon className="h-5 w-5" aria-hidden="true" />
@@ -359,7 +368,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Onboarding Banner: automatically disappears when any account, card, or record is added */}
       {showOnboarding && (
-        <section className="relative rounded-xl border-2 border-[#0F172A]/30 bg-white p-4 sm:p-5 shadow-xs">
+        <section className="lumen-card relative rounded-xl border-2 border-[#0F172A]/30 bg-white p-4 sm:p-5 shadow-xs">
           <button
             type="button"
             onClick={() => setBannerDismissed(true)}
@@ -409,7 +418,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       />
 
       {/* Despesas por categoria */}
-      <section className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+      <section className="lumen-card rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
         <CategoryDonutChart
           transactions={monthTransactions}
           onAddExpense={() => onOpenNewTransaction('expense')}
@@ -433,7 +442,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
           {state.budgets.length === 0 ? (
             <div className="text-center py-3">
               <ReceiptText
@@ -472,7 +481,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     key={budget.id}
                     type="button"
                     onClick={() => onNavigate('budgets')}
-                    className="w-full text-left cursor-pointer"
+                    className="lumen-press w-full text-left cursor-pointer"
                   >
                     <span className="flex items-center justify-between gap-3 text-sm">
                       <span className="font-semibold text-[#0F172A] truncate">
@@ -496,7 +505,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </span>
                     <span className="mt-1.5 block h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
                       <span
-                        className={`block h-full rounded-full ${
+                        className={`lumen-progress-bar block h-full rounded-full ${
                           over ? 'bg-rose-500' : 'bg-amber-400'
                         }`}
                         style={{ width: `${Math.round(ratio * 100)}%` }}
@@ -520,7 +529,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {formatMonthLabel(selectedMonth)}
           </span>
         </div>
-        <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
           {monthIncomeCents === 0 && monthExpenseCents === 0 ? (
             <div className="text-center py-3">
               <Scale
@@ -572,7 +581,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </div>
                     <div className="mt-1.5 h-2.5 rounded-full bg-[#F1F5F9] overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${row.bar}`}
+                        className={`lumen-progress-bar h-full rounded-full ${row.bar}`}
                         style={{
                           width: `${Math.round((row.cents / max) * 100)}%`,
                         }}

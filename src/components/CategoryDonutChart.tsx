@@ -142,7 +142,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 onMouseEnter={() => setHoveredCat(slice.category)}
                 onMouseLeave={() => setHoveredCat(null)}
                 onClick={() => onSelectCategory?.(slice.category)}
-                className="w-full flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer text-left"
+                className="lumen-press w-full flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span

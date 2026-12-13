@@ -44,7 +44,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
     : undefined;
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-2xs">
+    <div className="lumen-card rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-2xs">
       <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0">

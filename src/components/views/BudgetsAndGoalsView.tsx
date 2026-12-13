@@ -50,9 +50,9 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="lumen-stagger space-y-6 sm:space-y-8">
       {/* Category Budgets */}
-      <section className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-2xs">
+      <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
           <div>
             <h2 className="text-[15px] font-bold text-[#334155]">
@@ -90,7 +90,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
             {state.budgets.map((bud) => {
               const spentCents = getBudgetSpentCents(
                 bud.category,
@@ -165,7 +165,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
                   <div className="h-2.5 w-full rounded-full bg-[#F1F5F9] overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all ${
+                      className={`lumen-progress-bar h-full rounded-full ${
                         isOver
                           ? 'bg-rose-600'
                           : isNear
@@ -204,7 +204,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
         </div>
 
         {state.goals.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
+          <div className="lumen-card rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
             <Target className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#1E293B]">
               Nenhuma meta financeira criada
@@ -222,7 +222,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
+          <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
             {state.goals.map((goal) => {
               const pct = Math.min(
                 100,
@@ -233,7 +233,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               return (
                 <div
                   key={goal.id}
-                  className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 shadow-2xs"
+                  className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5 shadow-2xs"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -286,7 +286,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
                     <div className="h-2.5 w-full rounded-full bg-[#F1F5F9] overflow-hidden">
                       <div
-                        className="h-full bg-[#0F172A] rounded-full transition-all"
+                        className="lumen-progress-bar h-full bg-[#0F172A] rounded-full"
                         style={{ width: `${pct}%` }}
                       />
                     </div>

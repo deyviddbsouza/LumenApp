@@ -420,9 +420,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="lumen-stagger space-y-4 sm:space-y-6">
       {/* Dominant Banking Brown Identity Hero */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#78350F] text-white p-4 sm:p-6 lg:p-7 shadow-lg shadow-[#0F172A]/15">
+      <section className="lumen-card rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#78350F] text-white p-4 sm:p-6 lg:p-7 shadow-lg shadow-[#0F172A]/15">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             <div
@@ -508,7 +508,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
             <div className="h-2 w-full rounded-full bg-white/15 overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#FCD34D] transition-all duration-300"
+                className="lumen-progress-bar h-full rounded-full bg-[#FCD34D]"
                 style={{ width: `${completeness}%` }}
               />
             </div>
@@ -1014,7 +1014,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Security & Account Management Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* Password Change */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
+        <section className="lumen-card rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
             <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -1126,7 +1126,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
 
         {/* Account Management & Removal */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
+        <section className="lumen-card rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
             <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
               <ShieldAlert className="h-4 w-4" aria-hidden="true" />
