@@ -78,6 +78,47 @@ export interface SyncResult {
 
 interface StoredUserRecord extends UserProfile {
   passwordHash: string;
+  sessionVersion?: number;
+}
+
+/** Erro com status HTTP, mapeado pelo middleware de erro do Express. */
+export class DbHttpError extends Error {
+  statusCode: number;
+  code?: string;
+  constructor(statusCode: number, message: string, code?: string) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+export function isProductionRuntime(): boolean {
+  return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+}
+
+/** Propaga erro do PostgREST em vez de responder sucesso silencioso. */
+function throwIfRestError(
+  error: { message?: string; code?: string } | null | undefined,
+  context: string
+): void {
+  if (!error) return;
+  const statusCode =
+    error.code === '23505' ? 409 : error.code === 'PGRST116' ? 404 : 500;
+  throw new DbHttpError(
+    statusCode,
+    `${context}: ${error.message ?? 'erro no Supabase REST'}`,
+    error.code
+  );
+}
+
+const SAFE_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** IDs interpolados em filtros .or() do PostgREST precisam ser seguros. */
+export function assertSafeId(id: string, label = 'identificador'): string {
+  if (!SAFE_ID_REGEX.test(id)) {
+    throw new DbHttpError(400, `${label} inválido.`);
+  }
+  return id;
 }
 
 interface LocalDatabaseFile {
@@ -191,20 +232,37 @@ export function createEmptyUserData(): UserFinancialData {
   };
 }
 
-export function hashPassword(password: string): string {
+function scryptAsync(
+  password: string,
+  salt: string,
+  keylen: number
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, (err, derived) => {
+      if (err) reject(err);
+      else resolve(derived);
+    });
+  });
+}
+
+/** Hash assíncrono (não bloqueia o event loop); formato salt:hash inalterado. */
+export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  const derived = (await scryptAsync(password, salt, 64)).toString('hex');
   return `${salt}:${derived}`;
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(
+  password: string,
+  storedHash: string
+): Promise<boolean> {
   if (!storedHash || typeof storedHash !== 'string') return false;
   const parts = storedHash.trim().split(':');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
   try {
     const [salt, keyHex] = parts;
     const keyBuf = Buffer.from(keyHex, 'hex');
-    const derivedBuf = crypto.scryptSync(password, salt, 64);
+    const derivedBuf = await scryptAsync(password, salt, 64);
     if (keyBuf.length !== derivedBuf.length) return false;
     return crypto.timingSafeEqual(keyBuf, derivedBuf);
   } catch {
@@ -338,6 +396,7 @@ class LumenDatabase {
   private supabaseRestReady = false;
   private localCache: LocalDatabaseFile | null = null;
   private userSessions = new Map<string, UserSupabaseSession>();
+  private sessionVersions = new Map<string, number>();
 
   async init(): Promise<void> {
     const cfg = getSupabaseRuntimeConfig();
@@ -389,7 +448,24 @@ class LumenDatabase {
               ssl:
                 candidate.host === 'localhost' || candidate.host === '127.0.0.1'
                   ? false
-                  : { rejectUnauthorized: false },
+                  : {
+                      // Verificação de certificado ligada por padrão.
+                      // SUPABASE_DB_CA_CERT: PEM da CA do Supabase (se a
+                      // cadeia pública não bastar). Só desative com
+                      // SUPABASE_DB_SSL_REJECT_UNAUTHORIZED=false em
+                      // ambiente controlado — isso abre espaço p/ MITM.
+                      rejectUnauthorized:
+                        process.env.SUPABASE_DB_SSL_REJECT_UNAUTHORIZED !==
+                        'false',
+                      ...(process.env.SUPABASE_DB_CA_CERT
+                        ? {
+                            ca: process.env.SUPABASE_DB_CA_CERT.replace(
+                              /\\n/g,
+                              '\n'
+                            ),
+                          }
+                        : {}),
+                    },
               max: process.env.VERCEL ? 3 : 10,
               connectionTimeoutMillis: process.env.VERCEL ? 4500 : 6000,
             });
@@ -451,6 +527,15 @@ class LumenDatabase {
 
     if (cfg.url && cfg.publishableKey) {
       console.log('[Lumen DB] External Auth configured via environment variables.');
+    }
+
+    if (isProductionRuntime()) {
+      // Em produção, nunca degradar para arquivo efêmero (/tmp): o
+      // middleware responde 503 até Postgres/REST voltarem.
+      console.error(
+        '[Lumen DB] Postgres e REST indisponíveis em produção; API responderá 503.'
+      );
+      return;
     }
 
     this.loadLocal();
@@ -561,6 +646,11 @@ class LumenDatabase {
 
   isSupabaseActive(): boolean {
     return this.isPostgresActive() || this.isSupabaseRestActive();
+  }
+
+  /** true quando em produção sem Postgres nem REST (não usar /tmp). */
+  isStorageUnavailableInProduction(): boolean {
+    return isProductionRuntime() && !this.isSupabaseActive();
   }
 
   getProvider(): DatabaseProvider {
@@ -812,7 +902,7 @@ class LumenDatabase {
     synced += 1;
 
     if (data.accounts.length > 0) {
-      await client.from('lumen_accounts').upsert(
+      const { error: syncErr_lumen_accounts } = await client.from('lumen_accounts').upsert(
         data.accounts.map((a) => ({
           id: a.id,
           user_id: user.id,
@@ -824,10 +914,11 @@ class LumenDatabase {
           updated_at: nowIso,
         }))
       );
+      throwIfRestError(syncErr_lumen_accounts, 'Erro ao sincronizar lumen_accounts');
       synced += data.accounts.length;
     }
     if (data.cards.length > 0) {
-      await client.from('lumen_credit_cards').upsert(
+      const { error: syncErr_lumen_credit_cards } = await client.from('lumen_credit_cards').upsert(
         data.cards.map((c) => ({
           id: c.id,
           user_id: user.id,
@@ -841,10 +932,11 @@ class LumenDatabase {
           updated_at: nowIso,
         }))
       );
+      throwIfRestError(syncErr_lumen_credit_cards, 'Erro ao sincronizar lumen_credit_cards');
       synced += data.cards.length;
     }
     if (data.transactions.length > 0) {
-      await client.from('lumen_transactions').upsert(
+      const { error: syncErr_lumen_transactions } = await client.from('lumen_transactions').upsert(
         data.transactions.map((t) => ({
           id: t.id,
           user_id: user.id,
@@ -864,10 +956,11 @@ class LumenDatabase {
           updated_at: nowIso,
         }))
       );
+      throwIfRestError(syncErr_lumen_transactions, 'Erro ao sincronizar lumen_transactions');
       synced += data.transactions.length;
     }
     if (data.subscriptions.length > 0) {
-      await client.from('lumen_subscriptions').upsert(
+      const { error: syncErr_lumen_subscriptions } = await client.from('lumen_subscriptions').upsert(
         data.subscriptions.map((s) => ({
           id: s.id,
           user_id: user.id,
@@ -882,10 +975,11 @@ class LumenDatabase {
           updated_at: nowIso,
         }))
       );
+      throwIfRestError(syncErr_lumen_subscriptions, 'Erro ao sincronizar lumen_subscriptions');
       synced += data.subscriptions.length;
     }
     if (data.budgets.length > 0) {
-      await client.from('lumen_budgets').upsert(
+      const { error: syncErr_lumen_budgets } = await client.from('lumen_budgets').upsert(
         data.budgets.map((b) => ({
           id: b.id,
           user_id: user.id,
@@ -894,10 +988,11 @@ class LumenDatabase {
           updated_at: nowIso,
         }))
       );
+      throwIfRestError(syncErr_lumen_budgets, 'Erro ao sincronizar lumen_budgets');
       synced += data.budgets.length;
     }
     if (data.goals.length > 0) {
-      await client.from('lumen_goals').upsert(
+      const { error: syncErr_lumen_goals } = await client.from('lumen_goals').upsert(
         data.goals.map((g) => ({
           id: g.id,
           user_id: user.id,
@@ -909,6 +1004,7 @@ class LumenDatabase {
           updated_at: nowIso,
         }))
       );
+      throwIfRestError(syncErr_lumen_goals, 'Erro ao sincronizar lumen_goals');
       synced += data.goals.length;
     }
 
@@ -1238,6 +1334,11 @@ class LumenDatabase {
 
   private loadLocal(): LocalDatabaseFile {
     if (this.localCache) return this.localCache;
+    if (isProductionRuntime()) {
+      // Espelho em memória apenas; nunca ler/gravar arquivo efêmero.
+      this.localCache = { users: {}, dataByUser: {} };
+      return this.localCache;
+    }
     const loaded = this.readLocalFileIfExists();
     if (loaded) {
       this.localCache = loaded;
@@ -1248,7 +1349,7 @@ class LumenDatabase {
   }
 
   private saveLocal(): void {
-    if (!this.localCache) return;
+    if (!this.localCache || isProductionRuntime()) return;
     try {
       fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(this.localCache, null, 2), 'utf8');
     } catch (err) {
@@ -1282,9 +1383,10 @@ class LumenDatabase {
         .select(
           'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
         )
-        .ilike('email', normalized)
+        .eq('email', normalized)
         .limit(1);
-      if (!error && data && data.length > 0) {
+      throwIfRestError(error, 'Erro ao buscar usuário por e-mail');
+      if (data && data.length > 0) {
         const r = data[0] as Record<string, unknown>;
         return {
           ...mapRowToProfile(r),
@@ -1325,7 +1427,8 @@ class LumenDatabase {
         )
         .eq('id', userId)
         .limit(1);
-      if (!error && data && data.length > 0) {
+      throwIfRestError(error, 'Erro ao buscar usuário');
+      if (data && data.length > 0) {
         return mapRowToProfile(data[0] as Record<string, unknown>);
       }
       return null;
@@ -1360,7 +1463,8 @@ class LumenDatabase {
         )
         .eq('id', userId)
         .limit(1);
-      if (!error && data && data.length > 0) {
+      throwIfRestError(error, 'Erro ao buscar usuário');
+      if (data && data.length > 0) {
         const r = data[0] as Record<string, unknown>;
         return {
           ...mapRowToProfile(r),
@@ -1601,8 +1705,9 @@ class LumenDatabase {
         .select(
           'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
         )
-        .single();
-      if (error || !data) return null;
+        .maybeSingle();
+      throwIfRestError(error, 'Erro ao atualizar perfil');
+      if (!data) return null;
       const updated = mapRowToProfile(data as Record<string, unknown>);
       await this.syncAuthProfileForUser(updated);
       return updated;
@@ -1611,6 +1716,12 @@ class LumenDatabase {
     const db = this.loadLocal();
     const u = db.users[userId];
     if (!u) return null;
+    const emailOwner = Object.values(db.users).find(
+      (other) => other.id !== userId && other.email.toLowerCase() === nextEmail
+    );
+    if (emailOwner) {
+      throw new DbHttpError(409, 'Este e-mail já está em uso por outra conta.', '23505');
+    }
     u.name = nextName;
     u.email = nextEmail;
     u.avatarColor = nextColor;
@@ -1647,14 +1758,16 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      const { error } = await this.supabaseAdmin
+      const { data, error } = await this.supabaseAdmin
         .from('lumen_users')
         .update({
           password_hash: newPasswordHash,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', userId);
-      if (error) return false;
+        .eq('id', userId)
+        .select('id');
+      throwIfRestError(error, 'Erro ao atualizar senha');
+      if (!data || data.length === 0) return false;
       const profile = await this.findUserById(userId);
       if (profile && plainPasswordForAuthSync) {
         await this.syncAuthProfileForUser(profile, plainPasswordForAuthSync);
@@ -1672,6 +1785,74 @@ class LumenDatabase {
       await this.syncAuthProfileForUser(toPublicProfile(u), plainPasswordForAuthSync);
     }
     return true;
+  }
+
+
+  /**
+   * Versão de sessão do usuário (claim `ver` do token). Incrementar
+   * invalida todos os tokens emitidos antes (logout/troca de senha/e-mail).
+   * Persistida em lumen_users.session_version quando a coluna existe;
+   * fallback em memória por instância se a coluna ainda não foi criada
+   * (ex.: modo REST sem bootstrap de schema).
+   */
+  async getSessionVersion(userId: string): Promise<number> {
+    const memoryVersion = this.sessionVersions.get(userId) ?? 0;
+    try {
+      if (this.isPostgresActive() && this.pool) {
+        const res = await this.pool.query(
+          `SELECT session_version FROM public.lumen_users WHERE id = $1 LIMIT 1`,
+          [userId]
+        );
+        if (res.rows.length === 0) return memoryVersion;
+        return Math.max(memoryVersion, Number(res.rows[0].session_version ?? 0));
+      }
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const { data, error } = await this.supabaseAdmin
+          .from('lumen_users')
+          .select('session_version')
+          .eq('id', userId)
+          .limit(1);
+        if (error || !data || data.length === 0) return memoryVersion;
+        return Math.max(
+          memoryVersion,
+          Number((data[0] as Record<string, unknown>).session_version ?? 0)
+        );
+      }
+    } catch {
+      return memoryVersion;
+    }
+    const db = this.loadLocal();
+    return Math.max(memoryVersion, db.users[userId]?.sessionVersion ?? 0);
+  }
+
+  async bumpSessionVersion(userId: string): Promise<number> {
+    const next = (await this.getSessionVersion(userId)) + 1;
+    this.sessionVersions.set(userId, next);
+    try {
+      if (this.isPostgresActive() && this.pool) {
+        await this.pool.query(
+          `UPDATE public.lumen_users SET session_version = $1, updated_at = NOW() WHERE id = $2`,
+          [next, userId]
+        );
+      } else if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        await this.supabaseAdmin
+          .from('lumen_users')
+          .update({ session_version: next, updated_at: new Date().toISOString() })
+          .eq('id', userId);
+      } else {
+        const db = this.loadLocal();
+        if (db.users[userId]) {
+          db.users[userId].sessionVersion = next;
+          this.saveLocal();
+        }
+      }
+    } catch (err) {
+      console.log(
+        '[Lumen DB] Session version persist notice:',
+        err instanceof Error ? err.message : String(err)
+      );
+    }
+    return next;
   }
 
   async deleteUserAccount(userId: string): Promise<void> {
@@ -1699,15 +1880,25 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await Promise.all([
-        this.supabaseAdmin.from('lumen_transactions').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_subscriptions').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_budgets').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_goals').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_credit_cards').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_accounts').delete().eq('user_id', userId),
-      ]);
-      await this.supabaseAdmin.from('lumen_users').delete().eq('id', userId);
+      for (const table of [
+        'lumen_transactions',
+        'lumen_subscriptions',
+        'lumen_budgets',
+        'lumen_goals',
+        'lumen_credit_cards',
+        'lumen_accounts',
+      ]) {
+        const { error } = await this.supabaseAdmin
+          .from(table)
+          .delete()
+          .eq('user_id', userId);
+        throwIfRestError(error, `Erro ao excluir dados de ${table}`);
+      }
+      const { error: userDeleteErr } = await this.supabaseAdmin
+        .from('lumen_users')
+        .delete()
+        .eq('id', userId);
+      throwIfRestError(userDeleteErr, 'Erro ao excluir usuário');
       await this.deleteAuthAdminUser(userId);
       this.clearUserSupabaseSession(userId);
       return;
@@ -1821,53 +2012,83 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      const [accRes, cardRes, txRes, subRes, budRes, goalRes] = await Promise.all([
-        this.supabaseAdmin
-          .from('lumen_accounts')
-          .select('id, name, institution, kind, initial_balance_cents, yield_label')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: true }),
-        this.supabaseAdmin
-          .from('lumen_credit_cards')
-          .select('id, name, issuer, last_four, limit_cents, closing_day, due_day, network')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: true }),
-        this.supabaseAdmin
-          .from('lumen_transactions')
-          .select(
-            'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes'
-          )
-          .eq('user_id', userId)
-          .order('date', { ascending: false }),
-        this.supabaseAdmin
-          .from('lumen_subscriptions')
-          .select(
-            'id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status'
-          )
-          .eq('user_id', userId)
-          .order('created_at', { ascending: true }),
-        this.supabaseAdmin
-          .from('lumen_budgets')
-          .select('id, category, limit_cents')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: true }),
-        this.supabaseAdmin
-          .from('lumen_goals')
-          .select('id, title, target_cents, current_cents, monthly_target_cents, target_date')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: true }),
-      ]);
+      const admin = this.supabaseAdmin;
+      // Pagina com .range() (PostgREST corta em 1.000 linhas) e propaga
+      // erros em vez de devolver listas vazias silenciosamente.
+      const fetchAll = async (
+        table: string,
+        columns: string,
+        orderColumn: string,
+        ascending: boolean
+      ): Promise<Array<Record<string, unknown>>> => {
+        const pageSize = 1000;
+        const rows: Array<Record<string, unknown>> = [];
+        for (let from = 0; ; from += pageSize) {
+          const { data, error } = await admin
+            .from(table)
+            .select(columns)
+            .eq('user_id', userId)
+            .order(orderColumn, { ascending })
+            .order('id', { ascending: true })
+            .range(from, from + pageSize - 1);
+          throwIfRestError(error, `Erro ao carregar ${table}`);
+          const page = (data ?? []) as unknown as Array<Record<string, unknown>>;
+          rows.push(...page);
+          if (page.length < pageSize) break;
+        }
+        return rows;
+      };
+
+      const [accRows, cardRows, txRows, subRows, budRows, goalRows] =
+        await Promise.all([
+          fetchAll(
+            'lumen_accounts',
+            'id, name, institution, kind, initial_balance_cents, yield_label',
+            'created_at',
+            true
+          ),
+          fetchAll(
+            'lumen_credit_cards',
+            'id, name, issuer, last_four, limit_cents, closing_day, due_day, network',
+            'created_at',
+            true
+          ),
+          fetchAll(
+            'lumen_transactions',
+            'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes',
+            'date',
+            false
+          ),
+          fetchAll(
+            'lumen_subscriptions',
+            'id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status',
+            'created_at',
+            true
+          ),
+          fetchAll(
+            'lumen_budgets',
+            'id, category, limit_cents',
+            'created_at',
+            true
+          ),
+          fetchAll(
+            'lumen_goals',
+            'id, title, target_cents, current_cents, monthly_target_cents, target_date',
+            'created_at',
+            true
+          ),
+        ]);
 
       return {
-        accounts: (accRes.data ?? []).map((r) => ({
+        accounts: accRows.map((r) => ({
           id: String(r.id),
           name: String(r.name),
           institution: String(r.institution),
-          kind: r.kind,
+          kind: r.kind as Account['kind'],
           initialBalanceCents: Number(r.initial_balance_cents),
           yieldLabel: r.yield_label ? String(r.yield_label) : undefined,
         })),
-        cards: (cardRes.data ?? []).map((r) => ({
+        cards: cardRows.map((r) => ({
           id: String(r.id),
           name: String(r.name),
           issuer: String(r.issuer),
@@ -1875,19 +2096,19 @@ class LumenDatabase {
           limitCents: Number(r.limit_cents),
           closingDay: Number(r.closing_day),
           dueDay: Number(r.due_day),
-          network: r.network,
+          network: r.network as CreditCard['network'],
         })),
-        transactions: (txRes.data ?? []).map((r) => ({
+        transactions: txRows.map((r) => ({
           id: String(r.id),
           title: String(r.title),
           amountCents: Number(r.amount_cents),
-          type: r.type,
+          type: r.type as Transaction['type'],
           category: String(r.category),
           accountId: String(r.account_id),
           targetAccountId: r.target_account_id ? String(r.target_account_id) : undefined,
           cardId: r.card_id ? String(r.card_id) : undefined,
           date: String(r.date),
-          status: r.status,
+          status: r.status as Transaction['status'],
           isRecurring: Boolean(r.is_recurring),
           installmentCurrent:
             r.installment_current !== null && r.installment_current !== undefined
@@ -1899,23 +2120,23 @@ class LumenDatabase {
               : undefined,
           notes: r.notes ? String(r.notes) : undefined,
         })),
-        subscriptions: (subRes.data ?? []).map((r) => ({
+        subscriptions: subRows.map((r) => ({
           id: String(r.id),
           name: String(r.name),
           category: String(r.category),
           amountCents: Number(r.amount_cents),
-          billingCycle: r.billing_cycle,
+          billingCycle: r.billing_cycle as Subscription['billingCycle'],
           nextBillingDate: String(r.next_billing_date),
           cardId: r.card_id ? String(r.card_id) : undefined,
           accountId: r.account_id ? String(r.account_id) : undefined,
-          status: r.status,
+          status: r.status as Subscription['status'],
         })),
-        budgets: (budRes.data ?? []).map((r) => ({
+        budgets: budRows.map((r) => ({
           id: String(r.id),
           category: String(r.category),
           limitCents: Number(r.limit_cents),
         })),
-        goals: (goalRes.data ?? []).map((r) => ({
+        goals: goalRows.map((r) => ({
           id: String(r.id),
           title: String(r.title),
           targetCents: Number(r.target_cents),
@@ -1942,7 +2163,7 @@ class LumenDatabase {
   ): Promise<Account> {
     if (this.isPostgresActive() && this.pool) {
       if (isEdit) {
-        await this.pool.query(
+        const res = await this.pool.query(
           `UPDATE public.lumen_accounts
            SET name = $1, institution = $2, kind = $3, initial_balance_cents = $4, yield_label = $5, updated_at = NOW()
            WHERE id = $6 AND user_id = $7`,
@@ -1956,6 +2177,9 @@ class LumenDatabase {
             userId,
           ]
         );
+        if ((res.rowCount ?? 0) === 0) {
+          throw new DbHttpError(404, 'Conta não encontrada.');
+        }
       } else {
         await this.pool.query(
           `INSERT INTO public.lumen_accounts (id, user_id, name, institution, kind, initial_balance_cents, yield_label, updated_at)
@@ -1986,19 +2210,30 @@ class LumenDatabase {
         updated_at: new Date().toISOString(),
       };
       if (isEdit) {
-        await this.supabaseAdmin
+        const { data, error } = await this.supabaseAdmin
           .from('lumen_accounts')
           .update(payload)
           .eq('id', account.id)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('id');
+        throwIfRestError(error, 'Erro ao atualizar conta');
+        if (!data || data.length === 0) {
+          throw new DbHttpError(404, 'Conta não encontrada.');
+        }
       } else {
-        await this.supabaseAdmin.from('lumen_accounts').insert(payload);
+        const { error } = await this.supabaseAdmin
+          .from('lumen_accounts')
+          .insert(payload);
+        throwIfRestError(error, 'Erro ao criar conta');
       }
       return account;
     }
 
     const data = await this.getUserData(userId);
     if (isEdit) {
+      if (!data.accounts.some((a) => a.id === account.id)) {
+        throw new DbHttpError(404, 'Conta não encontrada.');
+      }
       data.accounts = data.accounts.map((a) => (a.id === account.id ? account : a));
     } else {
       data.accounts.push(account);
@@ -2009,38 +2244,53 @@ class LumenDatabase {
   }
 
   async deleteAccount(userId: string, accountId: string): Promise<void> {
+    assertSafeId(accountId, 'Conta');
     if (this.isPostgresActive() && this.pool) {
-      await this.pool.query(
-        `DELETE FROM public.lumen_accounts WHERE id = $1 AND user_id = $2`,
-        [accountId, userId]
-      );
-      await this.pool.query(
-        `DELETE FROM public.lumen_transactions WHERE user_id = $1 AND (account_id = $2 OR target_account_id = $2)`,
-        [userId, accountId]
-      );
-      await this.pool.query(
-        `UPDATE public.lumen_subscriptions SET account_id = NULL, updated_at = NOW() WHERE user_id = $1 AND account_id = $2`,
-        [userId, accountId]
-      );
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `DELETE FROM public.lumen_transactions WHERE user_id = $1 AND (account_id = $2 OR target_account_id = $2)`,
+          [userId, accountId]
+        );
+        await client.query(
+          `UPDATE public.lumen_subscriptions SET account_id = NULL, updated_at = NOW() WHERE user_id = $1 AND account_id = $2`,
+          [userId, accountId]
+        );
+        await client.query(
+          `DELETE FROM public.lumen_accounts WHERE id = $1 AND user_id = $2`,
+          [accountId, userId]
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
       return;
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await this.supabaseAdmin
-        .from('lumen_accounts')
-        .delete()
-        .eq('id', accountId)
-        .eq('user_id', userId);
-      await this.supabaseAdmin
+      // Sem transação no PostgREST: ordem segura + erro propagado em cada passo.
+      const txDelete = await this.supabaseAdmin
         .from('lumen_transactions')
         .delete()
         .eq('user_id', userId)
         .or(`account_id.eq.${accountId},target_account_id.eq.${accountId}`);
-      await this.supabaseAdmin
+      throwIfRestError(txDelete.error, 'Erro ao excluir transações da conta');
+      const subUpdate = await this.supabaseAdmin
         .from('lumen_subscriptions')
         .update({ account_id: null, updated_at: new Date().toISOString() })
         .eq('user_id', userId)
         .eq('account_id', accountId);
+      throwIfRestError(subUpdate.error, 'Erro ao desvincular assinaturas');
+      const accDelete = await this.supabaseAdmin
+        .from('lumen_accounts')
+        .delete()
+        .eq('id', accountId)
+        .eq('user_id', userId);
+      throwIfRestError(accDelete.error, 'Erro ao excluir conta');
       return;
     }
 
@@ -2068,7 +2318,7 @@ class LumenDatabase {
   ): Promise<CreditCard> {
     if (this.isPostgresActive() && this.pool) {
       if (isEdit) {
-        await this.pool.query(
+        const res = await this.pool.query(
           `UPDATE public.lumen_credit_cards
            SET name = $1, issuer = $2, last_four = $3, limit_cents = $4, closing_day = $5, due_day = $6, network = $7, updated_at = NOW()
            WHERE id = $8 AND user_id = $9`,
@@ -2084,6 +2334,9 @@ class LumenDatabase {
             userId,
           ]
         );
+        if ((res.rowCount ?? 0) === 0) {
+          throw new DbHttpError(404, 'Cartão não encontrado.');
+        }
       } else {
         await this.pool.query(
           `INSERT INTO public.lumen_credit_cards (id, user_id, name, issuer, last_four, limit_cents, closing_day, due_day, network, updated_at)
@@ -2118,19 +2371,30 @@ class LumenDatabase {
         updated_at: new Date().toISOString(),
       };
       if (isEdit) {
-        await this.supabaseAdmin
+        const { data, error } = await this.supabaseAdmin
           .from('lumen_credit_cards')
           .update(payload)
           .eq('id', card.id)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('id');
+        throwIfRestError(error, 'Erro ao atualizar cartão');
+        if (!data || data.length === 0) {
+          throw new DbHttpError(404, 'Cartão não encontrado.');
+        }
       } else {
-        await this.supabaseAdmin.from('lumen_credit_cards').insert(payload);
+        const { error } = await this.supabaseAdmin
+          .from('lumen_credit_cards')
+          .insert(payload);
+        throwIfRestError(error, 'Erro ao criar cartão');
       }
       return card;
     }
 
     const data = await this.getUserData(userId);
     if (isEdit) {
+      if (!data.cards.some((c) => c.id === card.id)) {
+        throw new DbHttpError(404, 'Cartão não encontrado.');
+      }
       data.cards = data.cards.map((c) => (c.id === card.id ? card : c));
     } else {
       data.cards.push(card);
@@ -2141,38 +2405,52 @@ class LumenDatabase {
   }
 
   async deleteCard(userId: string, cardId: string): Promise<void> {
+    assertSafeId(cardId, 'Cartão');
     if (this.isPostgresActive() && this.pool) {
-      await this.pool.query(
-        `DELETE FROM public.lumen_credit_cards WHERE id = $1 AND user_id = $2`,
-        [cardId, userId]
-      );
-      await this.pool.query(
-        `DELETE FROM public.lumen_transactions WHERE user_id = $1 AND card_id = $2`,
-        [userId, cardId]
-      );
-      await this.pool.query(
-        `UPDATE public.lumen_subscriptions SET card_id = NULL, updated_at = NOW() WHERE user_id = $1 AND card_id = $2`,
-        [userId, cardId]
-      );
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `DELETE FROM public.lumen_transactions WHERE user_id = $1 AND card_id = $2`,
+          [userId, cardId]
+        );
+        await client.query(
+          `UPDATE public.lumen_subscriptions SET card_id = NULL, updated_at = NOW() WHERE user_id = $1 AND card_id = $2`,
+          [userId, cardId]
+        );
+        await client.query(
+          `DELETE FROM public.lumen_credit_cards WHERE id = $1 AND user_id = $2`,
+          [cardId, userId]
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
       return;
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await this.supabaseAdmin
-        .from('lumen_credit_cards')
-        .delete()
-        .eq('id', cardId)
-        .eq('user_id', userId);
-      await this.supabaseAdmin
+      const txDelete = await this.supabaseAdmin
         .from('lumen_transactions')
         .delete()
         .eq('user_id', userId)
         .eq('card_id', cardId);
-      await this.supabaseAdmin
+      throwIfRestError(txDelete.error, 'Erro ao excluir transações do cartão');
+      const subUpdate = await this.supabaseAdmin
         .from('lumen_subscriptions')
         .update({ card_id: null, updated_at: new Date().toISOString() })
         .eq('user_id', userId)
         .eq('card_id', cardId);
+      throwIfRestError(subUpdate.error, 'Erro ao desvincular assinaturas');
+      const cardDelete = await this.supabaseAdmin
+        .from('lumen_credit_cards')
+        .delete()
+        .eq('id', cardId)
+        .eq('user_id', userId);
+      throwIfRestError(cardDelete.error, 'Erro ao excluir cartão');
       return;
     }
 
@@ -2190,20 +2468,77 @@ class LumenDatabase {
     }
   }
 
+  /**
+   * Paga a fatura de forma idempotente: só transiciona despesas pending
+   * com data até hoje (parcelas futuras ficam de fora) e só insere o
+   * pagamento se houve transição — clique duplo não paga duas vezes.
+   */
   async payCardInvoice(
     userId: string,
     cardId: string,
-    paymentTx: Transaction
-  ): Promise<void> {
+    accountId: string,
+    todayISO: string
+  ): Promise<Transaction> {
+    assertSafeId(cardId, 'Cartão');
+    assertSafeId(accountId, 'Conta');
+    const buildPayment = (card: CreditCard, amountCents: number): Transaction => ({
+      id: `tx_${crypto.randomUUID()}`,
+      title: `Pagamento Fatura ${card.issuer} ${card.name}`,
+      amountCents,
+      type: 'expense',
+      category: 'Cartão de Crédito',
+      accountId,
+      date: todayISO,
+      status: 'paid',
+    });
+
     if (this.isPostgresActive() && this.pool) {
       const client = await this.pool.connect();
       try {
         await client.query('BEGIN');
-        await client.query(
+        const cardRes = await client.query(
+          `SELECT id, name, issuer, last_four, limit_cents, closing_day, due_day, network
+           FROM public.lumen_credit_cards WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+          [cardId, userId]
+        );
+        if (cardRes.rows.length === 0) {
+          throw new DbHttpError(404, 'Cartão não encontrado.');
+        }
+        const accRes = await client.query(
+          `SELECT id FROM public.lumen_accounts WHERE id = $1 AND user_id = $2`,
+          [accountId, userId]
+        );
+        if (accRes.rows.length === 0) {
+          throw new DbHttpError(404, 'Conta pagadora não encontrada.');
+        }
+        const transitioned = await client.query(
           `UPDATE public.lumen_transactions
            SET status = 'paid', updated_at = NOW()
-           WHERE user_id = $1 AND card_id = $2 AND type = 'expense' AND status = 'pending'`,
-          [userId, cardId]
+           WHERE user_id = $1 AND card_id = $2 AND type = 'expense'
+             AND status = 'pending' AND date <= $3
+           RETURNING amount_cents`,
+          [userId, cardId, todayISO]
+        );
+        if (transitioned.rows.length === 0) {
+          throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
+        }
+        const openAmount = transitioned.rows.reduce(
+          (sum, r) => sum + Number(r.amount_cents),
+          0
+        );
+        const r = cardRes.rows[0];
+        const paymentTx = buildPayment(
+          {
+            id: String(r.id),
+            name: String(r.name),
+            issuer: String(r.issuer),
+            lastFour: String(r.last_four),
+            limitCents: Number(r.limit_cents),
+            closingDay: Number(r.closing_day),
+            dueDay: Number(r.due_day),
+            network: r.network,
+          },
+          openAmount
         );
         await client.query(
           `INSERT INTO public.lumen_transactions (id, user_id, title, amount_cents, type, category, account_id, date, status, is_recurring, updated_at)
@@ -2221,25 +2556,72 @@ class LumenDatabase {
           ]
         );
         await client.query('COMMIT');
+        return paymentTx;
       } catch (err) {
         await client.query('ROLLBACK');
         throw err;
       } finally {
         client.release();
       }
-      return;
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const admin = this.supabaseAdmin;
+      const cardRes = await admin
+        .from('lumen_credit_cards')
+        .select('id, name, issuer, last_four, limit_cents, closing_day, due_day, network')
+        .eq('id', cardId)
+        .eq('user_id', userId)
+        .limit(1);
+      throwIfRestError(cardRes.error, 'Erro ao buscar cartão');
+      if (!cardRes.data || cardRes.data.length === 0) {
+        throw new DbHttpError(404, 'Cartão não encontrado.');
+      }
+      const accRes = await admin
+        .from('lumen_accounts')
+        .select('id')
+        .eq('id', accountId)
+        .eq('user_id', userId)
+        .limit(1);
+      throwIfRestError(accRes.error, 'Erro ao buscar conta pagadora');
+      if (!accRes.data || accRes.data.length === 0) {
+        throw new DbHttpError(404, 'Conta pagadora não encontrada.');
+      }
       const nowIso = new Date().toISOString();
-      await this.supabaseAdmin
+      // Transição condicional pending->paid: só as linhas retornadas
+      // foram pagas por ESTA requisição (idempotência sem transação).
+      const transitioned = await admin
         .from('lumen_transactions')
         .update({ status: 'paid', updated_at: nowIso })
         .eq('user_id', userId)
         .eq('card_id', cardId)
         .eq('type', 'expense')
-        .eq('status', 'pending');
-      await this.supabaseAdmin.from('lumen_transactions').insert({
+        .eq('status', 'pending')
+        .lte('date', todayISO)
+        .select('id, amount_cents');
+      throwIfRestError(transitioned.error, 'Erro ao baixar fatura');
+      if (!transitioned.data || transitioned.data.length === 0) {
+        throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
+      }
+      const openAmount = transitioned.data.reduce(
+        (sum, r) => sum + Number(r.amount_cents),
+        0
+      );
+      const r = cardRes.data[0] as Record<string, unknown>;
+      const paymentTx = buildPayment(
+        {
+          id: String(r.id),
+          name: String(r.name),
+          issuer: String(r.issuer),
+          lastFour: String(r.last_four),
+          limitCents: Number(r.limit_cents),
+          closingDay: Number(r.closing_day),
+          dueDay: Number(r.due_day),
+          network: r.network as CreditCard['network'],
+        },
+        openAmount
+      );
+      const insertRes = await admin.from('lumen_transactions').insert({
         id: paymentTx.id,
         user_id: userId,
         title: paymentTx.title,
@@ -2252,23 +2634,75 @@ class LumenDatabase {
         is_recurring: false,
         updated_at: nowIso,
       });
-      return;
+      if (insertRes.error) {
+        // Compensação: devolve as linhas baixadas para pending.
+        await admin
+          .from('lumen_transactions')
+          .update({ status: 'pending', updated_at: new Date().toISOString() })
+          .in(
+            'id',
+            transitioned.data.map((row) => String(row.id))
+          )
+          .eq('user_id', userId);
+        throwIfRestError(insertRes.error, 'Erro ao registrar pagamento da fatura');
+      }
+      return paymentTx;
     }
 
     const data = await this.getUserData(userId);
+    const card = data.cards.find((c) => c.id === cardId);
+    if (!card) throw new DbHttpError(404, 'Cartão não encontrado.');
+    if (!data.accounts.some((a) => a.id === accountId)) {
+      throw new DbHttpError(404, 'Conta pagadora não encontrada.');
+    }
+    const due = data.transactions.filter(
+      (t) =>
+        t.cardId === cardId &&
+        t.type === 'expense' &&
+        t.status === 'pending' &&
+        t.date <= todayISO
+    );
+    if (due.length === 0) {
+      throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
+    }
+    const dueIds = new Set(due.map((t) => t.id));
+    const paymentTx = buildPayment(
+      card,
+      due.reduce((sum, t) => sum + t.amountCents, 0)
+    );
     data.transactions = [
       paymentTx,
       ...data.transactions.map((t) =>
-        t.cardId === cardId && t.type === 'expense' && t.status === 'pending'
-          ? { ...t, status: 'paid' as const }
-          : t
+        dueIds.has(t.id) ? { ...t, status: 'paid' as const } : t
       ),
     ];
     this.saveLocal();
     await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return paymentTx;
   }
 
   /* ---------------- TRANSACTIONS ---------------- */
+  private transactionPayload(userId: string, tx: Transaction) {
+    return {
+      id: tx.id,
+      user_id: userId,
+      title: tx.title,
+      amount_cents: tx.amountCents,
+      type: tx.type,
+      category: tx.category,
+      account_id: tx.accountId,
+      target_account_id: tx.targetAccountId ?? null,
+      card_id: tx.cardId ?? null,
+      date: tx.date,
+      status: tx.status,
+      is_recurring: Boolean(tx.isRecurring),
+      installment_current: tx.installmentCurrent ?? null,
+      installment_total: tx.installmentTotal ?? null,
+      notes: tx.notes ?? null,
+      updated_at: new Date().toISOString(),
+    };
+  }
+
   async upsertTransaction(
     userId: string,
     tx: Transaction,
@@ -2276,7 +2710,7 @@ class LumenDatabase {
   ): Promise<Transaction> {
     if (this.isPostgresActive() && this.pool) {
       if (isEdit) {
-        await this.pool.query(
+        const res = await this.pool.query(
           `UPDATE public.lumen_transactions
            SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
                target_account_id = $6, card_id = $7, date = $8, status = $9,
@@ -2300,6 +2734,9 @@ class LumenDatabase {
             userId,
           ]
         );
+        if ((res.rowCount ?? 0) === 0) {
+          throw new DbHttpError(404, 'Transação não encontrada.');
+        }
       } else {
         await this.pool.query(
           `INSERT INTO public.lumen_transactions
@@ -2328,38 +2765,32 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      const payload = {
-        id: tx.id,
-        user_id: userId,
-        title: tx.title,
-        amount_cents: tx.amountCents,
-        type: tx.type,
-        category: tx.category,
-        account_id: tx.accountId,
-        target_account_id: tx.targetAccountId ?? null,
-        card_id: tx.cardId ?? null,
-        date: tx.date,
-        status: tx.status,
-        is_recurring: Boolean(tx.isRecurring),
-        installment_current: tx.installmentCurrent ?? null,
-        installment_total: tx.installmentTotal ?? null,
-        notes: tx.notes ?? null,
-        updated_at: new Date().toISOString(),
-      };
+      const payload = this.transactionPayload(userId, tx);
       if (isEdit) {
-        await this.supabaseAdmin
+        const { data, error } = await this.supabaseAdmin
           .from('lumen_transactions')
           .update(payload)
           .eq('id', tx.id)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('id');
+        throwIfRestError(error, 'Erro ao atualizar transação');
+        if (!data || data.length === 0) {
+          throw new DbHttpError(404, 'Transação não encontrada.');
+        }
       } else {
-        await this.supabaseAdmin.from('lumen_transactions').insert(payload);
+        const { error } = await this.supabaseAdmin
+          .from('lumen_transactions')
+          .insert(payload);
+        throwIfRestError(error, 'Erro ao criar transação');
       }
       return tx;
     }
 
     const data = await this.getUserData(userId);
     if (isEdit) {
+      if (!data.transactions.some((t) => t.id === tx.id)) {
+        throw new DbHttpError(404, 'Transação não encontrada.');
+      }
       data.transactions = data.transactions.map((t) => (t.id === tx.id ? tx : t));
     } else {
       data.transactions.unshift(tx);
@@ -2369,36 +2800,105 @@ class LumenDatabase {
     return tx;
   }
 
+  /** Inserção em lote atômica (transação no PG, insert único no REST). */
+  async insertTransactionsBulk(
+    userId: string,
+    txs: Transaction[]
+  ): Promise<Transaction[]> {
+    if (this.isPostgresActive() && this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const tx of txs) {
+          await client.query(
+            `INSERT INTO public.lumen_transactions
+             (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())`,
+            [
+              tx.id,
+              userId,
+              tx.title,
+              tx.amountCents,
+              tx.type,
+              tx.category,
+              tx.accountId,
+              tx.targetAccountId ?? null,
+              tx.cardId ?? null,
+              tx.date,
+              tx.status,
+              Boolean(tx.isRecurring),
+              tx.installmentCurrent ?? null,
+              tx.installmentTotal ?? null,
+              tx.notes ?? null,
+            ]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return txs;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { error } = await this.supabaseAdmin
+        .from('lumen_transactions')
+        .insert(txs.map((tx) => this.transactionPayload(userId, tx)));
+      throwIfRestError(error, 'Erro ao importar lançamentos');
+      return txs;
+    }
+
+    const data = await this.getUserData(userId);
+    data.transactions = [...txs, ...data.transactions];
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return txs;
+  }
+
   async toggleTransactionStatus(userId: string, txId: string): Promise<void> {
     if (this.isPostgresActive() && this.pool) {
-      await this.pool.query(
+      const res = await this.pool.query(
         `UPDATE public.lumen_transactions
          SET status = CASE WHEN status = 'paid' THEN 'pending' ELSE 'paid' END, updated_at = NOW()
          WHERE id = $1 AND user_id = $2`,
         [txId, userId]
       );
-      return;
-    }
-
-    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      const { data } = await this.supabaseAdmin
-        .from('lumen_transactions')
-        .select('status')
-        .eq('id', txId)
-        .eq('user_id', userId)
-        .single();
-      if (data) {
-        const nextStatus = data.status === 'paid' ? 'pending' : 'paid';
-        await this.supabaseAdmin
-          .from('lumen_transactions')
-          .update({ status: nextStatus, updated_at: new Date().toISOString() })
-          .eq('id', txId)
-          .eq('user_id', userId);
+      if ((res.rowCount ?? 0) === 0) {
+        throw new DbHttpError(404, 'Transação não encontrada.');
       }
       return;
     }
 
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_transactions')
+        .select('status')
+        .eq('id', txId)
+        .eq('user_id', userId)
+        .limit(1);
+      throwIfRestError(error, 'Erro ao buscar transação');
+      if (!data || data.length === 0) {
+        throw new DbHttpError(404, 'Transação não encontrada.');
+      }
+      const nextStatus = data[0].status === 'paid' ? 'pending' : 'paid';
+      const updateRes = await this.supabaseAdmin
+        .from('lumen_transactions')
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq('id', txId)
+        .eq('user_id', userId)
+        .eq('status', data[0].status)
+        .select('id');
+      throwIfRestError(updateRes.error, 'Erro ao alternar status da transação');
+      return;
+    }
+
     const data = await this.getUserData(userId);
+    if (!data.transactions.some((t) => t.id === txId)) {
+      throw new DbHttpError(404, 'Transação não encontrada.');
+    }
     data.transactions = data.transactions.map((t) =>
       t.id === txId
         ? { ...t, status: t.status === 'paid' ? 'pending' : 'paid' }
@@ -2418,11 +2918,12 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await this.supabaseAdmin
+      const { error } = await this.supabaseAdmin
         .from('lumen_transactions')
         .delete()
         .eq('id', txId)
         .eq('user_id', userId);
+      throwIfRestError(error, 'Erro ao excluir transação');
       return;
     }
 
@@ -2444,7 +2945,7 @@ class LumenDatabase {
   ): Promise<Subscription> {
     if (this.isPostgresActive() && this.pool) {
       if (isEdit) {
-        await this.pool.query(
+        const res = await this.pool.query(
           `UPDATE public.lumen_subscriptions
            SET name = $1, category = $2, amount_cents = $3, billing_cycle = $4,
                next_billing_date = $5, card_id = $6, account_id = $7, status = $8, updated_at = NOW()
@@ -2462,6 +2963,9 @@ class LumenDatabase {
             userId,
           ]
         );
+        if ((res.rowCount ?? 0) === 0) {
+          throw new DbHttpError(404, 'Assinatura não encontrada.');
+        }
       } else {
         await this.pool.query(
           `INSERT INTO public.lumen_subscriptions
@@ -2499,19 +3003,30 @@ class LumenDatabase {
         updated_at: new Date().toISOString(),
       };
       if (isEdit) {
-        await this.supabaseAdmin
+        const { data, error } = await this.supabaseAdmin
           .from('lumen_subscriptions')
           .update(payload)
           .eq('id', sub.id)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('id');
+        throwIfRestError(error, 'Erro ao atualizar assinatura');
+        if (!data || data.length === 0) {
+          throw new DbHttpError(404, 'Assinatura não encontrada.');
+        }
       } else {
-        await this.supabaseAdmin.from('lumen_subscriptions').insert(payload);
+        const { error } = await this.supabaseAdmin
+          .from('lumen_subscriptions')
+          .insert(payload);
+        throwIfRestError(error, 'Erro ao criar assinatura');
       }
       return sub;
     }
 
     const data = await this.getUserData(userId);
     if (isEdit) {
+      if (!data.subscriptions.some((s) => s.id === sub.id)) {
+        throw new DbHttpError(404, 'Assinatura não encontrada.');
+      }
       data.subscriptions = data.subscriptions.map((s) => (s.id === sub.id ? sub : s));
     } else {
       data.subscriptions.push(sub);
@@ -2523,34 +3038,45 @@ class LumenDatabase {
 
   async toggleSubscriptionStatus(userId: string, subId: string): Promise<void> {
     if (this.isPostgresActive() && this.pool) {
-      await this.pool.query(
+      const res = await this.pool.query(
         `UPDATE public.lumen_subscriptions
          SET status = CASE WHEN status = 'active' THEN 'canceled' ELSE 'active' END, updated_at = NOW()
          WHERE id = $1 AND user_id = $2`,
         [subId, userId]
       );
-      return;
-    }
-
-    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      const { data } = await this.supabaseAdmin
-        .from('lumen_subscriptions')
-        .select('status')
-        .eq('id', subId)
-        .eq('user_id', userId)
-        .single();
-      if (data) {
-        const nextStatus = data.status === 'active' ? 'canceled' : 'active';
-        await this.supabaseAdmin
-          .from('lumen_subscriptions')
-          .update({ status: nextStatus, updated_at: new Date().toISOString() })
-          .eq('id', subId)
-          .eq('user_id', userId);
+      if ((res.rowCount ?? 0) === 0) {
+        throw new DbHttpError(404, 'Assinatura não encontrada.');
       }
       return;
     }
 
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_subscriptions')
+        .select('status')
+        .eq('id', subId)
+        .eq('user_id', userId)
+        .limit(1);
+      throwIfRestError(error, 'Erro ao buscar assinatura');
+      if (!data || data.length === 0) {
+        throw new DbHttpError(404, 'Assinatura não encontrada.');
+      }
+      const nextStatus = data[0].status === 'active' ? 'canceled' : 'active';
+      const updateRes = await this.supabaseAdmin
+        .from('lumen_subscriptions')
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq('id', subId)
+        .eq('user_id', userId)
+        .eq('status', data[0].status)
+        .select('id');
+      throwIfRestError(updateRes.error, 'Erro ao alternar status da assinatura');
+      return;
+    }
+
     const data = await this.getUserData(userId);
+    if (!data.subscriptions.some((s) => s.id === subId)) {
+      throw new DbHttpError(404, 'Assinatura não encontrada.');
+    }
     data.subscriptions = data.subscriptions.map((s) =>
       s.id === subId
         ? { ...s, status: s.status === 'active' ? 'canceled' : 'active' }
@@ -2570,11 +3096,12 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await this.supabaseAdmin
+      const { error } = await this.supabaseAdmin
         .from('lumen_subscriptions')
         .delete()
         .eq('id', subId)
         .eq('user_id', userId);
+      throwIfRestError(error, 'Erro ao excluir assinatura');
       return;
     }
 
@@ -2596,10 +3123,13 @@ class LumenDatabase {
   ): Promise<Budget> {
     if (this.isPostgresActive() && this.pool) {
       if (isEdit) {
-        await this.pool.query(
+        const res = await this.pool.query(
           `UPDATE public.lumen_budgets SET category = $1, limit_cents = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4`,
           [budget.category, budget.limitCents, budget.id, userId]
         );
+        if ((res.rowCount ?? 0) === 0) {
+          throw new DbHttpError(404, 'Planejamento não encontrado.');
+        }
       } else {
         await this.pool.query(
           `INSERT INTO public.lumen_budgets (id, user_id, category, limit_cents, updated_at) VALUES ($1, $2, $3, $4, NOW())`,
@@ -2618,19 +3148,30 @@ class LumenDatabase {
         updated_at: new Date().toISOString(),
       };
       if (isEdit) {
-        await this.supabaseAdmin
+        const { data, error } = await this.supabaseAdmin
           .from('lumen_budgets')
           .update(payload)
           .eq('id', budget.id)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('id');
+        throwIfRestError(error, 'Erro ao atualizar planejamento');
+        if (!data || data.length === 0) {
+          throw new DbHttpError(404, 'Planejamento não encontrado.');
+        }
       } else {
-        await this.supabaseAdmin.from('lumen_budgets').insert(payload);
+        const { error } = await this.supabaseAdmin
+          .from('lumen_budgets')
+          .insert(payload);
+        throwIfRestError(error, 'Erro ao criar planejamento');
       }
       return budget;
     }
 
     const data = await this.getUserData(userId);
     if (isEdit) {
+      if (!data.budgets.some((b) => b.id === budget.id)) {
+        throw new DbHttpError(404, 'Planejamento não encontrado.');
+      }
       data.budgets = data.budgets.map((b) => (b.id === budget.id ? budget : b));
     } else {
       data.budgets.push(budget);
@@ -2650,11 +3191,12 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await this.supabaseAdmin
+      const { error } = await this.supabaseAdmin
         .from('lumen_budgets')
         .delete()
         .eq('id', budgetId)
         .eq('user_id', userId);
+      throwIfRestError(error, 'Erro ao excluir planejamento');
       return;
     }
 
@@ -2672,7 +3214,7 @@ class LumenDatabase {
   async upsertGoal(userId: string, goal: Goal, isEdit: boolean): Promise<Goal> {
     if (this.isPostgresActive() && this.pool) {
       if (isEdit) {
-        await this.pool.query(
+        const res = await this.pool.query(
           `UPDATE public.lumen_goals
            SET title = $1, target_cents = $2, current_cents = $3, monthly_target_cents = $4, target_date = $5, updated_at = NOW()
            WHERE id = $6 AND user_id = $7`,
@@ -2686,6 +3228,9 @@ class LumenDatabase {
             userId,
           ]
         );
+        if ((res.rowCount ?? 0) === 0) {
+          throw new DbHttpError(404, 'Meta não encontrada.');
+        }
       } else {
         await this.pool.query(
           `INSERT INTO public.lumen_goals (id, user_id, title, target_cents, current_cents, monthly_target_cents, target_date, updated_at)
@@ -2716,19 +3261,30 @@ class LumenDatabase {
         updated_at: new Date().toISOString(),
       };
       if (isEdit) {
-        await this.supabaseAdmin
+        const { data, error } = await this.supabaseAdmin
           .from('lumen_goals')
           .update(payload)
           .eq('id', goal.id)
-          .eq('user_id', userId);
+          .eq('user_id', userId)
+          .select('id');
+        throwIfRestError(error, 'Erro ao atualizar meta');
+        if (!data || data.length === 0) {
+          throw new DbHttpError(404, 'Meta não encontrada.');
+        }
       } else {
-        await this.supabaseAdmin.from('lumen_goals').insert(payload);
+        const { error } = await this.supabaseAdmin
+          .from('lumen_goals')
+          .insert(payload);
+        throwIfRestError(error, 'Erro ao criar meta');
       }
       return goal;
     }
 
     const data = await this.getUserData(userId);
     if (isEdit) {
+      if (!data.goals.some((g) => g.id === goal.id)) {
+        throw new DbHttpError(404, 'Meta não encontrada.');
+      }
       data.goals = data.goals.map((g) => (g.id === goal.id ? goal : g));
     } else {
       data.goals.push(goal);
@@ -2744,37 +3300,47 @@ class LumenDatabase {
     amountCents: number
   ): Promise<void> {
     if (this.isPostgresActive() && this.pool) {
-      await this.pool.query(
+      const res = await this.pool.query(
         `UPDATE public.lumen_goals
          SET current_cents = LEAST(target_cents, current_cents + $1), updated_at = NOW()
          WHERE id = $2 AND user_id = $3`,
         [amountCents, goalId, userId]
       );
-      return;
-    }
-
-    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      const { data } = await this.supabaseAdmin
-        .from('lumen_goals')
-        .select('target_cents, current_cents')
-        .eq('id', goalId)
-        .eq('user_id', userId)
-        .single();
-      if (data) {
-        const nextCurrent = Math.min(
-          Number(data.target_cents),
-          Number(data.current_cents) + amountCents
-        );
-        await this.supabaseAdmin
-          .from('lumen_goals')
-          .update({ current_cents: nextCurrent, updated_at: new Date().toISOString() })
-          .eq('id', goalId)
-          .eq('user_id', userId);
+      if ((res.rowCount ?? 0) === 0) {
+        throw new DbHttpError(404, 'Meta não encontrada.');
       }
       return;
     }
 
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_goals')
+        .select('target_cents, current_cents')
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .limit(1);
+      throwIfRestError(error, 'Erro ao buscar meta');
+      if (!data || data.length === 0) {
+        throw new DbHttpError(404, 'Meta não encontrada.');
+      }
+      const nextCurrent = Math.min(
+        Number(data[0].target_cents),
+        Number(data[0].current_cents) + amountCents
+      );
+      const updateRes = await this.supabaseAdmin
+        .from('lumen_goals')
+        .update({ current_cents: nextCurrent, updated_at: new Date().toISOString() })
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .select('id');
+      throwIfRestError(updateRes.error, 'Erro ao contribuir para a meta');
+      return;
+    }
+
     const data = await this.getUserData(userId);
+    if (!data.goals.some((g) => g.id === goalId)) {
+      throw new DbHttpError(404, 'Meta não encontrada.');
+    }
     data.goals = data.goals.map((g) =>
       g.id === goalId
         ? { ...g, currentCents: Math.min(g.targetCents, g.currentCents + amountCents) }
@@ -2794,11 +3360,12 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await this.supabaseAdmin
+      const { error } = await this.supabaseAdmin
         .from('lumen_goals')
         .delete()
         .eq('id', goalId)
         .eq('user_id', userId);
+      throwIfRestError(error, 'Erro ao excluir meta');
       return;
     }
 
@@ -2834,14 +3401,20 @@ class LumenDatabase {
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-      await Promise.all([
-        this.supabaseAdmin.from('lumen_transactions').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_subscriptions').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_budgets').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_goals').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_credit_cards').delete().eq('user_id', userId),
-        this.supabaseAdmin.from('lumen_accounts').delete().eq('user_id', userId),
-      ]);
+      for (const table of [
+        'lumen_transactions',
+        'lumen_subscriptions',
+        'lumen_budgets',
+        'lumen_goals',
+        'lumen_credit_cards',
+        'lumen_accounts',
+      ]) {
+        const { error } = await this.supabaseAdmin
+          .from(table)
+          .delete()
+          .eq('user_id', userId);
+        throwIfRestError(error, `Erro ao limpar ${table}`);
+      }
       return;
     }
 
@@ -2849,6 +3422,7 @@ class LumenDatabase {
     db.dataByUser[userId] = createEmptyUserData();
     this.saveLocal();
   }
+
 }
 
 export const lumenDb = new LumenDatabase();

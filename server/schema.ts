@@ -33,6 +33,8 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  // Versão de sessão: incrementar invalida tokens emitidos antes.
+  `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;`,
   `DO $$ BEGIN
     IF NOT EXISTS (
       SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_users_valid_email'
@@ -156,6 +158,53 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS monthly_target_cents BIGINT NOT NULL DEFAULT 0;`,
   `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
 
+
+  // Integridade financeira no banco (defesa em profundidade; a validação
+  // principal fica nas rotas). NOT VALID para não falhar com dados legados.
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_tx_amount_positive') THEN
+      ALTER TABLE public.lumen_transactions
+        ADD CONSTRAINT chk_lumen_tx_amount_positive CHECK (amount_cents > 0) NOT VALID;
+    END IF;
+  END $$;`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_tx_type') THEN
+      ALTER TABLE public.lumen_transactions
+        ADD CONSTRAINT chk_lumen_tx_type CHECK (type IN ('income','expense','transfer')) NOT VALID;
+    END IF;
+  END $$;`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_tx_date') THEN
+      ALTER TABLE public.lumen_transactions
+        ADD CONSTRAINT chk_lumen_tx_date CHECK (date ~ '^\\d{4}-\\d{2}-\\d{2}$') NOT VALID;
+    END IF;
+  END $$;`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_card_limit_positive') THEN
+      ALTER TABLE public.lumen_credit_cards
+        ADD CONSTRAINT chk_lumen_card_limit_positive CHECK (limit_cents > 0) NOT VALID;
+    END IF;
+  END $$;`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_budget_limit_positive') THEN
+      ALTER TABLE public.lumen_budgets
+        ADD CONSTRAINT chk_lumen_budget_limit_positive CHECK (limit_cents > 0) NOT VALID;
+    END IF;
+  END $$;`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_goal_amounts') THEN
+      ALTER TABLE public.lumen_goals
+        ADD CONSTRAINT chk_lumen_goal_amounts
+        CHECK (target_cents > 0 AND current_cents >= 0 AND monthly_target_cents >= 0) NOT VALID;
+    END IF;
+  END $$;`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_sub_amount_positive') THEN
+      ALTER TABLE public.lumen_subscriptions
+        ADD CONSTRAINT chk_lumen_sub_amount_positive CHECK (amount_cents > 0) NOT VALID;
+    END IF;
+  END $$;`,
+
   `CREATE INDEX IF NOT EXISTS idx_lumen_accounts_user ON public.lumen_accounts(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_cards_user ON public.lumen_credit_cards(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_tx_user_date ON public.lumen_transactions(user_id, date);`,
@@ -171,20 +220,54 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_budgets ENABLE ROW LEVEL SECURITY;`,
   `ALTER TABLE public.lumen_goals ENABLE ROW LEVEL SECURITY;`,
 
+  // RLS somente leitura do próprio usuário. Escrita direta via PostgREST
+  // (anon/authenticated) é revogada: toda escrita passa pelo backend
+  // (service role ou conexão Postgres), que valida integridade e dono.
+  // Isso também impede ler password_hash/session_version pela API REST:
+  // o GRANT de SELECT em lumen_users exclui essas colunas.
   `DROP POLICY IF EXISTS lumen_users_self ON public.lumen_users;`,
-  `CREATE POLICY lumen_users_self ON public.lumen_users FOR ALL USING (auth.uid()::text = id) WITH CHECK (auth.uid()::text = id);`,
+  `DROP POLICY IF EXISTS lumen_users_select_self ON public.lumen_users;`,
+  `CREATE POLICY lumen_users_select_self ON public.lumen_users FOR SELECT USING (auth.uid()::text = id);`,
   `DROP POLICY IF EXISTS lumen_accounts_owner ON public.lumen_accounts;`,
-  `CREATE POLICY lumen_accounts_owner ON public.lumen_accounts FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_accounts_select_owner ON public.lumen_accounts;`,
+  `CREATE POLICY lumen_accounts_select_owner ON public.lumen_accounts FOR SELECT USING (auth.uid()::text = user_id);`,
   `DROP POLICY IF EXISTS lumen_cards_owner ON public.lumen_credit_cards;`,
-  `CREATE POLICY lumen_cards_owner ON public.lumen_credit_cards FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_cards_select_owner ON public.lumen_credit_cards;`,
+  `CREATE POLICY lumen_cards_select_owner ON public.lumen_credit_cards FOR SELECT USING (auth.uid()::text = user_id);`,
   `DROP POLICY IF EXISTS lumen_tx_owner ON public.lumen_transactions;`,
-  `CREATE POLICY lumen_tx_owner ON public.lumen_transactions FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_tx_select_owner ON public.lumen_transactions;`,
+  `CREATE POLICY lumen_tx_select_owner ON public.lumen_transactions FOR SELECT USING (auth.uid()::text = user_id);`,
   `DROP POLICY IF EXISTS lumen_subs_owner ON public.lumen_subscriptions;`,
-  `CREATE POLICY lumen_subs_owner ON public.lumen_subscriptions FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_subs_select_owner ON public.lumen_subscriptions;`,
+  `CREATE POLICY lumen_subs_select_owner ON public.lumen_subscriptions FOR SELECT USING (auth.uid()::text = user_id);`,
   `DROP POLICY IF EXISTS lumen_budgets_owner ON public.lumen_budgets;`,
-  `CREATE POLICY lumen_budgets_owner ON public.lumen_budgets FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_budgets_select_owner ON public.lumen_budgets;`,
+  `CREATE POLICY lumen_budgets_select_owner ON public.lumen_budgets FOR SELECT USING (auth.uid()::text = user_id);`,
   `DROP POLICY IF EXISTS lumen_goals_owner ON public.lumen_goals;`,
-  `CREATE POLICY lumen_goals_owner ON public.lumen_goals FOR ALL USING (auth.uid()::text = user_id) WITH CHECK (auth.uid()::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_goals_select_owner ON public.lumen_goals;`,
+  `CREATE POLICY lumen_goals_select_owner ON public.lumen_goals FOR SELECT USING (auth.uid()::text = user_id);`,
+  // Privilégios: anon não acessa nada; authenticated só lê (RLS filtra).
+  // DO block porque os papéis anon/authenticated só existem no Supabase.
+  `DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+      REVOKE ALL ON public.lumen_users, public.lumen_accounts,
+        public.lumen_credit_cards, public.lumen_transactions,
+        public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals
+        FROM anon;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+      REVOKE ALL ON public.lumen_users, public.lumen_accounts,
+        public.lumen_credit_cards, public.lumen_transactions,
+        public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals
+        FROM authenticated;
+      GRANT SELECT (id, name, email, avatar_color, phone, city, occupation,
+        birth_date, monthly_income_cents, bio, custom_fields, created_at,
+        updated_at) ON public.lumen_users TO authenticated;
+      GRANT SELECT ON public.lumen_accounts, public.lumen_credit_cards,
+        public.lumen_transactions, public.lumen_subscriptions,
+        public.lumen_budgets, public.lumen_goals TO authenticated;
+    END IF;
+  END $$;`,
 ];
 
 export const LUMEN_SCHEMA_SQL = LUMEN_SCHEMA_STATEMENTS.join('\n\n');

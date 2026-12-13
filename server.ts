@@ -5,7 +5,9 @@ import http from 'http';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import {
+  DbHttpError,
   hashPassword,
+  isProductionRuntime,
   lumenDb,
   toUserMetadataPayload,
   verifyPassword,
@@ -33,29 +35,60 @@ const PORT = Number(process.env.PORT) || 3000;
 
 function resolveSessionSecret(): string {
   const explicit = process.env.SESSION_SECRET?.trim();
-  if (explicit) return explicit;
+  if (explicit) {
+    if (isProductionRuntime() && explicit.length < 32) {
+      throw new Error(
+        'SESSION_SECRET muito curto para produção (mínimo 32 caracteres).'
+      );
+    }
+    return explicit;
+  }
   const cfg = getSupabaseRuntimeConfig();
-  const seed =
-    cfg.serviceRoleKey ||
-    cfg.dbUrl ||
-    cfg.publishableKey ||
-    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-    process.env.VERCEL_URL;
+  // Só derivar de segredos de verdade (service role / URL do banco).
+  // Publishable key e VERCEL_URL são públicos: derivar deles permitiria
+  // forjar tokens.
+  const seed = cfg.serviceRoleKey || cfg.dbUrl;
   if (seed) {
     return crypto
       .createHash('sha256')
       .update(`lumen-session-v1:${cfg.url}:${seed}`)
       .digest('hex');
   }
+  if (isProductionRuntime()) {
+    throw new Error(
+      'SESSION_SECRET não configurado em produção. Defina SESSION_SECRET ' +
+        '(32+ caracteres) ou SUPABASE_SERVICE_ROLE_KEY/SUPABASE_DB_URL.'
+    );
+  }
   return crypto.randomBytes(32).toString('hex');
 }
 
 const SESSION_SECRET = resolveSessionSecret();
 
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 interface TokenPayload {
   sub: string;
   email: string;
   exp: number;
+  /** Versão de sessão; tokens antigos sem o campo valem como 0. */
+  ver?: number;
+}
+
+async function issueToken(
+  req: Request,
+  res: Response,
+  user: { id: string; email: string }
+): Promise<string> {
+  const ver = await lumenDb.getSessionVersion(user.id);
+  const token = signToken({
+    sub: user.id,
+    email: user.email,
+    exp: Date.now() + SESSION_MAX_AGE_MS,
+    ver,
+  });
+  setSessionCookie(req, res, token);
+  return token;
 }
 
 function signToken(payload: TokenPayload): string {
@@ -97,7 +130,6 @@ interface AuthenticatedRequest extends Request {
 }
 
 const SESSION_COOKIE = 'lumen_session';
-const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isHttpsRequest(req: Request): boolean {
   const proto = req.headers['x-forwarded-proto'];
@@ -170,14 +202,22 @@ async function requireAuth(
     return;
   }
 
-  const user = await lumenDb.findUserById(payload.sub);
-  if (!user) {
-    res.status(401).json({ error: 'Usuário não encontrado.' });
-    return;
+  try {
+    const user = await lumenDb.findUserById(payload.sub);
+    if (!user) {
+      res.status(401).json({ error: 'Usuário não encontrado.' });
+      return;
+    }
+    const currentVersion = await lumenDb.getSessionVersion(user.id);
+    if ((payload.ver ?? 0) !== currentVersion) {
+      res.status(401).json({ error: 'Sessão invalidada. Entre novamente.' });
+      return;
+    }
+    req.userId = user.id;
+    next();
+  } catch (err) {
+    next(err);
   }
-
-  req.userId = user.id;
-  next();
 }
 
 function isNonEmptyString(val: unknown): val is string {
@@ -186,6 +226,88 @@ function isNonEmptyString(val: unknown): val is string {
 
 function isValidCents(val: unknown): val is number {
   return typeof val === 'number' && Number.isFinite(val) && Number.isInteger(val);
+}
+
+/** Teto razoável: R$ 100 milhões em centavos. */
+const MAX_CENTS = 10_000_000_000;
+
+function isPositiveCents(val: unknown): val is number {
+  return isValidCents(val) && val > 0 && val <= MAX_CENTS;
+}
+
+function isNonNegativeCents(val: unknown): val is number {
+  return isValidCents(val) && val >= 0 && val <= MAX_CENTS;
+}
+
+function isBoundedCents(val: unknown): val is number {
+  return isValidCents(val) && Math.abs(val) <= MAX_CENTS;
+}
+
+/** Data real no formato YYYY-MM-DD (rejeita 2026-02-31, "banana" etc.). */
+function isValidISODate(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+type AsyncRouteHandler = (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) => Promise<void>;
+
+/** Express 4 não captura rejeições async: encaminha para o error handler. */
+function asyncHandler(handler: AsyncRouteHandler) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    handler(req as AuthenticatedRequest, res, next).catch(next);
+  };
+}
+
+/* Rate limit em memória por IP+e-mail para login/registro. */
+const AUTH_RATE_LIMIT_MAX = 10;
+const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const authAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function clientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress ?? 'unknown';
+}
+
+/** Retorna true se a tentativa deve ser bloqueada (429). */
+function isAuthRateLimited(req: Request, email: string): boolean {
+  const now = Date.now();
+  if (authAttempts.size > 10_000) {
+    for (const [key, entry] of authAttempts) {
+      if (entry.resetAt <= now) authAttempts.delete(key);
+    }
+  }
+  const key = `${clientIp(req)}|${email.trim().toLowerCase()}`;
+  const entry = authAttempts.get(key);
+  if (!entry || entry.resetAt <= now) {
+    authAttempts.set(key, { count: 1, resetAt: now + AUTH_RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > AUTH_RATE_LIMIT_MAX;
+}
+
+function sendRateLimited(res: Response): void {
+  res.status(429).json({
+    error: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',
+  });
 }
 
 function getTodayISO(): string {
@@ -293,6 +415,18 @@ export async function createApiApp(): Promise<express.Express> {
   });
   app.use(express.json({ limit: '1mb' }));
 
+  // Em produção sem Postgres/REST: 503 em vez de gravar em arquivo efêmero.
+  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+    if (lumenDb.isStorageUnavailableInProduction()) {
+      res.status(503).json({
+        error:
+          'Serviço temporariamente indisponível. Tente novamente em instantes.',
+      });
+      return;
+    }
+    next();
+  });
+
   /* ---------------- AUTH ROUTES ---------------- */
   app.post('/api/auth/register', async (req: Request, res: Response) => {
     try {
@@ -301,6 +435,10 @@ export async function createApiApp(): Promise<express.Express> {
       const emailStr = typeof email === 'string' ? email : '';
       const passwordStr = typeof password === 'string' ? password : '';
 
+      if (isAuthRateLimited(req, emailStr)) {
+        sendRateLimited(res);
+        return;
+      }
       const nameCheck = validateFullName(nameStr);
       const emailCheck = validateEmail(emailStr);
       const passwordCheck = validatePassword(passwordStr);
@@ -371,15 +509,10 @@ export async function createApiApp(): Promise<express.Express> {
         id: supabaseUserId,
         name: nameCheck.normalized,
         email: emailCheck.normalized,
-        passwordHash: hashPassword(passwordStr),
+        passwordHash: await hashPassword(passwordStr),
       });
 
-      const token = signToken({
-        sub: user.id,
-        email: user.email,
-        exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
-      });
-      setSessionCookie(req, res, token);
+      const token = await issueToken(req, res, user);
 
       res.status(201).json({
         token,
@@ -400,11 +533,15 @@ export async function createApiApp(): Promise<express.Express> {
       }
 
       const normalizedEmail = email.trim().toLowerCase();
+      if (isAuthRateLimited(req, normalizedEmail)) {
+        sendRateLimited(res);
+        return;
+      }
       const storedUser = await lumenDb.findUserByEmail(normalizedEmail);
       const supabase = createSupabaseAnonClient();
 
       const localPasswordMatched = Boolean(
-        storedUser && verifyPassword(password, storedUser.passwordHash)
+        storedUser && (await verifyPassword(password, storedUser.passwordHash))
       );
 
       // If user isn't in lumen_users yet OR their local password_hash is empty/outdated,
@@ -422,7 +559,7 @@ export async function createApiApp(): Promise<express.Express> {
             if (storedUser) {
               await lumenDb.updateUserPassword(
                 storedUser.id,
-                hashPassword(password),
+                await hashPassword(password),
                 password
               );
               let syncedUser: UserProfile = {
@@ -454,12 +591,7 @@ export async function createApiApp(): Promise<express.Express> {
                   data.session.refresh_token ?? ''
                 );
               }
-              const token = signToken({
-                sub: syncedUser.id,
-                email: syncedUser.email,
-                exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
-              });
-      setSessionCookie(req, res, token);
+              const token = await issueToken(req, res, syncedUser);
               res.json({
                 token,
                 user: syncedUser,
@@ -479,7 +611,7 @@ export async function createApiApp(): Promise<express.Express> {
             if (existingById) {
               await lumenDb.updateUserPassword(
                 existingById.id,
-                hashPassword(password),
+                await hashPassword(password),
                 password
               );
               profile =
@@ -492,7 +624,7 @@ export async function createApiApp(): Promise<express.Express> {
                 id: data.user.id,
                 name: displayName,
                 email: normalizedEmail,
-                passwordHash: hashPassword(password),
+                passwordHash: await hashPassword(password),
                 phone: typeof meta.phone === 'string' ? meta.phone : undefined,
                 city: typeof meta.city === 'string' ? meta.city : undefined,
                 occupation: typeof meta.occupation === 'string' ? meta.occupation : undefined,
@@ -516,12 +648,7 @@ export async function createApiApp(): Promise<express.Express> {
               );
             }
 
-            const token = signToken({
-              sub: profile.id,
-              email: profile.email,
-              exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
-            });
-      setSessionCookie(req, res, token);
+            const token = await issueToken(req, res, profile);
             res.json({
               token,
               user: profile,
@@ -646,12 +773,7 @@ export async function createApiApp(): Promise<express.Express> {
         }
       }
 
-      const token = signToken({
-        sub: user.id,
-        email: user.email,
-        exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
-      });
-      setSessionCookie(req, res, token);
+      const token = await issueToken(req, res, user);
 
       res.json({
         token,
@@ -663,12 +785,28 @@ export async function createApiApp(): Promise<express.Express> {
     }
   });
 
-  app.post('/api/auth/logout', (req: Request, res: Response) => {
-    clearSessionCookie(req, res);
-    res.json({ ok: true });
-  });
+  app.post(
+    '/api/auth/logout',
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      // Invalida todos os tokens emitidos (versão de sessão) e limpa o cookie.
+      const authHeader = req.headers.authorization;
+      const token =
+        authHeader && authHeader.startsWith('Bearer ')
+          ? authHeader.slice(7).trim()
+          : readSessionCookie(req);
+      if (token) {
+        const payload = verifyToken(token);
+        if (payload) {
+          await lumenDb.bumpSessionVersion(payload.sub).catch(() => {});
+          lumenDb.clearUserSupabaseSession(payload.sub);
+        }
+      }
+      clearSessionCookie(req, res);
+      res.json({ ok: true });
+    })
+  );
 
-  app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/auth/me', requireAuth, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const user = await lumenDb.findUserById(req.userId!);
     if (!user) {
       res.status(404).json({ error: 'Usuário não encontrado.' });
@@ -677,7 +815,7 @@ export async function createApiApp(): Promise<express.Express> {
     res.json({
       user,
     });
-  });
+  }));
 
   app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -696,7 +834,14 @@ export async function createApiApp(): Promise<express.Express> {
         normalizedName = nameCheck.normalized;
       }
 
+      const currentUser = await lumenDb.findUserById(req.userId!);
+      if (!currentUser) {
+        res.status(404).json({ error: 'Usuário não encontrado.' });
+        return;
+      }
+
       let normalizedEmail: string | undefined;
+      let emailChanged = false;
       if (b.email !== undefined) {
         if (typeof b.email !== 'string') {
           res.status(400).json({ error: 'Informe um e-mail válido.' });
@@ -713,12 +858,27 @@ export async function createApiApp(): Promise<express.Express> {
           return;
         }
         normalizedEmail = emailCheck.normalized;
+        emailChanged = normalizedEmail !== currentUser.email.toLowerCase();
+        if (emailChanged) {
+          // Troca de e-mail exige reautenticação com a senha atual.
+          const stored = await lumenDb.findUserWithHashById(req.userId!);
+          if (
+            !isNonEmptyString(b.currentPassword) ||
+            !stored ||
+            !(await verifyPassword(b.currentPassword, stored.passwordHash))
+          ) {
+            res.status(401).json({
+              error: 'Informe a senha atual para trocar o e-mail.',
+            });
+            return;
+          }
+        }
       }
 
       if (
         b.monthlyIncomeCents !== undefined &&
         b.monthlyIncomeCents !== null &&
-        (!isValidCents(b.monthlyIncomeCents) || b.monthlyIncomeCents < 0)
+        !isNonNegativeCents(b.monthlyIncomeCents)
       ) {
         res.status(400).json({ error: 'Renda mensal inválida.' });
         return;
@@ -755,10 +915,19 @@ export async function createApiApp(): Promise<express.Express> {
         res.status(404).json({ error: 'Usuário não encontrado.' });
         return;
       }
+      if (emailChanged) {
+        // Invalida tokens antigos e reemite o cookie desta sessão.
+        await lumenDb.bumpSessionVersion(req.userId!);
+        await issueToken(req, res, updated);
+      }
       res.json({
         user: updated,
       });
     } catch (err) {
+      if ((err as { code?: string })?.code === '23505') {
+        res.status(409).json({ error: 'Este e-mail já está em uso por outra conta.' });
+        return;
+      }
       console.error('Update profile error:', err);
       res.status(500).json({ error: 'Erro ao atualizar perfil.' });
     }
@@ -777,15 +946,18 @@ export async function createApiApp(): Promise<express.Express> {
         return;
       }
       const stored = await lumenDb.findUserWithHashById(req.userId!);
-      if (!stored || !verifyPassword(currentPassword, stored.passwordHash)) {
+      if (!stored || !(await verifyPassword(currentPassword, stored.passwordHash))) {
         res.status(401).json({ error: 'Senha atual incorreta.' });
         return;
       }
       await lumenDb.updateUserPassword(
         req.userId!,
-        hashPassword(newPassword),
+        await hashPassword(newPassword),
         newPassword
       );
+      // Invalida tokens antigos (outros aparelhos) e reemite esta sessão.
+      await lumenDb.bumpSessionVersion(req.userId!);
+      await issueToken(req, res, stored);
       res.json({ ok: true });
     } catch (err) {
       console.error('Change password error:', err);
@@ -833,368 +1005,559 @@ export async function createApiApp(): Promise<express.Express> {
     }
   });
 
-  /* ---------------- ACCOUNTS CRUD ---------------- */
-  app.post('/api/accounts', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.name) || !isNonEmptyString(b.institution) || !isValidCents(b.initialBalanceCents)) {
-      res.status(400).json({ error: 'Dados da conta inválidos.' });
-      return;
-    }
-    const account: Account = {
-      id: `acc_${crypto.randomUUID()}`,
-      name: b.name.trim(),
-      institution: b.institution.trim(),
-      kind: ['checking', 'savings', 'investment', 'wallet'].includes(b.kind) ? b.kind : 'checking',
-      initialBalanceCents: b.initialBalanceCents,
-      yieldLabel: isNonEmptyString(b.yieldLabel) ? b.yieldLabel.trim() : undefined,
+  /* ---------------- VALIDAÇÃO DE INTEGRIDADE ---------------- */
+  async function loadUserRefs(userId: string) {
+    const data = await lumenDb.getUserData(userId);
+    return {
+      accountIds: new Set(data.accounts.map((a) => a.id)),
+      cardIds: new Set(data.cards.map((c) => c.id)),
     };
-    const saved = await lumenDb.upsertAccount(req.userId!, account, false);
-    res.status(201).json(saved);
-  });
+  }
 
-  app.put('/api/accounts/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.name) || !isNonEmptyString(b.institution) || !isValidCents(b.initialBalanceCents)) {
-      res.status(400).json({ error: 'Dados da conta inválidos.' });
-      return;
+  function parseTransactionInput(
+    b: Record<string, unknown>,
+    refs: { accountIds: Set<string>; cardIds: Set<string> }
+  ): Omit<Transaction, 'id'> | string {
+    if (!isNonEmptyString(b.title)) return 'Informe o título do lançamento.';
+    if (!isPositiveCents(b.amountCents)) {
+      return 'Valor inválido: informe um valor maior que zero.';
     }
-    const account: Account = {
-      id: req.params.id,
-      name: b.name.trim(),
-      institution: b.institution.trim(),
-      kind: ['checking', 'savings', 'investment', 'wallet'].includes(b.kind) ? b.kind : 'checking',
-      initialBalanceCents: b.initialBalanceCents,
-      yieldLabel: isNonEmptyString(b.yieldLabel) ? b.yieldLabel.trim() : undefined,
-    };
-    const saved = await lumenDb.upsertAccount(req.userId!, account, true);
-    res.json(saved);
-  });
-
-  app.delete('/api/accounts/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.deleteAccount(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
-
-  /* ---------------- CARDS CRUD ---------------- */
-  app.post('/api/cards', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.name) || !isNonEmptyString(b.issuer) || !isValidCents(b.limitCents)) {
-      res.status(400).json({ error: 'Dados do cartão inválidos.' });
-      return;
+    if (!isValidISODate(b.date)) return 'Data inválida.';
+    const type = b.type;
+    if (type !== 'income' && type !== 'expense' && type !== 'transfer') {
+      return 'Tipo de lançamento inválido.';
     }
-    const card: CreditCard = {
-      id: `card_${crypto.randomUUID()}`,
-      name: b.name.trim(),
-      issuer: b.issuer.trim(),
-      lastFour: String(b.lastFour ?? '0000').replace(/\D/g, '').slice(-4).padStart(4, '0'),
-      limitCents: Math.max(100, b.limitCents),
-      closingDay: Math.min(31, Math.max(1, Number(b.closingDay) || 10)),
-      dueDay: Math.min(31, Math.max(1, Number(b.dueDay) || 17)),
-      network: ['Mastercard', 'Visa', 'Elo', 'Amex'].includes(b.network) ? b.network : 'Mastercard',
-    };
-    const saved = await lumenDb.upsertCard(req.userId!, card, false);
-    res.status(201).json(saved);
-  });
-
-  app.put('/api/cards/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.name) || !isNonEmptyString(b.issuer) || !isValidCents(b.limitCents)) {
-      res.status(400).json({ error: 'Dados do cartão inválidos.' });
-      return;
+    if (b.status !== undefined && b.status !== 'paid' && b.status !== 'pending') {
+      return 'Status inválido.';
     }
-    const card: CreditCard = {
-      id: req.params.id,
-      name: b.name.trim(),
-      issuer: b.issuer.trim(),
-      lastFour: String(b.lastFour ?? '0000').replace(/\D/g, '').slice(-4).padStart(4, '0'),
-      limitCents: Math.max(100, b.limitCents),
-      closingDay: Math.min(31, Math.max(1, Number(b.closingDay) || 10)),
-      dueDay: Math.min(31, Math.max(1, Number(b.dueDay) || 17)),
-      network: ['Mastercard', 'Visa', 'Elo', 'Amex'].includes(b.network) ? b.network : 'Mastercard',
-    };
-    const saved = await lumenDb.upsertCard(req.userId!, card, true);
-    res.json(saved);
-  });
+    const accountId = typeof b.accountId === 'string' ? b.accountId : '';
+    const targetAccountId = isNonEmptyString(b.targetAccountId)
+      ? b.targetAccountId
+      : undefined;
+    const cardId = isNonEmptyString(b.cardId) ? b.cardId : undefined;
 
-  app.delete('/api/cards/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.deleteCard(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
-
-  app.post('/api/cards/:id/pay', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const { accountId } = req.body ?? {};
-    if (!isNonEmptyString(accountId)) {
-      res.status(400).json({ error: 'Informe a conta pagadora.' });
-      return;
-    }
-    const data = await lumenDb.getUserData(req.userId!);
-    const card = data.cards.find((c) => c.id === req.params.id);
-    if (!card) {
-      res.status(404).json({ error: 'Cartão não encontrado.' });
-      return;
-    }
-    const openAmount = data.transactions
-      .filter((t) => t.cardId === card.id && t.type === 'expense' && t.status === 'pending')
-      .reduce((sum, t) => sum + t.amountCents, 0);
-
-    if (openAmount <= 0) {
-      res.status(400).json({ error: 'Não há fatura em aberto para este cartão.' });
-      return;
+    if (cardId && !refs.cardIds.has(cardId)) return 'Cartão não encontrado.';
+    if (type === 'transfer') {
+      if (!refs.accountIds.has(accountId)) return 'Conta de origem não encontrada.';
+      if (!targetAccountId || !refs.accountIds.has(targetAccountId)) {
+        return 'Conta de destino não encontrada.';
+      }
+      if (targetAccountId === accountId) {
+        return 'A conta de destino precisa ser diferente da origem.';
+      }
+      if (cardId) return 'Transferência não pode usar cartão de crédito.';
+    } else {
+      if (accountId && !refs.accountIds.has(accountId)) {
+        return 'Conta não encontrada.';
+      }
+      if (!accountId && !cardId) return 'Informe a conta ou o cartão.';
+      if (targetAccountId) return 'Destino só é permitido em transferências.';
     }
 
-    const paymentTx: Transaction = {
-      id: `tx_${crypto.randomUUID()}`,
-      title: `Pagamento Fatura ${card.issuer} ${card.name}`,
-      amountCents: openAmount,
-      type: 'expense',
-      category: 'Cartão de Crédito',
+    const installmentCurrent =
+      b.installmentCurrent === undefined ? undefined : b.installmentCurrent;
+    const installmentTotal =
+      b.installmentTotal === undefined ? undefined : b.installmentTotal;
+    for (const value of [installmentCurrent, installmentTotal]) {
+      if (
+        value !== undefined &&
+        (!isValidCents(value) || value < 1 || value > 60)
+      ) {
+        return 'Parcelas inválidas.';
+      }
+    }
+    if (
+      typeof installmentCurrent === 'number' &&
+      typeof installmentTotal === 'number' &&
+      installmentCurrent > installmentTotal
+    ) {
+      return 'Parcela atual maior que o total de parcelas.';
+    }
+
+    return {
+      title: b.title.trim().slice(0, 160),
+      amountCents: b.amountCents,
+      type,
+      category: isNonEmptyString(b.category) ? b.category.trim().slice(0, 80) : 'Outros',
       accountId,
-      date: getTodayISO(),
-      status: 'paid',
-    };
-    await lumenDb.payCardInvoice(req.userId!, card.id, paymentTx);
-    res.json({ ok: true, paymentTx });
-  });
-
-  /* ---------------- TRANSACTIONS CRUD ---------------- */
-  app.post('/api/transactions', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.title) || !isValidCents(b.amountCents) || !isNonEmptyString(b.date)) {
-      res.status(400).json({ error: 'Dados da transação inválidos.' });
-      return;
-    }
-    const tx: Transaction = {
-      id: `tx_${crypto.randomUUID()}`,
-      title: b.title.trim(),
-      amountCents: Math.abs(b.amountCents),
-      type: ['income', 'expense', 'transfer'].includes(b.type) ? b.type : 'expense',
-      category: isNonEmptyString(b.category) ? b.category.trim() : 'Outros',
-      accountId: String(b.accountId ?? ''),
-      targetAccountId: isNonEmptyString(b.targetAccountId) ? b.targetAccountId : undefined,
-      cardId: isNonEmptyString(b.cardId) ? b.cardId : undefined,
+      targetAccountId,
+      cardId,
       date: b.date,
       status: b.status === 'pending' ? 'pending' : 'paid',
       isRecurring: Boolean(b.isRecurring),
-      installmentCurrent: typeof b.installmentCurrent === 'number' ? b.installmentCurrent : undefined,
-      installmentTotal: typeof b.installmentTotal === 'number' ? b.installmentTotal : undefined,
-      notes: isNonEmptyString(b.notes) ? b.notes.trim() : undefined,
+      installmentCurrent:
+        typeof installmentCurrent === 'number' ? installmentCurrent : undefined,
+      installmentTotal:
+        typeof installmentTotal === 'number' ? installmentTotal : undefined,
+      notes: isNonEmptyString(b.notes) ? b.notes.trim().slice(0, 500) : undefined,
     };
-    const saved = await lumenDb.upsertTransaction(req.userId!, tx, false);
-    res.status(201).json(saved);
-  });
+  }
 
-  app.post('/api/transactions/bulk', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const items = Array.isArray(req.body?.transactions)
-      ? req.body.transactions
-      : null;
-    if (!items || items.length === 0 || items.length > 500) {
-      res.status(400).json({ error: 'Envie entre 1 e 500 lançamentos para importar.' });
-      return;
-    }
-    const created: Transaction[] = [];
-    for (const b of items) {
-      if (!isNonEmptyString(b?.title) || !isValidCents(b?.amountCents) || !isNonEmptyString(b?.date)) {
-        res.status(400).json({ error: 'Um dos lançamentos do extrato é inválido.' });
+  /* ---------------- ACCOUNTS CRUD ---------------- */
+  app.post(
+    '/api/accounts',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const b = req.body ?? {};
+      if (
+        !isNonEmptyString(b.name) ||
+        !isNonEmptyString(b.institution) ||
+        !isBoundedCents(b.initialBalanceCents)
+      ) {
+        res.status(400).json({ error: 'Dados da conta inválidos.' });
         return;
       }
-      const tx: Transaction = {
-        id: `tx_${crypto.randomUUID()}`,
-        title: b.title.trim().slice(0, 120),
-        amountCents: Math.abs(b.amountCents),
-        type: ['income', 'expense', 'transfer'].includes(b.type) ? b.type : 'expense',
-        category: isNonEmptyString(b.category) ? b.category.trim() : 'Outros',
-        accountId: String(b.accountId ?? ''),
-        targetAccountId: isNonEmptyString(b.targetAccountId) ? b.targetAccountId : undefined,
-        cardId: isNonEmptyString(b.cardId) ? b.cardId : undefined,
-        date: b.date,
-        status: b.status === 'pending' ? 'pending' : 'paid',
-        notes: isNonEmptyString(b.notes) ? b.notes.trim() : undefined,
+      const account: Account = {
+        id: `acc_${crypto.randomUUID()}`,
+        name: b.name.trim().slice(0, 80),
+        institution: b.institution.trim().slice(0, 80),
+        kind: ['checking', 'savings', 'investment', 'wallet'].includes(b.kind) ? b.kind : 'checking',
+        initialBalanceCents: b.initialBalanceCents,
+        yieldLabel: isNonEmptyString(b.yieldLabel) ? b.yieldLabel.trim().slice(0, 80) : undefined,
       };
-      created.push(await lumenDb.upsertTransaction(req.userId!, tx, false));
-    }
-    res.status(201).json({ created });
-  });
+      const saved = await lumenDb.upsertAccount(req.userId!, account, false);
+      res.status(201).json(saved);
+    })
+  );
 
-  app.put('/api/transactions/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.title) || !isValidCents(b.amountCents) || !isNonEmptyString(b.date)) {
-      res.status(400).json({ error: 'Dados da transação inválidos.' });
-      return;
+  app.put(
+    '/api/accounts/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const b = req.body ?? {};
+      if (
+        !isNonEmptyString(b.name) ||
+        !isNonEmptyString(b.institution) ||
+        !isBoundedCents(b.initialBalanceCents)
+      ) {
+        res.status(400).json({ error: 'Dados da conta inválidos.' });
+        return;
+      }
+      const account: Account = {
+        id: req.params.id,
+        name: b.name.trim().slice(0, 80),
+        institution: b.institution.trim().slice(0, 80),
+        kind: ['checking', 'savings', 'investment', 'wallet'].includes(b.kind) ? b.kind : 'checking',
+        initialBalanceCents: b.initialBalanceCents,
+        yieldLabel: isNonEmptyString(b.yieldLabel) ? b.yieldLabel.trim().slice(0, 80) : undefined,
+      };
+      const saved = await lumenDb.upsertAccount(req.userId!, account, true);
+      res.json(saved);
+    })
+  );
+
+  app.delete(
+    '/api/accounts/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.deleteAccount(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
+
+  /* ---------------- CARDS CRUD ---------------- */
+  function parseCardInput(
+    b: Record<string, unknown>,
+    id: string
+  ): CreditCard | string {
+    if (!isNonEmptyString(b.name) || !isNonEmptyString(b.issuer)) {
+      return 'Dados do cartão inválidos.';
     }
-    const tx: Transaction = {
-      id: req.params.id,
-      title: b.title.trim(),
-      amountCents: Math.abs(b.amountCents),
-      type: ['income', 'expense', 'transfer'].includes(b.type) ? b.type : 'expense',
-      category: isNonEmptyString(b.category) ? b.category.trim() : 'Outros',
-      accountId: String(b.accountId ?? ''),
-      targetAccountId: isNonEmptyString(b.targetAccountId) ? b.targetAccountId : undefined,
-      cardId: isNonEmptyString(b.cardId) ? b.cardId : undefined,
-      date: b.date,
-      status: b.status === 'pending' ? 'pending' : 'paid',
-      isRecurring: Boolean(b.isRecurring),
-      installmentCurrent: typeof b.installmentCurrent === 'number' ? b.installmentCurrent : undefined,
-      installmentTotal: typeof b.installmentTotal === 'number' ? b.installmentTotal : undefined,
-      notes: isNonEmptyString(b.notes) ? b.notes.trim() : undefined,
+    if (!isPositiveCents(b.limitCents)) return 'Limite do cartão inválido.';
+    const closingDay = b.closingDay === undefined ? 10 : b.closingDay;
+    const dueDay = b.dueDay === undefined ? 17 : b.dueDay;
+    if (
+      !isValidCents(closingDay) || closingDay < 1 || closingDay > 31 ||
+      !isValidCents(dueDay) || dueDay < 1 || dueDay > 31
+    ) {
+      return 'Dia de fechamento/vencimento inválido.';
+    }
+    return {
+      id,
+      name: b.name.trim().slice(0, 80),
+      issuer: b.issuer.trim().slice(0, 80),
+      lastFour: String(b.lastFour ?? '0000').replace(/\D/g, '').slice(-4).padStart(4, '0'),
+      limitCents: b.limitCents,
+      closingDay,
+      dueDay,
+      network: ['Mastercard', 'Visa', 'Elo', 'Amex'].includes(b.network as string)
+        ? (b.network as CreditCard['network'])
+        : 'Mastercard',
     };
-    const saved = await lumenDb.upsertTransaction(req.userId!, tx, true);
-    res.json(saved);
-  });
+  }
 
-  app.patch('/api/transactions/:id/toggle', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.toggleTransactionStatus(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
+  app.post(
+    '/api/cards',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = parseCardInput(req.body ?? {}, `card_${crypto.randomUUID()}`);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertCard(req.userId!, parsed, false);
+      res.status(201).json(saved);
+    })
+  );
 
-  app.delete('/api/transactions/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.deleteTransaction(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/cards/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = parseCardInput(req.body ?? {}, req.params.id);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertCard(req.userId!, parsed, true);
+      res.json(saved);
+    })
+  );
+
+  app.delete(
+    '/api/cards/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.deleteCard(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
+
+  app.post(
+    '/api/cards/:id/pay',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const { accountId } = req.body ?? {};
+      if (!isNonEmptyString(accountId)) {
+        res.status(400).json({ error: 'Informe a conta pagadora.' });
+        return;
+      }
+      const paymentTx = await lumenDb.payCardInvoice(
+        req.userId!,
+        req.params.id,
+        accountId,
+        getTodayISO()
+      );
+      res.json({ ok: true, paymentTx });
+    })
+  );
+
+  /* ---------------- TRANSACTIONS CRUD ---------------- */
+  app.post(
+    '/api/transactions',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const refs = await loadUserRefs(req.userId!);
+      const parsed = parseTransactionInput(req.body ?? {}, refs);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const tx: Transaction = { id: `tx_${crypto.randomUUID()}`, ...parsed };
+      const saved = await lumenDb.upsertTransaction(req.userId!, tx, false);
+      res.status(201).json(saved);
+    })
+  );
+
+  app.post(
+    '/api/transactions/bulk',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const items = Array.isArray(req.body?.transactions)
+        ? req.body.transactions
+        : null;
+      if (!items || items.length === 0 || items.length > 500) {
+        res.status(400).json({ error: 'Envie entre 1 e 500 lançamentos para importar.' });
+        return;
+      }
+      // Valida TODOS antes de inserir qualquer um (nada parcial).
+      const refs = await loadUserRefs(req.userId!);
+      const txs: Transaction[] = [];
+      for (const item of items) {
+        const parsed = parseTransactionInput(
+          (item ?? {}) as Record<string, unknown>,
+          refs
+        );
+        if (typeof parsed === 'string') {
+          res.status(400).json({
+            error: `Um dos lançamentos do extrato é inválido: ${parsed}`,
+          });
+          return;
+        }
+        txs.push({ id: `tx_${crypto.randomUUID()}`, ...parsed });
+      }
+      const created = await lumenDb.insertTransactionsBulk(req.userId!, txs);
+      res.status(201).json({ created });
+    })
+  );
+
+  app.put(
+    '/api/transactions/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const refs = await loadUserRefs(req.userId!);
+      const parsed = parseTransactionInput(req.body ?? {}, refs);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const tx: Transaction = { id: req.params.id, ...parsed };
+      const saved = await lumenDb.upsertTransaction(req.userId!, tx, true);
+      res.json(saved);
+    })
+  );
+
+  app.patch(
+    '/api/transactions/:id/toggle',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.toggleTransactionStatus(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
+
+  app.delete(
+    '/api/transactions/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.deleteTransaction(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
 
   /* ---------------- SUBSCRIPTIONS CRUD ---------------- */
-  app.post('/api/subscriptions', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.name) || !isValidCents(b.amountCents) || !isNonEmptyString(b.nextBillingDate)) {
-      res.status(400).json({ error: 'Dados da assinatura inválidos.' });
-      return;
-    }
-    const sub: Subscription = {
-      id: `sub_${crypto.randomUUID()}`,
-      name: b.name.trim(),
-      category: isNonEmptyString(b.category) ? b.category.trim() : 'Assinaturas',
-      amountCents: Math.abs(b.amountCents),
+  async function parseSubscriptionInput(
+    userId: string,
+    b: Record<string, unknown>,
+    id: string
+  ): Promise<Subscription | string> {
+    if (!isNonEmptyString(b.name)) return 'Dados da assinatura inválidos.';
+    if (!isPositiveCents(b.amountCents)) return 'Valor da assinatura inválido.';
+    if (!isValidISODate(b.nextBillingDate)) return 'Data de cobrança inválida.';
+    const refs = await loadUserRefs(userId);
+    const cardId = isNonEmptyString(b.cardId) ? b.cardId : undefined;
+    const accountId = isNonEmptyString(b.accountId) ? b.accountId : undefined;
+    if (cardId && !refs.cardIds.has(cardId)) return 'Cartão não encontrado.';
+    if (accountId && !refs.accountIds.has(accountId)) return 'Conta não encontrada.';
+    return {
+      id,
+      name: b.name.trim().slice(0, 80),
+      category: isNonEmptyString(b.category) ? b.category.trim().slice(0, 80) : 'Assinaturas',
+      amountCents: b.amountCents,
       billingCycle: b.billingCycle === 'yearly' ? 'yearly' : 'monthly',
       nextBillingDate: b.nextBillingDate,
-      cardId: isNonEmptyString(b.cardId) ? b.cardId : undefined,
-      accountId: isNonEmptyString(b.accountId) ? b.accountId : undefined,
+      cardId,
+      accountId,
       status: b.status === 'canceled' ? 'canceled' : 'active',
     };
-    const saved = await lumenDb.upsertSubscription(req.userId!, sub, false);
-    res.status(201).json(saved);
-  });
+  }
 
-  app.put('/api/subscriptions/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.name) || !isValidCents(b.amountCents) || !isNonEmptyString(b.nextBillingDate)) {
-      res.status(400).json({ error: 'Dados da assinatura inválidos.' });
-      return;
-    }
-    const sub: Subscription = {
-      id: req.params.id,
-      name: b.name.trim(),
-      category: isNonEmptyString(b.category) ? b.category.trim() : 'Assinaturas',
-      amountCents: Math.abs(b.amountCents),
-      billingCycle: b.billingCycle === 'yearly' ? 'yearly' : 'monthly',
-      nextBillingDate: b.nextBillingDate,
-      cardId: isNonEmptyString(b.cardId) ? b.cardId : undefined,
-      accountId: isNonEmptyString(b.accountId) ? b.accountId : undefined,
-      status: b.status === 'canceled' ? 'canceled' : 'active',
-    };
-    const saved = await lumenDb.upsertSubscription(req.userId!, sub, true);
-    res.json(saved);
-  });
+  app.post(
+    '/api/subscriptions',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = await parseSubscriptionInput(
+        req.userId!,
+        req.body ?? {},
+        `sub_${crypto.randomUUID()}`
+      );
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertSubscription(req.userId!, parsed, false);
+      res.status(201).json(saved);
+    })
+  );
 
-  app.patch('/api/subscriptions/:id/toggle', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.toggleSubscriptionStatus(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/subscriptions/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = await parseSubscriptionInput(
+        req.userId!,
+        req.body ?? {},
+        req.params.id
+      );
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertSubscription(req.userId!, parsed, true);
+      res.json(saved);
+    })
+  );
 
-  app.delete('/api/subscriptions/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.deleteSubscription(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
+  app.patch(
+    '/api/subscriptions/:id/toggle',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.toggleSubscriptionStatus(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
+
+  app.delete(
+    '/api/subscriptions/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.deleteSubscription(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
 
   /* ---------------- BUDGETS CRUD ---------------- */
-  app.post('/api/budgets', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.category) || !isValidCents(b.limitCents)) {
-      res.status(400).json({ error: 'Dados do orçamento inválidos.' });
-      return;
-    }
-    const budget: Budget = {
-      id: `bud_${crypto.randomUUID()}`,
-      category: b.category.trim(),
-      limitCents: Math.max(100, b.limitCents),
+  function parseBudgetInput(
+    b: Record<string, unknown>,
+    id: string
+  ): Budget | string {
+    if (!isNonEmptyString(b.category)) return 'Dados do orçamento inválidos.';
+    if (!isPositiveCents(b.limitCents)) return 'Limite do orçamento inválido.';
+    return {
+      id,
+      category: b.category.trim().slice(0, 80),
+      limitCents: b.limitCents,
     };
-    const saved = await lumenDb.upsertBudget(req.userId!, budget, false);
-    res.status(201).json(saved);
-  });
+  }
 
-  app.put('/api/budgets/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.category) || !isValidCents(b.limitCents)) {
-      res.status(400).json({ error: 'Dados do orçamento inválidos.' });
-      return;
-    }
-    const budget: Budget = {
-      id: req.params.id,
-      category: b.category.trim(),
-      limitCents: Math.max(100, b.limitCents),
-    };
-    const saved = await lumenDb.upsertBudget(req.userId!, budget, true);
-    res.json(saved);
-  });
+  app.post(
+    '/api/budgets',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = parseBudgetInput(req.body ?? {}, `bud_${crypto.randomUUID()}`);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertBudget(req.userId!, parsed, false);
+      res.status(201).json(saved);
+    })
+  );
 
-  app.delete('/api/budgets/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.deleteBudget(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/budgets/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = parseBudgetInput(req.body ?? {}, req.params.id);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertBudget(req.userId!, parsed, true);
+      res.json(saved);
+    })
+  );
+
+  app.delete(
+    '/api/budgets/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.deleteBudget(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
 
   /* ---------------- GOALS CRUD ---------------- */
-  app.post('/api/goals', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.title) || !isValidCents(b.targetCents) || !isNonEmptyString(b.targetDate)) {
-      res.status(400).json({ error: 'Dados da meta inválidos.' });
-      return;
+  function parseGoalInput(b: Record<string, unknown>, id: string): Goal | string {
+    if (!isNonEmptyString(b.title)) return 'Dados da meta inválidos.';
+    if (!isPositiveCents(b.targetCents)) return 'Valor alvo da meta inválido.';
+    if (!isValidISODate(b.targetDate)) return 'Data alvo da meta inválida.';
+    const currentCents = b.currentCents === undefined ? 0 : b.currentCents;
+    const monthlyTargetCents =
+      b.monthlyTargetCents === undefined ? 0 : b.monthlyTargetCents;
+    if (!isNonNegativeCents(currentCents) || !isNonNegativeCents(monthlyTargetCents)) {
+      return 'Valores da meta inválidos.';
     }
-    const goal: Goal = {
-      id: `goal_${crypto.randomUUID()}`,
-      title: b.title.trim(),
-      targetCents: Math.max(100, b.targetCents),
-      currentCents: isValidCents(b.currentCents) ? Math.max(0, b.currentCents) : 0,
-      monthlyTargetCents: isValidCents(b.monthlyTargetCents) ? Math.max(0, b.monthlyTargetCents) : 0,
+    return {
+      id,
+      title: b.title.trim().slice(0, 80),
+      targetCents: b.targetCents,
+      currentCents,
+      monthlyTargetCents,
       targetDate: b.targetDate,
     };
-    const saved = await lumenDb.upsertGoal(req.userId!, goal, false);
-    res.status(201).json(saved);
-  });
+  }
 
-  app.put('/api/goals/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const b = req.body ?? {};
-    if (!isNonEmptyString(b.title) || !isValidCents(b.targetCents) || !isNonEmptyString(b.targetDate)) {
-      res.status(400).json({ error: 'Dados da meta inválidos.' });
-      return;
-    }
-    const goal: Goal = {
-      id: req.params.id,
-      title: b.title.trim(),
-      targetCents: Math.max(100, b.targetCents),
-      currentCents: isValidCents(b.currentCents) ? Math.max(0, b.currentCents) : 0,
-      monthlyTargetCents: isValidCents(b.monthlyTargetCents) ? Math.max(0, b.monthlyTargetCents) : 0,
-      targetDate: b.targetDate,
-    };
-    const saved = await lumenDb.upsertGoal(req.userId!, goal, true);
-    res.json(saved);
-  });
+  app.post(
+    '/api/goals',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = parseGoalInput(req.body ?? {}, `goal_${crypto.randomUUID()}`);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertGoal(req.userId!, parsed, false);
+      res.status(201).json(saved);
+    })
+  );
 
-  app.post('/api/goals/:id/contribute', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    const { amountCents } = req.body ?? {};
-    if (!isValidCents(amountCents) || amountCents <= 0) {
-      res.status(400).json({ error: 'Valor de aporte inválido.' });
-      return;
-    }
-    await lumenDb.contributeGoal(req.userId!, req.params.id, amountCents);
-    res.json({ ok: true });
-  });
+  app.put(
+    '/api/goals/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = parseGoalInput(req.body ?? {}, req.params.id);
+      if (typeof parsed === 'string') {
+        res.status(400).json({ error: parsed });
+        return;
+      }
+      const saved = await lumenDb.upsertGoal(req.userId!, parsed, true);
+      res.json(saved);
+    })
+  );
 
-  app.delete('/api/goals/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-    await lumenDb.deleteGoal(req.userId!, req.params.id);
-    res.json({ ok: true });
-  });
+  app.post(
+    '/api/goals/:id/contribute',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const { amountCents } = req.body ?? {};
+      if (!isPositiveCents(amountCents)) {
+        res.status(400).json({ error: 'Valor de aporte inválido.' });
+        return;
+      }
+      await lumenDb.contributeGoal(req.userId!, req.params.id, amountCents);
+      res.json({ ok: true });
+    })
+  );
+
+  app.delete(
+    '/api/goals/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      await lumenDb.deleteGoal(req.userId!, req.params.id);
+      res.json({ ok: true });
+    })
+  );
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'Endpoint da API não encontrado.' });
   });
+
+  // Error handler JSON: DbHttpError, violação de unicidade (409),
+  // JSON inválido (400) e fallback 500 sem vazar detalhes internos.
+  app.use(
+    (err: unknown, _req: Request, res: Response, next: NextFunction) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      const e = err as { code?: string; type?: string };
+      if (err instanceof DbHttpError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      if (e?.code === '23505') {
+        res.status(409).json({ error: 'Registro já existente.' });
+        return;
+      }
+      if (e?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+        res.status(400).json({ error: 'JSON inválido no corpo da requisição.' });
+        return;
+      }
+      console.error('Unhandled API error:', err);
+      res.status(500).json({ error: 'Erro interno do servidor.' });
+    }
+  );
 
   return app;
 }
