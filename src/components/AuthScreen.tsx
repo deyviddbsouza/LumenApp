@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Check,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Mail,
+  MailCheck,
   ShieldCheck,
   User,
 } from 'lucide-react';
@@ -22,13 +24,29 @@ import { PWAInstallButton } from './PWAInstallButton';
 
 interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
+  /** Token de recovery vindo do link do e-mail (#access_token&type=recovery). */
+  recoveryAccessToken?: string | null;
+  /** Link de recuperação inválido/expirado detectado ao abrir o app. */
+  recoveryError?: string | null;
+  onPasswordReset?: () => void;
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({
+  onAuthenticated,
+  recoveryAccessToken = null,
+  recoveryError = null,
+  onPasswordReset,
+}) => {
+  const [mode, setMode] = useState<AuthMode>(
+    recoveryAccessToken || recoveryError ? 'reset' : 'login'
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [forgotSentMessage, setForgotSentMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState({
     name: false,
@@ -48,8 +66,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
     mode === 'register' && (touched.name || submitted) ? nameValidation.error : null;
 
   const showEmailError =
-    touched.email || submitted
-      ? mode === 'register'
+    mode !== 'reset' && (touched.email || submitted)
+      ? mode === 'register' || mode === 'forgot'
         ? emailValidation.error
         : !email.trim()
         ? 'Informe seu e-mail.'
@@ -57,19 +75,71 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
       : null;
 
   const showPasswordError =
-    touched.password || submitted
-      ? mode === 'register'
+    mode !== 'forgot' && (touched.password || submitted)
+      ? mode === 'register' || mode === 'reset'
         ? passwordValidation.error
         : !password
         ? 'Informe sua senha.'
         : null
       : null;
 
-  const switchMode = (nextMode: 'login' | 'register') => {
+  const showConfirmPasswordError =
+    mode === 'reset' && submitted && confirmPassword !== password
+      ? 'As senhas não conferem.'
+      : null;
+
+  const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setServerError('');
     setSubmitted(false);
+    setForgotSentMessage('');
+    setPassword('');
+    setConfirmPassword('');
     setTouched({ name: false, email: false, password: false });
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setTouched((prev) => ({ ...prev, email: true }));
+    setServerError('');
+    if (!emailValidation.valid) return;
+    setLoading(true);
+    try {
+      const res = await lumenApi.forgotPassword(emailValidation.normalized);
+      setForgotSentMessage(res.message);
+    } catch (err) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível enviar o link. Tente novamente.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setTouched((prev) => ({ ...prev, password: true }));
+    setServerError('');
+    if (!recoveryAccessToken) return;
+    if (!passwordValidation.valid || confirmPassword !== password) return;
+    setLoading(true);
+    try {
+      await lumenApi.resetPassword(recoveryAccessToken, password);
+      switchMode('login');
+      onPasswordReset?.();
+    } catch (err) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível redefinir a senha. Tente novamente.'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -248,14 +318,25 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
         <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl shadow-slate-900/[0.06] sm:p-8">
           <h1 className="font-display text-xl font-bold tracking-tight">
-            {mode === 'login' ? 'Bem-vindo de volta' : 'Crie sua conta'}
+            {mode === 'login'
+              ? 'Bem-vindo de volta'
+              : mode === 'register'
+              ? 'Crie sua conta'
+              : mode === 'forgot'
+              ? 'Esqueci minha senha'
+              : 'Definir nova senha'}
           </h1>
           <p className="mt-1.5 text-sm text-slate-500">
             {mode === 'login'
               ? 'Entre para continuar.'
-              : 'Leva menos de um minuto.'}
+              : mode === 'register'
+              ? 'Leva menos de um minuto.'
+              : mode === 'forgot'
+              ? 'Informe seu e-mail e enviamos um link seguro para redefinir a senha.'
+              : 'Escolha uma nova senha para a sua conta.'}
           </p>
 
+          {(mode === 'login' || mode === 'register') && (
           <div className="mt-7 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
             <button
               type="button"
@@ -282,8 +363,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               Criar conta
             </button>
           </div>
+          )}
 
-          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+          <form
+            onSubmit={
+              mode === 'forgot'
+                ? handleForgotSubmit
+                : mode === 'reset'
+                ? handleResetSubmit
+                : handleSubmit
+            }
+            noValidate
+            className="mt-6 space-y-4"
+          >
             {mode === 'register' && (
               <div>
                 <label
@@ -321,6 +413,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </div>
             )}
 
+            {mode !== 'reset' && (
             <div>
               <label
                 htmlFor="auth-email"
@@ -355,13 +448,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </div>
               {fieldError(showEmailError)}
             </div>
+            )}
 
+            {mode !== 'forgot' && (
             <div>
               <label
                 htmlFor="auth-password"
                 className="mb-2 block text-xs font-semibold text-slate-700"
               >
-                Senha
+                {mode === 'reset' ? 'Nova senha' : 'Senha'}
               </label>
               <div className="group relative">
                 <Lock
@@ -373,7 +468,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                 <input
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                  autoComplete={
+                    mode === 'register' || mode === 'reset'
+                      ? 'new-password'
+                      : 'current-password'
+                  }
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -381,7 +480,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   }}
                   onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
                   placeholder={
-                    mode === 'register' ? 'Mínimo de 8 caracteres' : 'Digite sua senha'
+                    mode === 'register' || mode === 'reset'
+                      ? 'Mínimo de 8 caracteres'
+                      : 'Digite sua senha'
                   }
                   aria-invalid={Boolean(showPasswordError)}
                   className={`${inputClassName(showPasswordError)} pr-12`}
@@ -401,7 +502,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </div>
               {fieldError(showPasswordError)}
 
-              {mode === 'register' && (
+              {(mode === 'register' || mode === 'reset') && (
                 <ul className="mt-3 space-y-1.5">
                   {passwordRules.map((rule) => {
                     const showFail = (touched.password || submitted) && !rule.met;
@@ -433,7 +534,75 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   })}
                 </ul>
               )}
+
+              {mode === 'login' && (
+                <div className="mt-2 text-right">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('forgot')}
+                    className="cursor-pointer text-xs font-semibold text-slate-500 transition-colors hover:text-amber-600"
+                  >
+                    Esqueci minha senha
+                  </button>
+                </div>
+              )}
             </div>
+            )}
+
+            {mode === 'reset' && recoveryAccessToken && (
+              <div>
+                <label
+                  htmlFor="auth-confirm-password"
+                  className="mb-2 block text-xs font-semibold text-slate-700"
+                >
+                  Confirmar nova senha
+                </label>
+                <div className="group relative">
+                  <Lock
+                    className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                      showConfirmPasswordError
+                        ? 'text-rose-600'
+                        : 'text-slate-400 group-focus-within:text-amber-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="auth-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (serverError) setServerError('');
+                    }}
+                    placeholder="Repita a nova senha"
+                    aria-invalid={Boolean(showConfirmPasswordError)}
+                    className={inputClassName(showConfirmPasswordError)}
+                  />
+                </div>
+                {fieldError(showConfirmPasswordError)}
+              </div>
+            )}
+
+            {mode === 'reset' && recoveryError && !recoveryAccessToken && (
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{recoveryError}</span>
+              </p>
+            )}
+
+            {mode === 'forgot' && forgotSentMessage && (
+              <p
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800"
+              >
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{forgotSentMessage}</span>
+              </p>
+            )}
 
             {serverError && (
               <p
@@ -445,6 +614,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               </p>
             )}
 
+            {!(mode === 'reset' && !recoveryAccessToken) && (
             <button
               type="submit"
               disabled={loading}
@@ -457,10 +627,34 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                 </>
               ) : mode === 'register' ? (
                 'Criar conta'
+              ) : mode === 'forgot' ? (
+                'Enviar link de redefinição'
+              ) : mode === 'reset' ? (
+                'Redefinir senha'
               ) : (
                 'Entrar'
               )}
             </button>
+            )}
+
+            {(mode === 'forgot' || mode === 'reset') && (
+              <button
+                type="button"
+                onClick={() =>
+                  switchMode(
+                    mode === 'reset' && !recoveryAccessToken
+                      ? 'forgot'
+                      : 'login'
+                  )
+                }
+                className="flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 transition-colors hover:text-slate-950"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                {mode === 'reset' && !recoveryAccessToken
+                  ? 'Solicitar um novo link'
+                  : 'Voltar para entrar'}
+              </button>
+            )}
           </form>
 
           <PWAInstallButton variant="auth" />

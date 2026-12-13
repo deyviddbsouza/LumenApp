@@ -30,6 +30,12 @@ import {
   validateFullName,
   validatePassword,
 } from './src/utils/authValidation.ts';
+import {
+  FORGOT_PASSWORD_GENERIC_MESSAGE,
+  isPlausibleAccessToken,
+  RESET_LINK_INVALID_MESSAGE,
+  resolvePasswordResetRedirectUrl,
+} from './src/utils/passwordRecovery.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -308,6 +314,43 @@ function sendRateLimited(res: Response): void {
   res.status(429).json({
     error: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',
   });
+}
+
+/* ---------------- Recuperação de senha (Supabase Auth) ---------------- */
+
+const SUPABASE_AUTH_TIMEOUT_MS = 8_000;
+
+/** fetch com timeout para o GoTrue; nunca loga token/senha/corpo. */
+async function supabaseAuthFetch(
+  path: string,
+  init: RequestInit & { accessToken?: string }
+): Promise<globalThis.Response | null> {
+  const cfg = getSupabaseRuntimeConfig();
+  if (!cfg.url || !cfg.publishableKey) return null;
+  const { accessToken, ...rest } = init;
+  try {
+    return await fetch(`${cfg.url.replace(/\/$/, '')}/auth/v1${path}`, {
+      ...rest,
+      headers: {
+        apikey: cfg.publishableKey,
+        Authorization: `Bearer ${accessToken ?? cfg.publishableKey}`,
+        'Content-Type': 'application/json',
+        ...((rest.headers as Record<string, string>) ?? {}),
+      },
+      signal: AbortSignal.timeout(SUPABASE_AUTH_TIMEOUT_MS),
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Tempo mínimo de resposta do forgot-password (anti-enumeração por timing). */
+async function waitMinimumResponseTime(startedAt: number): Promise<void> {
+  const elapsed = Date.now() - startedAt;
+  const minimumMs = 400;
+  if (elapsed < minimumMs) {
+    await new Promise((resolve) => setTimeout(resolve, minimumMs - elapsed));
+  }
 }
 
 function getTodayISO(): string {
@@ -805,6 +848,175 @@ export async function createApiApp(): Promise<express.Express> {
       res.json({ ok: true });
     })
   );
+
+  /*
+   * Esqueci minha senha: resposta SEMPRE genérica (200), exista ou não a
+   * conta, para não virar oráculo de enumeração de e-mails. O e-mail com o
+   * link seguro é enviado pelo Supabase Auth; erros dele não vazam.
+   */
+  app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
+    const startedAt = Date.now();
+    const emailRaw = typeof req.body?.email === 'string' ? req.body.email : '';
+    const emailCheck = validateEmail(emailRaw);
+
+    if (isAuthRateLimited(req, emailCheck.normalized || emailRaw)) {
+      sendRateLimited(res);
+      return;
+    }
+
+    try {
+      if (emailCheck.valid) {
+        const existing = await lumenDb.findUserByEmail(emailCheck.normalized);
+        if (existing) {
+          const redirectTo = resolvePasswordResetRedirectUrl(
+            req.headers.origin
+          );
+          const recoverRes = await supabaseAuthFetch(
+            `/recover?redirect_to=${encodeURIComponent(redirectTo)}`,
+            {
+              method: 'POST',
+              body: JSON.stringify({ email: emailCheck.normalized }),
+            }
+          );
+          if (!recoverRes || !recoverRes.ok) {
+            // Sem e-mail/token no log: só o status para diagnóstico.
+            console.log(
+              '[Lumen Auth] Password recovery e-mail not sent (status:',
+              recoverRes?.status ?? 'network',
+              ')'
+            );
+          }
+        }
+      }
+    } catch (err) {
+      console.error(
+        'Forgot password error:',
+        err instanceof Error ? err.message : 'unknown'
+      );
+    }
+
+    await waitMinimumResponseTime(startedAt);
+    res.json({ ok: true, message: FORGOT_PASSWORD_GENERIC_MESSAGE });
+  });
+
+  /*
+   * Redefinir senha a partir do link do e-mail: o access_token de recovery
+   * é validado no Supabase, a senha nova vale no Supabase Auth e no login
+   * local, e todas as sessões antigas são encerradas (session_version).
+   */
+  app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
+    try {
+      if (isAuthRateLimited(req, 'reset-password')) {
+        sendRateLimited(res);
+        return;
+      }
+
+      const accessToken =
+        typeof req.body?.accessToken === 'string'
+          ? req.body.accessToken.trim()
+          : '';
+      const newPassword =
+        typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+      if (!isPlausibleAccessToken(accessToken)) {
+        res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
+        return;
+      }
+      const passwordCheck = validatePassword(newPassword);
+      if (!passwordCheck.valid) {
+        res.status(400).json({
+          error: passwordCheck.error,
+          fieldErrors: { password: passwordCheck.error },
+        });
+        return;
+      }
+
+      // 1) Token precisa ser válido no Supabase Auth.
+      const userRes = await supabaseAuthFetch('/user', {
+        method: 'GET',
+        accessToken,
+      });
+      if (!userRes || !userRes.ok) {
+        res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
+        return;
+      }
+      const supabaseUser = (await userRes.json().catch(() => null)) as {
+        id?: unknown;
+        email?: unknown;
+      } | null;
+      const supabaseUserId =
+        typeof supabaseUser?.id === 'string' ? supabaseUser.id : '';
+      const supabaseEmail =
+        typeof supabaseUser?.email === 'string'
+          ? supabaseUser.email.trim().toLowerCase()
+          : '';
+      if (!supabaseUserId || !supabaseEmail) {
+        res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
+        return;
+      }
+
+      // 2) O token precisa corresponder a um usuário local (id + e-mail).
+      //    Contas legadas (id usr_*) ainda não sincronizadas casam pelo
+      //    e-mail — o token prova a posse dele — e são rekeyadas.
+      let localUser = await lumenDb.findUserById(supabaseUserId);
+      if (localUser && localUser.email.toLowerCase() !== supabaseEmail) {
+        res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
+        return;
+      }
+      if (!localUser) {
+        const byEmail = await lumenDb.findUserByEmail(supabaseEmail);
+        if (!byEmail) {
+          res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
+          return;
+        }
+        if (!byEmail.id.startsWith('usr_')) {
+          // UUID local diferente do Supabase: não é a mesma conta.
+          res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
+          return;
+        }
+        const rekeyed = await lumenDb.rekeyLocalUserId(
+          byEmail.id,
+          supabaseUserId
+        );
+        localUser = rekeyed ?? byEmail;
+      }
+
+      // 3) Senha nova no Supabase Auth (com o próprio token de recovery).
+      const updateRes = await supabaseAuthFetch('/user', {
+        method: 'PUT',
+        accessToken,
+        body: JSON.stringify({ password: newPassword }),
+      });
+      if (!updateRes || !updateRes.ok) {
+        res.status(400).json({
+          error:
+            updateRes?.status === 422
+              ? 'A nova senha não atende aos requisitos de segurança. Escolha outra e tente novamente.'
+              : RESET_LINK_INVALID_MESSAGE,
+        });
+        return;
+      }
+
+      // 4) Senha nova no login local + encerra sessões antigas.
+      await lumenDb.updateUserPassword(
+        localUser.id,
+        await hashPassword(newPassword),
+        newPassword
+      );
+      await lumenDb.bumpSessionVersion(localUser.id);
+      lumenDb.clearUserSupabaseSession(localUser.id);
+      clearSessionCookie(req, res);
+      res.json({ ok: true });
+    } catch (err) {
+      console.error(
+        'Reset password error:',
+        err instanceof Error ? err.message : 'unknown'
+      );
+      res.status(500).json({
+        error: 'Não foi possível redefinir a senha. Tente novamente.',
+      });
+    }
+  });
 
   app.get('/api/auth/me', requireAuth, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const user = await lumenDb.findUserById(req.userId!);

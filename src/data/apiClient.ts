@@ -54,7 +54,13 @@ export const SESSION_EXPIRED_EVENT = 'lumen:session-expired';
 const REQUEST_TIMEOUT_MS = 15_000;
 // Auth endpoints legitimately answer 401 for wrong credentials / no session;
 // those must not trigger the global "session expired" flow (avoids loops).
-const AUTH_PATHS = ['/api/auth/login', '/api/auth/register', '/api/auth/me'];
+const AUTH_PATHS = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/me',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+];
 
 export class ApiError extends Error {
   status: number;
@@ -149,6 +155,28 @@ export const lumenApi = {
     });
     setAuthToken(res.token);
     return res;
+  },
+
+  /** Always resolves with the generic message, account or not. */
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    return apiRequest<{ ok: boolean; message: string }>(
+      '/api/auth/forgot-password',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }
+    );
+  },
+
+  async resetPassword(
+    accessToken: string,
+    newPassword: string
+  ): Promise<void> {
+    await apiRequest('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ accessToken, newPassword }),
+    });
+    setAuthToken(null);
   },
 
   /** Restores the session from the httpOnly cookie, if still valid. */

@@ -46,6 +46,10 @@ import {
   shiftMonthKey,
 } from './utils/formatters';
 import { AuthScreen } from './components/AuthScreen';
+import {
+  parseRecoveryFragment,
+  type RecoveryFragment,
+} from './utils/passwordRecovery';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -105,6 +109,20 @@ const ProfileView = lazy(() =>
 );
 
 export default function App() {
+  // Retorno do link "esqueci minha senha": tokens vêm no fragmento.
+  // Captura uma vez e limpa a URL para o token não ficar no histórico.
+  const [recovery, setRecovery] = useState<RecoveryFragment | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const parsed = parseRecoveryFragment(window.location.hash);
+    if (parsed) {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}`
+      );
+    }
+    return parsed;
+  });
   const [user, setUser] = useState<AuthUser | null>(null);
   const [restoringSession, setRestoringSession] = useState(true);
   const [state, setState] = useState<LumenState>(() => createEmptyState());
@@ -269,6 +287,10 @@ export default function App() {
   // Restore the session from the httpOnly cookie so refreshing the app
   // does not log the user out.
   useEffect(() => {
+    if (recovery) {
+      setRestoringSession(false);
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const restored = await lumenApi.me();
@@ -312,8 +334,33 @@ export default function App() {
     [state.budgets]
   );
 
-  if (!user) {
-    if (restoringSession) {
+  const toastElement = toast && (
+    <div
+      key={toast.id}
+      role="status"
+      aria-live="polite"
+      className="animate-toast-in fixed left-1/2 bottom-24 sm:bottom-8 z-[60] -translate-x-1/2"
+    >
+      <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 pr-5 py-2.5 shadow-xl shadow-slate-900/25">
+        <span
+          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+            toast.kind === 'success'
+              ? 'bg-amber-400 text-slate-950'
+              : 'bg-rose-500 text-white'
+          }`}
+          aria-hidden="true"
+        >
+          {toast.kind === 'success' ? '✓' : '!'}
+        </span>
+        <span className="text-sm font-semibold text-white whitespace-nowrap">
+          {toast.message}
+        </span>
+      </div>
+    </div>
+  );
+
+  if (!user || recovery) {
+    if (!recovery && restoringSession) {
       return (
         <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-[#F7F7F4]">
           <svg
@@ -338,7 +385,22 @@ export default function App() {
     }
     return (
       <>
-        <AuthScreen onAuthenticated={handleAuthenticated} />
+        <AuthScreen
+          onAuthenticated={handleAuthenticated}
+          recoveryAccessToken={
+            recovery?.kind === 'recovery' ? recovery.accessToken : null
+          }
+          recoveryError={recovery?.kind === 'error' ? recovery.message : null}
+          onPasswordReset={() => {
+            setRecovery(null);
+            mutationVersionRef.current += 1;
+            setAuthToken(null);
+            setUser(null);
+            setState(createEmptyState());
+            showToast('Senha redefinida. Entre com a nova senha.');
+          }}
+        />
+        {toastElement}
         <OfflineIndicator />
       </>
     );
@@ -1215,30 +1277,7 @@ export default function App() {
         }}
       />
 
-      {toast && (
-        <div
-          key={toast.id}
-          role="status"
-          aria-live="polite"
-          className="animate-toast-in fixed left-1/2 bottom-24 sm:bottom-8 z-[60] -translate-x-1/2"
-        >
-          <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 pr-5 py-2.5 shadow-xl shadow-slate-900/25">
-            <span
-              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                toast.kind === 'success'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'bg-rose-500 text-white'
-              }`}
-              aria-hidden="true"
-            >
-              {toast.kind === 'success' ? '✓' : '!'}
-            </span>
-            <span className="text-sm font-semibold text-white whitespace-nowrap">
-              {toast.message}
-            </span>
-          </div>
-        </div>
-      )}
+      {toastElement}
 
       <OfflineIndicator />
     </div>
