@@ -1179,6 +1179,7 @@ export default function App() {
                   onUserUpdated={setUser}
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}
+                  onNavigate={setActiveSection}
                 />
               )}
             </div>

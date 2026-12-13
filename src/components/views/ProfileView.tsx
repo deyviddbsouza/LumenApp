@@ -1,8 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
   Calendar,
   Check,
+  ChevronRight,
+  CreditCard,
+  Download,
+  FileUp,
   KeyRound,
   LogOut,
   MapPin,
@@ -10,15 +14,17 @@ import {
   Phone,
   Plus,
   Save,
+  Repeat,
   ShieldAlert,
   Trash2,
+  User,
   UserCheck,
   Wallet,
   X,
 } from 'lucide-react';
 import { lumenApi, type AuthUser } from '../../data/apiClient';
 import type { LumenState } from '../../data/lumenRepository';
-import type { ProfileCustomField } from '../../types/lumen';
+import type { ProfileCustomField, SectionId } from '../../types/lumen';
 import {
   formatBRL,
   formatCentsToInput,
@@ -44,7 +50,10 @@ interface ProfileViewProps {
   onUserUpdated: (user: AuthUser) => void;
   onClearFinancialData: () => Promise<boolean>;
   onLogout: () => void;
+  onNavigate?: (section: SectionId) => void;
 }
+
+type ProfileSection = 'dados' | 'extras' | 'seguranca' | 'controle';
 
 const AVATAR_SWATCHES = [
   { color: '#0F172A', label: 'Preto' },
@@ -69,7 +78,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onUserUpdated,
   onClearFinancialData,
   onLogout,
+  onNavigate,
 }) => {
+  const [openSection, setOpenSection] = useState<ProfileSection | null>(null);
+  const sectionContentRef = useRef<HTMLDivElement>(null);
+  const openProfileSection = (section: ProfileSection) => {
+    setOpenSection((prev) => (prev === section ? null : section));
+    // No mobile o conteúdo abre abaixo do menu: rola até ele.
+    requestAnimationFrame(() => {
+      if (window.innerWidth < 1024) {
+        sectionContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  };
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(formatPhoneBRInput(user.phone ?? ''));
@@ -419,119 +440,158 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
+  const menuItem = (
+    icon: React.ReactNode,
+    label: string,
+    subtitle: string | null,
+    onClick: () => void,
+    active = false
+  ) => (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={active || undefined}
+      className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer transition-colors hover:bg-[#F8FAFC] ${
+        active ? 'bg-amber-50/70' : ''
+      }`}
+    >
+      <span className="h-10 w-10 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-[#0F172A] truncate">
+          {label}
+        </span>
+        {subtitle && (
+          <span className="block text-xs text-[#64748B] truncate">{subtitle}</span>
+        )}
+      </span>
+      <ChevronRight
+        className={`h-4 w-4 shrink-0 text-[#94A3B8] transition-transform ${
+          active ? 'rotate-90' : ''
+        }`}
+        aria-hidden="true"
+      />
+    </button>
+  );
+
+  const menuGroup = (title: string, items: React.ReactNode) => (
+    <div>
+      <h3 className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+        {title}
+      </h3>
+      <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 divide-y divide-[#F1F5F9] overflow-hidden">
+        {items}
+      </div>
+    </div>
+  );
+
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
-      {/* Dominant Banking Brown Identity Hero */}
-      <section className="lumen-card rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#78350F] text-white p-4 sm:p-6 lg:p-7 shadow-lg shadow-[#0F172A]/15">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
-            <div
-              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center text-white font-display font-bold text-xl sm:text-2xl shrink-0 ring-4 ring-[#FCD34D]/35 shadow-md"
-              style={{ backgroundColor: user.avatarColor || '#0F172A' }}
-            >
-              {initials || 'U'}
+      {/* Topo claro na identidade Lumen */}
+      <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6">
+        <div className="flex flex-col items-center text-center gap-3">
+          <div
+            className="h-20 w-20 sm:h-24 sm:w-24 rounded-full flex items-center justify-center text-white font-display font-bold text-2xl sm:text-3xl shrink-0 ring-4 ring-amber-400/70 shadow-sm"
+            style={{ backgroundColor: user.avatarColor || '#0F172A' }}
+          >
+            {initials || 'U'}
+          </div>
+          <div className="min-w-0 space-y-1">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A] truncate">
+              {user.name}
+            </h2>
+            <p className="text-sm text-[#64748B] truncate">{user.email}</p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+              <UserCheck className="h-3 w-3" aria-hidden="true" />
+              Conta privada ativa
+            </span>
+          </div>
+          <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
+            {user.occupation && (
+              <span className="inline-flex items-center gap-1">
+                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+                {user.occupation}
+              </span>
+            )}
+            {user.city && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                {user.city}
+              </span>
+            )}
+            {user.phone && (
+              <span className="inline-flex items-center gap-1">
+                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                {user.phone}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+              Desde {formatFullDateBR(user.createdAt.slice(0, 10))}
+            </span>
+          </div>
+
+          {/* Cor do avatar */}
+          <div className="flex flex-wrap justify-center items-center gap-2 pt-1">
+            <span className="text-[11px] text-[#64748B] mr-1">Cor do perfil:</span>
+            {AVATAR_SWATCHES.map((sw) => {
+              const selected = user.avatarColor === sw.color;
+              return (
+                <button
+                  key={sw.color}
+                  type="button"
+                  onClick={() => handleSelectAvatarColor(sw.color)}
+                  title={sw.label}
+                  aria-label={`Selecionar cor ${sw.label}`}
+                  className={`h-5 w-5 rounded-full border-2 transition-transform cursor-pointer ${
+                    selected
+                      ? 'border-amber-500 scale-115 shadow-sm'
+                      : 'border-[#E2E8F0] hover:scale-110'
+                  }`}
+                  style={{ backgroundColor: sw.color }}
+                />
+              );
+            })}
+          </div>
+
+          {/* Estatísticas */}
+          <div className="grid grid-cols-3 gap-2 pt-2 text-center w-full max-w-sm">
+            <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
+              <span className="font-numbers text-base font-bold text-[#0F172A] block">
+                {state.accounts.length}
+              </span>
+              <span className="text-[10px] text-[#64748B]">Contas</span>
             </div>
-
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl sm:text-2xl font-bold truncate">
-                  {user.name}
-                </h2>
-                <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-[#FEF3C7]">
-                  <UserCheck className="h-3 w-3" aria-hidden="true" />
-                  Conta privada ativa
-                </span>
-              </div>
-              <p className="text-sm text-[#E2E8F0]/85 truncate">{user.email}</p>
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#FDE68A]">
-                {user.occupation && (
-                  <span className="inline-flex items-center gap-1">
-                    <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-                    {user.occupation}
-                  </span>
-                )}
-                {user.city && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                    {user.city}
-                  </span>
-                )}
-                {user.phone && (
-                  <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                    {user.phone}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                  Desde {formatFullDateBR(user.createdAt.slice(0, 10))}
-                </span>
-              </div>
-
-              {/* Avatar Color Interactive Picker */}
-              <div className="pt-2 flex flex-wrap items-center gap-2">
-                <span className="text-[11px] text-[#FDE68A]/85 mr-1">
-                  Cor do perfil:
-                </span>
-                {AVATAR_SWATCHES.map((sw) => {
-                  const selected = user.avatarColor === sw.color;
-                  return (
-                    <button
-                      key={sw.color}
-                      type="button"
-                      onClick={() => handleSelectAvatarColor(sw.color)}
-                      title={sw.label}
-                      aria-label={`Selecionar cor ${sw.label}`}
-                      className={`h-5 w-5 rounded-full border-2 transition-transform cursor-pointer ${
-                        selected
-                          ? 'border-white scale-115 shadow-sm'
-                          : 'border-white/30 hover:scale-110'
-                      }`}
-                      style={{ backgroundColor: sw.color }}
-                    />
-                  );
-                })}
-              </div>
+            <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
+              <span className="font-numbers text-base font-bold text-[#0F172A] block">
+                {state.cards.length}
+              </span>
+              <span className="text-[10px] text-[#64748B]">Cartões</span>
+            </div>
+            <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
+              <span className="font-numbers text-base font-bold text-[#0F172A] block">
+                {state.transactions.length}
+              </span>
+              <span className="text-[10px] text-[#64748B]">Registros</span>
             </div>
           </div>
 
-          {/* Completeness & Quick Stats */}
-          <div className="lg:w-72 rounded-xl bg-black/20 border border-white/15 p-4 space-y-3 shrink-0">
+          {/* Completude do perfil */}
+          <div className="w-full max-w-sm space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#E2E8F0]/90 font-medium">
+              <span className="text-[#475569] font-medium">
                 Completude do perfil
               </span>
-              <span className="font-numbers font-bold text-[#FCD34D]">
+              <span className="font-numbers font-bold text-amber-600">
                 {completeness}%
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-white/15 overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
               <div
-                className="lumen-progress-bar h-full rounded-full bg-[#FCD34D]"
+                className="lumen-progress-bar h-full rounded-full bg-amber-500"
                 style={{ width: `${completeness}%` }}
               />
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-              <div className="rounded-lg bg-white/10 py-2 px-1">
-                <span className="font-numbers text-sm font-bold block">
-                  {state.accounts.length}
-                </span>
-                <span className="text-[10px] text-[#FDE68A]">Contas</span>
-              </div>
-              <div className="rounded-lg bg-white/10 py-2 px-1">
-                <span className="font-numbers text-sm font-bold block">
-                  {state.cards.length}
-                </span>
-                <span className="text-[10px] text-[#FDE68A]">Cartões</span>
-              </div>
-              <div className="rounded-lg bg-white/10 py-2 px-1">
-                <span className="font-numbers text-sm font-bold block">
-                  {state.transactions.length}
-                </span>
-                <span className="text-[10px] text-[#FDE68A]">Registros</span>
-              </div>
             </div>
           </div>
         </div>
@@ -539,7 +599,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {profileFeedback && (
         <div
-          className={`rounded-xl border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 ${
+          className={`rounded-2xl border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 ${
             profileFeedback.type === 'ok'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
               : 'bg-rose-50 border-rose-200 text-rose-800'
@@ -557,671 +617,771 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       )}
 
-      {/* Main Grid: Personal Details Form + Custom Profile Information */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6">
-        {/* Core Information Form (Add / Modify / Clear any field) */}
-        <section className="xl:col-span-7 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4 sm:space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
-            <div>
-              <h3 className="text-[15px] font-bold text-[#334155]">
-                Informações Pessoais e Financeiras
-              </h3>
-              <p className="text-xs text-[#475569]">
-                Adicione, altere ou apague individualmente qualquer informação do seu cadastro
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleClearAllOptionalFields}
-              disabled={savingProfile}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] hover:border-rose-300 hover:bg-rose-50 px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-rose-700 transition-colors cursor-pointer"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Apagar opcionais</span>
-            </button>
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-4 sm:gap-6 items-start">
+        {/* Menu em grupos */}
+        <div className="space-y-4">
+          {menuGroup(
+            'Conta',
+            <>
+              {menuItem(
+                <User className="h-5 w-5" aria-hidden="true" />,
+                'Dados pessoais',
+                'Nome, telefone, cidade e objetivo',
+                () => openProfileSection('dados'),
+                openSection === 'dados'
+              )}
+              {menuItem(
+                <Wallet className="h-5 w-5" aria-hidden="true" />,
+                'Renda mensal',
+                user.monthlyIncomeCents !== null &&
+                  user.monthlyIncomeCents !== undefined
+                  ? formatBRL(user.monthlyIncomeCents)
+                  : 'Não informada',
+                () => openProfileSection('dados'),
+                openSection === 'dados'
+              )}
+              {menuItem(
+                <Plus className="h-5 w-5" aria-hidden="true" />,
+                'Informações extras',
+                'Chave PIX, referências e outros dados livres',
+                () => openProfileSection('extras'),
+                openSection === 'extras'
+              )}
+              {menuItem(
+                <KeyRound className="h-5 w-5" aria-hidden="true" />,
+                'Segurança',
+                'Senha de acesso',
+                () => openProfileSection('seguranca'),
+                openSection === 'seguranca'
+              )}
+            </>
+          )}
 
-          <form onSubmit={handleSaveCoreProfile} noValidate className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label
-                  htmlFor="prof-name"
-                  className="block text-xs font-semibold text-[#1E293B] mb-1.5"
-                >
-                  Nome completo (primeiro e segundo nome)
-                </label>
-                <input
-                  id="prof-name"
-                  type="text"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
-                  placeholder="Ex: Maria Silva"
-                  className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
-                    !nameValidation.valid
-                      ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                      : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
-                  }`}
-                />
-                {!nameValidation.valid && nameValidation.error && (
-                  <p className="mt-1 text-[11px] font-medium text-rose-700">
-                    {nameValidation.error}
-                  </p>
+          {onNavigate &&
+            menuGroup(
+              'App',
+              <>
+                {menuItem(
+                  <CreditCard className="h-5 w-5" aria-hidden="true" />,
+                  'Contas e cartões',
+                  null,
+                  () => onNavigate('accounts')
                 )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="prof-email"
-                  className="block text-xs font-semibold text-[#1E293B] mb-1.5"
-                >
-                  E-mail da conta
-                </label>
-                <input
-                  id="prof-email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onBlur={() => setEmail((prev) => prev.trim().toLowerCase())}
-                  placeholder="voce@exemplo.com"
-                  className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
-                    !emailValidation.valid
-                      ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                      : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
-                  }`}
-                />
-                {!emailValidation.valid && emailValidation.error && (
-                  <p className="mt-1 text-[11px] font-medium text-rose-700">
-                    {emailValidation.error}
-                  </p>
+                {menuItem(
+                  <Repeat className="h-5 w-5" aria-hidden="true" />,
+                  'Assinaturas',
+                  'Ficam em Contas e cartões',
+                  () => onNavigate('accounts')
                 )}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="prof-phone"
-                    className="text-xs font-semibold text-[#1E293B]"
-                  >
-                    Telefone / WhatsApp
-                  </label>
-                  {user.phone && (
-                    <button
-                      type="button"
-                      onClick={() => handleClearSingleField('phone')}
-                      className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
-                    >
-                      Apagar
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="prof-phone"
-                  type="tel"
-                  inputMode="tel"
-                  maxLength={15}
-                  value={phone}
-                  onChange={(e) => setPhone(formatPhoneBRInput(e.target.value))}
-                  placeholder="Ex: (11) 99999-9999"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="prof-city"
-                    className="text-xs font-semibold text-[#1E293B]"
-                  >
-                    Cidade / UF
-                  </label>
-                  {user.city && (
-                    <button
-                      type="button"
-                      onClick={() => handleClearSingleField('city')}
-                      className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
-                    >
-                      Apagar
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="prof-city"
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  onBlur={() => setCity((prev) => formatCityUFOnBlur(prev))}
-                  placeholder="Ex: São Paulo, SP"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="prof-occ"
-                    className="text-xs font-semibold text-[#1E293B]"
-                  >
-                    Profissão / Ocupação
-                  </label>
-                  {user.occupation && (
-                    <button
-                      type="button"
-                      onClick={() => handleClearSingleField('occupation')}
-                      className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
-                    >
-                      Apagar
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="prof-occ"
-                  type="text"
-                  value={occupation}
-                  onChange={(e) => setOccupation(e.target.value)}
-                  onBlur={() => setOccupation((prev) => formatTitleCaseBR(prev))}
-                  placeholder="Ex: Empresário, Engenheiro"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="prof-birth"
-                    className="text-xs font-semibold text-[#1E293B]"
-                  >
-                    Data de nascimento
-                  </label>
-                  {user.birthDate && (
-                    <button
-                      type="button"
-                      onClick={() => handleClearSingleField('birthDate')}
-                      className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
-                    >
-                      Apagar
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="prof-birth"
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="prof-income"
-                    className="text-xs font-semibold text-[#1E293B] inline-flex items-center gap-1.5"
-                  >
-                    <Wallet className="h-3.5 w-3.5 text-[#0F172A]" aria-hidden="true" />
-                    <span>Renda mensal declarada (R$)</span>
-                  </label>
-                  {user.monthlyIncomeCents !== null &&
-                    user.monthlyIncomeCents !== undefined && (
-                      <button
-                        type="button"
-                        onClick={() => handleClearSingleField('monthlyIncomeCents')}
-                        className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
-                      >
-                        Apagar ({formatBRL(user.monthlyIncomeCents)})
-                      </button>
-                    )}
-                </div>
-                <div className="relative">
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#475569]"
-                  >
-                    R$
-                  </span>
-                  <input
-                    id="prof-income"
-                    type="text"
-                    inputMode="decimal"
-                    value={incomeInput}
-                    onChange={(e) =>
-                      setIncomeInput(formatCurrencyInputLive(e.target.value))
-                    }
-                    placeholder="0,00"
-                    className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-numbers text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
-                  />
-                </div>
-              </div>
-
-              <div className="sm:col-span-2">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="prof-bio"
-                    className="text-xs font-semibold text-[#1E293B]"
-                  >
-                    Objetivo financeiro ou notas pessoais
-                  </label>
-                  {user.bio && (
-                    <button
-                      type="button"
-                      onClick={() => handleClearSingleField('bio')}
-                      className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
-                    >
-                      Apagar
-                    </button>
-                  )}
-                </div>
-                <textarea
-                  id="prof-bio"
-                  rows={3}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="Descreva sua meta principal, perfil de investidor ou lembretes..."
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors shadow-xs cursor-pointer"
-              >
-                <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{savingProfile ? 'Salvando...' : 'Salvar informações'}</span>
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Custom Profile Information CRUD */}
-        <section className="xl:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs flex flex-col justify-between gap-4 sm:gap-5">
-          <div className="space-y-4">
-            <div className="pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
-              <h3 className="text-[15px] font-bold text-[#334155]">
-                Informações Extras do Perfil
-              </h3>
-              <p className="text-xs text-[#475569]">
-                Adicione, edite ou apague dados livres como Chave PIX, agência ou referências
-              </p>
-            </div>
-
-            {/* Quick suggestions */}
-            <div className="flex flex-wrap gap-1.5">
-              {SUGGESTED_CUSTOM_LABELS.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => {
-                    setNewFieldLabel(label);
-                    setNewFieldValue((prev) =>
-                      formatCustomFieldValueLive(label, prev)
-                    );
-                  }}
-                  className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0F172A] hover:text-[#0F172A] px-2.5 py-1 text-[11px] font-medium text-[#475569] transition-colors cursor-pointer"
-                >
-                  + {label}
-                </button>
-              ))}
-            </div>
-
-            {/* Add new custom info */}
-            <form
-              onSubmit={handleAddCustomField}
-              className="rounded-3xl bg-[#F8FAFC] p-3.5 space-y-2.5"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  value={newFieldLabel}
-                  onChange={(e) => setNewFieldLabel(e.target.value)}
-                  onBlur={() => setNewFieldLabel((prev) => prev.trim())}
-                  placeholder="Título (ex: Chave PIX)"
-                  aria-label="Título da nova informação"
-                  className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
-                />
-                <input
-                  type="text"
-                  value={newFieldValue}
-                  onChange={(e) =>
-                    setNewFieldValue(
-                      formatCustomFieldValueLive(newFieldLabel, e.target.value)
-                    )
-                  }
-                  placeholder={getCustomFieldPlaceholder(newFieldLabel)}
-                  aria-label="Valor da nova informação"
-                  className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!newFieldLabel.trim() || !newFieldValue.trim()}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 disabled:bg-[#E2E8F0] disabled:text-[#64748B] py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Adicionar informação ao perfil</span>
-              </button>
-            </form>
-
-            {/* Saved custom items list */}
-            {customFields.length === 0 ? (
-              <div className="py-8 text-center rounded-xl border border-dashed border-[#E2E8F0]">
-                <p className="text-xs font-medium text-[#475569]">
-                  Nenhuma informação extra adicionada ainda.
-                </p>
-                <p className="mt-1 text-[11px] text-[#64748B]">
-                  Use os campos acima para registrar informações úteis do seu perfil.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                {customFields.map((item) => {
-                  const isEditing = editingFieldId === item.id;
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3"
-                    >
-                      {isEditing ? (
-                        <div className="space-y-2">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <input
-                              type="text"
-                              value={editFieldLabel}
-                              onChange={(e) => setEditFieldLabel(e.target.value)}
-                              className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
-                            />
-                            <input
-                              type="text"
-                              value={editFieldValue}
-                              onChange={(e) =>
-                                setEditFieldValue(
-                                  formatCustomFieldValueLive(
-                                    editFieldLabel,
-                                    e.target.value
-                                  )
-                                )
-                              }
-                              placeholder={getCustomFieldPlaceholder(editFieldLabel)}
-                              className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
-                            />
-                          </div>
-                          <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setEditingFieldId(null)}
-                              className="px-2.5 py-1 text-[11px] text-[#475569] hover:text-[#0F172A] cursor-pointer"
-                            >
-                              Cancelar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSaveEditedCustomField(item.id)}
-                              className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                            >
-                              <Check className="h-3 w-3" aria-hidden="true" />
-                              <span>Salvar</span>
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
-                              {item.label}
-                            </p>
-                            <p className="text-sm font-medium text-[#0F172A] truncate">
-                              {item.value}
-                            </p>
-                          </div>
-                          <div className="inline-flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingFieldId(item.id);
-                                setEditFieldLabel(item.label);
-                                setEditFieldValue(item.value);
-                              }}
-                              aria-label={`Editar ${item.label}`}
-                              className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
-                            >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCustomField(item.id)}
-                              aria-label={`Apagar ${item.label}`}
-                              className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* Security & Account Management Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Password Change */}
-        <section className="lumen-card rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
-            <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="font-display text-sm font-bold text-[#0F172A]">
-                Segurança de Acesso
-              </h3>
-              <p className="text-xs text-[#475569]">
-                Altere sua senha de acesso privado
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleChangePassword} noValidate className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="pwd-current"
-                  className="block text-xs font-semibold text-[#1E293B] mb-1"
-                >
-                  Senha atual
-                </label>
-                <input
-                  id="pwd-current"
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Sua senha atual"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
-                />
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label
-                    htmlFor="pwd-new"
-                    className="block text-xs font-semibold text-[#1E293B]"
-                  >
-                    Nova senha (mín. 8)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword((prev) => !prev)}
-                    className="text-[11px] font-medium text-[#0F172A] hover:underline cursor-pointer"
-                  >
-                    {showNewPassword ? 'Ocultar' : 'Mostrar'}
-                  </button>
-                </div>
-                <input
-                  id="pwd-new"
-                  type={showNewPassword ? 'text' : 'password'}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Mín. 8 caracteres fortes"
-                  className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 ${
-                    (passwordSubmitted || newPassword.length > 0) &&
-                    !newPasswordValidation.valid
-                      ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20'
-                      : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30'
-                  }`}
-                />
-              </div>
-            </div>
-
-            {(newPassword.length > 0 || passwordSubmitted) && (
-              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-2.5 text-[11px]">
-                {[
-                  { label: '8+ caracteres', ok: newPasswordChecks.minLength },
-                  { label: '1 maiúscula', ok: newPasswordChecks.hasUppercase },
-                  { label: '1 minúscula', ok: newPasswordChecks.hasLowercase },
-                  { label: '1 número', ok: newPasswordChecks.hasNumber },
-                  { label: '1 especial', ok: newPasswordChecks.hasSpecial },
-                ].map((item) => (
-                  <li
-                    key={item.label}
-                    className={`flex items-center gap-1 font-medium ${
-                      item.ok ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </li>
-                ))}
-              </ul>
+                {menuItem(
+                  <FileUp className="h-5 w-5" aria-hidden="true" />,
+                  'Importar extrato',
+                  'OFX ou CSV do banco, em Transações',
+                  () => onNavigate('transactions')
+                )}
+              </>
             )}
 
-            {passwordFeedback && (
-              <p
-                className={`text-xs rounded-lg px-3 py-2 border ${
-                  passwordFeedback.type === 'ok'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    : 'bg-rose-50 border-rose-200 text-rose-700'
-                }`}
-              >
-                {passwordFeedback.text}
-              </p>
-            )}
+          {menuGroup(
+            'Dados',
+            <>
+              {onNavigate &&
+                menuItem(
+                  <Download className="h-5 w-5" aria-hidden="true" />,
+                  'Exportar dados',
+                  'CSV em Transações',
+                  () => onNavigate('transactions')
+                )}
+              {menuItem(
+                <Trash2 className="h-5 w-5" aria-hidden="true" />,
+                'Limpar meus dados',
+                'Apaga lançamentos, contas e cartões, com confirmação',
+                () => openProfileSection('controle'),
+                openSection === 'controle'
+              )}
+            </>
+          )}
 
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={savingPassword}
-                className="w-full sm:w-auto min-h-[40px] rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer"
-              >
-                {savingPassword ? 'Atualizando...' : 'Atualizar senha'}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Account Management & Removal */}
-        <section className="lumen-card rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
-            <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
-              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="font-display text-sm font-bold text-[#0F172A]">
-                Controle da Conta
-              </h3>
-              <p className="text-xs text-[#475569]">
-                Gerencie sua sessão e os dados da sua conta
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden">
             <button
               type="button"
               onClick={onLogout}
-              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#1E293B] cursor-pointer"
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-rose-50"
             >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Encerrar sessão</span>
+              <span className="h-10 w-10 shrink-0 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+                <LogOut className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="text-sm font-semibold text-rose-700">
+                Sair da conta
+              </span>
             </button>
           </div>
+        </div>
 
-          <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  // Confirmation happens in the App-level modal.
-                  const cleared = await onClearFinancialData();
-                  if (cleared) {
-                    setProfileFeedback({
-                      type: 'ok',
-                      text: 'Seus dados financeiros foram zerados.',
-                    });
-                  }
-                }}
-                className="text-xs font-medium text-[#475569] hover:text-rose-700 cursor-pointer"
+        {/* Seção aberta */}
+        <div ref={sectionContentRef} className="scroll-mt-4 min-w-0">
+          {openSection === null && (
+            <div className="lumen-card rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
+              <User className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[#1E293B]">
+                Toque em um item do menu
+              </p>
+              <p className="mt-1 text-xs text-[#475569]">
+                Dados pessoais, segurança e controle da conta abrem aqui.
+              </p>
+            </div>
+          )}
+          {openSection === 'dados' && (
+    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
+        <div>
+          <h3 className="text-[15px] font-bold text-[#334155]">
+            Informações Pessoais e Financeiras
+          </h3>
+          <p className="text-xs text-[#475569]">
+            Adicione, altere ou apague individualmente qualquer informação do seu cadastro
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleClearAllOptionalFields}
+          disabled={savingProfile}
+          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] hover:border-rose-300 hover:bg-rose-50 px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-rose-700 transition-colors cursor-pointer"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Apagar opcionais</span>
+        </button>
+      </div>
+
+      <form onSubmit={handleSaveCoreProfile} noValidate className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="prof-name"
+              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+            >
+              Nome completo (primeiro e segundo nome)
+            </label>
+            <input
+              id="prof-name"
+              type="text"
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
+              placeholder="Ex: Maria Silva"
+              className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
+                !nameValidation.valid
+                  ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
+              }`}
+            />
+            {!nameValidation.valid && nameValidation.error && (
+              <p className="mt-1 text-[11px] font-medium text-rose-700">
+                {nameValidation.error}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-email"
+              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+            >
+              E-mail da conta
+            </label>
+            <input
+              id="prof-email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => setEmail((prev) => prev.trim().toLowerCase())}
+              placeholder="voce@exemplo.com"
+              className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
+                !emailValidation.valid
+                  ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
+              }`}
+            />
+            {!emailValidation.valid && emailValidation.error && (
+              <p className="mt-1 text-[11px] font-medium text-rose-700">
+                {emailValidation.error}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="prof-phone"
+                className="text-xs font-semibold text-[#1E293B]"
               >
-                Apagar apenas lançamentos, contas e cartões
-              </button>
-
-              {!confirmDeleteAccount && (
+                Telefone / WhatsApp
+              </label>
+              {user.phone && (
                 <button
                   type="button"
-                  onClick={() => setConfirmDeleteAccount(true)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline cursor-pointer"
+                  onClick={() => handleClearSingleField('phone')}
+                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
                 >
-                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Excluir minha conta</span>
+                  Apagar
                 </button>
               )}
             </div>
-
-            {confirmDeleteAccount && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 space-y-2.5">
-                <p className="text-xs text-rose-800 font-medium">
-                  Esta ação apaga permanentemente seu perfil, informações e todos os dados financeiros. Digite <strong>EXCLUIR</strong> para confirmar:
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={deletePhrase}
-                    onChange={(e) => setDeletePhrase(e.target.value)}
-                    placeholder="EXCLUIR"
-                    className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-mono text-rose-900 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={
-                      deletingAccount ||
-                      deletePhrase.trim().toUpperCase() !== 'EXCLUIR'
-                    }
-                    onClick={handleDeleteAccount}
-                    className="rounded-lg bg-rose-700 hover:bg-rose-600 disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                  >
-                    {deletingAccount ? 'Excluindo...' : 'Confirmar exclusão'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmDeleteAccount(false);
-                      setDeletePhrase('');
-                    }}
-                    className="text-xs text-rose-700 px-2 py-1 cursor-pointer"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            )}
+            <input
+              id="prof-phone"
+              type="tel"
+              inputMode="tel"
+              maxLength={15}
+              value={phone}
+              onChange={(e) => setPhone(formatPhoneBRInput(e.target.value))}
+              placeholder="Ex: (11) 99999-9999"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+            />
           </div>
-        </section>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="prof-city"
+                className="text-xs font-semibold text-[#1E293B]"
+              >
+                Cidade / UF
+              </label>
+              {user.city && (
+                <button
+                  type="button"
+                  onClick={() => handleClearSingleField('city')}
+                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                >
+                  Apagar
+                </button>
+              )}
+            </div>
+            <input
+              id="prof-city"
+              type="text"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              onBlur={() => setCity((prev) => formatCityUFOnBlur(prev))}
+              placeholder="Ex: São Paulo, SP"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="prof-occ"
+                className="text-xs font-semibold text-[#1E293B]"
+              >
+                Profissão / Ocupação
+              </label>
+              {user.occupation && (
+                <button
+                  type="button"
+                  onClick={() => handleClearSingleField('occupation')}
+                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                >
+                  Apagar
+                </button>
+              )}
+            </div>
+            <input
+              id="prof-occ"
+              type="text"
+              value={occupation}
+              onChange={(e) => setOccupation(e.target.value)}
+              onBlur={() => setOccupation((prev) => formatTitleCaseBR(prev))}
+              placeholder="Ex: Empresário, Engenheiro"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="prof-birth"
+                className="text-xs font-semibold text-[#1E293B]"
+              >
+                Data de nascimento
+              </label>
+              {user.birthDate && (
+                <button
+                  type="button"
+                  onClick={() => handleClearSingleField('birthDate')}
+                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                >
+                  Apagar
+                </button>
+              )}
+            </div>
+            <input
+              id="prof-birth"
+              type="date"
+              value={birthDate}
+              onChange={(e) => setBirthDate(e.target.value)}
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="prof-income"
+                className="text-xs font-semibold text-[#1E293B] inline-flex items-center gap-1.5"
+              >
+                <Wallet className="h-3.5 w-3.5 text-[#0F172A]" aria-hidden="true" />
+                <span>Renda mensal declarada (R$)</span>
+              </label>
+              {user.monthlyIncomeCents !== null &&
+                user.monthlyIncomeCents !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => handleClearSingleField('monthlyIncomeCents')}
+                    className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                  >
+                    Apagar ({formatBRL(user.monthlyIncomeCents)})
+                  </button>
+                )}
+            </div>
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#475569]"
+              >
+                R$
+              </span>
+              <input
+                id="prof-income"
+                type="text"
+                inputMode="decimal"
+                value={incomeInput}
+                onChange={(e) =>
+                  setIncomeInput(formatCurrencyInputLive(e.target.value))
+                }
+                placeholder="0,00"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-numbers text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+              />
+            </div>
+          </div>
+
+          <div className="sm:col-span-2">
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="prof-bio"
+                className="text-xs font-semibold text-[#1E293B]"
+              >
+                Objetivo financeiro ou notas pessoais
+              </label>
+              {user.bio && (
+                <button
+                  type="button"
+                  onClick={() => handleClearSingleField('bio')}
+                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                >
+                  Apagar
+                </button>
+              )}
+            </div>
+            <textarea
+              id="prof-bio"
+              rows={3}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Descreva sua meta principal, perfil de investidor ou lembretes..."
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+            />
+          </div>
+        </div>
+
+        <div className="pt-2 flex justify-end">
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors shadow-xs cursor-pointer"
+          >
+            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{savingProfile ? 'Salvando...' : 'Salvar informações'}</span>
+          </button>
+        </div>
+      </form>
+    </section>
+          )}
+          {openSection === 'extras' && (
+    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
+      <div className="space-y-4">
+        <div className="pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
+          <h3 className="text-[15px] font-bold text-[#334155]">
+            Informações Extras do Perfil
+          </h3>
+          <p className="text-xs text-[#475569]">
+            Adicione, edite ou apague dados livres como Chave PIX, agência ou referências
+          </p>
+        </div>
+
+        {/* Quick suggestions */}
+        <div className="flex flex-wrap gap-1.5">
+          {SUGGESTED_CUSTOM_LABELS.map((label) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                setNewFieldLabel(label);
+                setNewFieldValue((prev) =>
+                  formatCustomFieldValueLive(label, prev)
+                );
+              }}
+              className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0F172A] hover:text-[#0F172A] px-2.5 py-1 text-[11px] font-medium text-[#475569] transition-colors cursor-pointer"
+            >
+              + {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Add new custom info */}
+        <form
+          onSubmit={handleAddCustomField}
+          className="rounded-3xl bg-[#F8FAFC] p-3.5 space-y-2.5"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              type="text"
+              value={newFieldLabel}
+              onChange={(e) => setNewFieldLabel(e.target.value)}
+              onBlur={() => setNewFieldLabel((prev) => prev.trim())}
+              placeholder="Título (ex: Chave PIX)"
+              aria-label="Título da nova informação"
+              className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
+            />
+            <input
+              type="text"
+              value={newFieldValue}
+              onChange={(e) =>
+                setNewFieldValue(
+                  formatCustomFieldValueLive(newFieldLabel, e.target.value)
+                )
+              }
+              placeholder={getCustomFieldPlaceholder(newFieldLabel)}
+              aria-label="Valor da nova informação"
+              className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!newFieldLabel.trim() || !newFieldValue.trim()}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 disabled:bg-[#E2E8F0] disabled:text-[#64748B] py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Adicionar informação ao perfil</span>
+          </button>
+        </form>
+
+        {/* Saved custom items list */}
+        {customFields.length === 0 ? (
+          <div className="py-8 text-center rounded-xl border border-dashed border-[#E2E8F0]">
+            <p className="text-xs font-medium text-[#475569]">
+              Nenhuma informação extra adicionada ainda.
+            </p>
+            <p className="mt-1 text-[11px] text-[#64748B]">
+              Use os campos acima para registrar informações úteis do seu perfil.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+            {customFields.map((item) => {
+              const isEditing = editingFieldId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3"
+                >
+                  {isEditing ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={editFieldLabel}
+                          onChange={(e) => setEditFieldLabel(e.target.value)}
+                          className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
+                        />
+                        <input
+                          type="text"
+                          value={editFieldValue}
+                          onChange={(e) =>
+                            setEditFieldValue(
+                              formatCustomFieldValueLive(
+                                editFieldLabel,
+                                e.target.value
+                              )
+                            )
+                          }
+                          placeholder={getCustomFieldPlaceholder(editFieldLabel)}
+                          className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingFieldId(null)}
+                          className="px-2.5 py-1 text-[11px] text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEditedCustomField(item.id)}
+                          className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        >
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          <span>Salvar</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+                          {item.label}
+                        </p>
+                        <p className="text-sm font-medium text-[#0F172A] truncate">
+                          {item.value}
+                        </p>
+                      </div>
+                      <div className="inline-flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingFieldId(item.id);
+                            setEditFieldLabel(item.label);
+                            setEditFieldValue(item.value);
+                          }}
+                          aria-label={`Editar ${item.label}`}
+                          className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustomField(item.id)}
+                          aria-label={`Apagar ${item.label}`}
+                          className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+          )}
+          {openSection === 'seguranca' && (
+    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
+      <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
+        <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
+        </div>
+        <div>
+          <h3 className="font-display text-sm font-bold text-[#0F172A]">
+            Segurança de Acesso
+          </h3>
+          <p className="text-xs text-[#475569]">
+            Altere sua senha de acesso privado
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleChangePassword} noValidate className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label
+              htmlFor="pwd-current"
+              className="block text-xs font-semibold text-[#1E293B] mb-1"
+            >
+              Senha atual
+            </label>
+            <input
+              id="pwd-current"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Sua senha atual"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label
+                htmlFor="pwd-new"
+                className="block text-xs font-semibold text-[#1E293B]"
+              >
+                Nova senha (mín. 8)
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((prev) => !prev)}
+                className="text-[11px] font-medium text-[#0F172A] hover:underline cursor-pointer"
+              >
+                {showNewPassword ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
+            <input
+              id="pwd-new"
+              type={showNewPassword ? 'text' : 'password'}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Mín. 8 caracteres fortes"
+              className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 ${
+                (passwordSubmitted || newPassword.length > 0) &&
+                !newPasswordValidation.valid
+                  ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30'
+              }`}
+            />
+          </div>
+        </div>
+
+        {(newPassword.length > 0 || passwordSubmitted) && (
+          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-2.5 text-[11px]">
+            {[
+              { label: '8+ caracteres', ok: newPasswordChecks.minLength },
+              { label: '1 maiúscula', ok: newPasswordChecks.hasUppercase },
+              { label: '1 minúscula', ok: newPasswordChecks.hasLowercase },
+              { label: '1 número', ok: newPasswordChecks.hasNumber },
+              { label: '1 especial', ok: newPasswordChecks.hasSpecial },
+            ].map((item) => (
+              <li
+                key={item.label}
+                className={`flex items-center gap-1 font-medium ${
+                  item.ok ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
+                <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{item.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {passwordFeedback && (
+          <p
+            className={`text-xs rounded-lg px-3 py-2 border ${
+              passwordFeedback.type === 'ok'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-rose-50 border-rose-200 text-rose-700'
+            }`}
+          >
+            {passwordFeedback.text}
+          </p>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingPassword}
+            className="w-full sm:w-auto min-h-[40px] rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+          >
+            {savingPassword ? 'Atualizando...' : 'Atualizar senha'}
+          </button>
+        </div>
+      </form>
+    </section>
+          )}
+          {openSection === 'controle' && (
+    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
+      <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
+        <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
+          <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+        </div>
+        <div>
+          <h3 className="font-display text-sm font-bold text-[#0F172A]">
+            Controle da Conta
+          </h3>
+          <p className="text-xs text-[#475569]">
+            Gerencie sua sessão e os dados da sua conta
+          </p>
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              // Confirmation happens in the App-level modal.
+              const cleared = await onClearFinancialData();
+              if (cleared) {
+                setProfileFeedback({
+                  type: 'ok',
+                  text: 'Seus dados financeiros foram zerados.',
+                });
+              }
+            }}
+            className="text-xs font-medium text-[#475569] hover:text-rose-700 cursor-pointer"
+          >
+            Apagar apenas lançamentos, contas e cartões
+          </button>
+
+          {!confirmDeleteAccount && (
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteAccount(true)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline cursor-pointer"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Excluir minha conta</span>
+            </button>
+          )}
+        </div>
+
+        {confirmDeleteAccount && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 space-y-2.5">
+            <p className="text-xs text-rose-800 font-medium">
+              Esta ação apaga permanentemente seu perfil, informações e todos os dados financeiros. Digite <strong>EXCLUIR</strong> para confirmar:
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={deletePhrase}
+                onChange={(e) => setDeletePhrase(e.target.value)}
+                placeholder="EXCLUIR"
+                className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-mono text-rose-900 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={
+                  deletingAccount ||
+                  deletePhrase.trim().toUpperCase() !== 'EXCLUIR'
+                }
+                onClick={handleDeleteAccount}
+                className="rounded-lg bg-rose-700 hover:bg-rose-600 disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+              >
+                {deletingAccount ? 'Excluindo...' : 'Confirmar exclusão'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDeleteAccount(false);
+                  setDeletePhrase('');
+                }}
+                className="text-xs text-rose-700 px-2 py-1 cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,36 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeftRight,
-  Briefcase,
-  BriefcaseBusiness,
   Car,
   Check,
   ChevronDown,
-  CircleArrowDown,
-  CreditCard,
   Download,
   FileUp,
-  Gamepad2,
-  GraduationCap,
-  HeartPulse,
-  Home,
-  Laptop,
   Pencil,
   Plus,
-  Repeat,
   Search,
-  Shapes,
-  ShoppingBag,
   SlidersHorizontal,
-  Store,
-  Tag,
   Trash2,
-  TrendingUp,
-  Undo2,
-  UtensilsCrossed,
-  Wrench,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import type { LumenState } from '../../data/lumenRepository';
 import type { Transaction, TransactionType } from '../../types/lumen';
@@ -41,6 +21,7 @@ import {
   formatMonthLabel,
 } from '../../utils/formatters';
 import { groupTransactionsByDay } from '../../utils/transactionGroups';
+import { categoryIcon } from '../categoryIcons';
 
 interface TransactionsViewProps {
   state: LumenState;
@@ -68,27 +49,6 @@ const FILTER_TABS: Array<{ id: FilterMode; label: string }> = [
   { id: 'pending', label: 'Pendentes' },
 ];
 
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  Alimentação: UtensilsCrossed,
-  Moradia: Home,
-  Transporte: Car,
-  Saúde: HeartPulse,
-  Educação: GraduationCap,
-  Lazer: Gamepad2,
-  Assinaturas: Repeat,
-  Compras: ShoppingBag,
-  Equipamentos: Laptop,
-  Serviços: Wrench,
-  'Cartão de Crédito': CreditCard,
-  Outros: Shapes,
-  Salário: BriefcaseBusiness,
-  Freelance: Briefcase,
-  Investimentos: TrendingUp,
-  Vendas: Store,
-  Reembolso: Undo2,
-  Receitas: CircleArrowDown,
-  Transferência: ArrowLeftRight,
-};
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
   state,
@@ -540,7 +500,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
               <ul className="divide-y divide-[#F8FAFC] pb-2">
                 {group.transactions.map((tx) => {
-                  const CategoryIcon = CATEGORY_ICONS[tx.category] ?? Tag;
+                  const CategoryIcon = categoryIcon(tx.category);
                   return (
                     <li
                       key={tx.id}
