@@ -4,12 +4,12 @@ import type {
   CustomCategory,
   Subscription,
   Transaction,
-} from '../types/lumen';
+} from '../types/lumen.ts';
 import {
   ALL_CATEGORIES,
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
-} from './formatters';
+} from './formatters.ts';
 
 /**
  * Categorias personalizadas.
