@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from '../useModalA11y';
 import { X } from 'lucide-react';
-import type { Account, Budget, CreditCard, Goal, Subscription } from '../../types/lumen';
+import type { Account, Budget, CreditCard, CustomCategory, Goal, Subscription } from '../../types/lumen';
 import {
   EXPENSE_CATEGORIES,
   formatCentsToInput,
@@ -10,12 +10,14 @@ import {
   getTodayISO,
   parseBRLInputToCents,
 } from '../../utils/formatters';
+import { categoryNamesForKind } from '../../utils/categories';
 
 /* ---------------- BUDGET MODAL ---------------- */
 interface BudgetModalProps {
   open: boolean;
   editingBudget?: Budget | null;
   existingCategories: string[];
+  customCategories?: CustomCategory[];
   onClose: () => void;
   onSave: (budget: Omit<Budget, 'id'>, existingId?: string) => void;
 }
@@ -24,6 +26,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
   open,
   editingBudget,
   existingCategories,
+  customCategories,
   onClose,
   onSave,
 }) => {
@@ -48,13 +51,14 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
       setLimitInput(formatCentsToInput(editingBudget.limitCents));
     } else {
       const available =
-        EXPENSE_CATEGORIES.find((c) => !existingCategories.includes(c)) ??
-        EXPENSE_CATEGORIES[0];
+        categoryNamesForKind(customCategories, 'expense').find(
+          (c) => !existingCategories.includes(c)
+        ) ?? EXPENSE_CATEGORIES[0];
       setCategory(available);
       setLimitInput('');
     }
     setError('');
-  }, [open, editingBudget, existingCategories]);
+  }, [open, editingBudget, existingCategories, customCategories]);
 
   if (!open) return null;
 
@@ -111,7 +115,10 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
               onChange={(e) => setCategory(e.target.value)}
               className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none"
             >
-              {EXPENSE_CATEGORIES.map((c) => (
+              {(categoryNamesForKind(customCategories, 'expense').includes(category)
+                ? categoryNamesForKind(customCategories, 'expense')
+                : [...categoryNamesForKind(customCategories, 'expense'), category]
+              ).map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -426,6 +433,7 @@ interface SubscriptionModalProps {
   open: boolean;
   accounts: Account[];
   cards: CreditCard[];
+  customCategories?: CustomCategory[];
   editingSub?: Subscription | null;
   onClose: () => void;
   onSave: (sub: Omit<Subscription, 'id'>, existingId?: string) => void;
@@ -435,6 +443,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   open,
   accounts,
   cards,
+  customCategories,
   editingSub,
   onClose,
   onSave,
@@ -633,7 +642,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none"
               >
-                {EXPENSE_CATEGORIES.map((c) => (
+                {(categoryNamesForKind(customCategories, 'expense').includes(category)
+                  ? categoryNamesForKind(customCategories, 'expense')
+                  : [...categoryNamesForKind(customCategories, 'expense'), category]
+                ).map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

@@ -3,6 +3,7 @@ import type {
   Budget,
   CashflowPoint,
   CreditCard,
+  CustomCategory,
   Goal,
   Subscription,
   Transaction,
@@ -16,6 +17,7 @@ export interface LumenState {
   subscriptions: Subscription[];
   budgets: Budget[];
   goals: Goal[];
+  categories: CustomCategory[];
 }
 
 export function createEmptyState(): LumenState {
@@ -26,6 +28,7 @@ export function createEmptyState(): LumenState {
     subscriptions: [],
     budgets: [],
     goals: [],
+    categories: [],
   };
 }
 

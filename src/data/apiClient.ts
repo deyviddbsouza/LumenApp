@@ -2,6 +2,7 @@ import type {
   Account,
   Budget,
   CreditCard,
+  CustomCategory,
   Goal,
   ProfileCustomField,
   Subscription,
@@ -220,7 +221,9 @@ export const lumenApi = {
   },
 
   async loadData(): Promise<LumenState> {
-    return apiRequest<LumenState>('/api/data');
+    const data = await apiRequest<LumenState>('/api/data');
+    // Servidor anterior às categorias personalizadas não manda o campo.
+    return { ...data, categories: data.categories ?? [] };
   },
 
   async clearData(): Promise<void> {
@@ -372,6 +375,38 @@ export const lumenApi = {
 
   async deleteGoal(id: string): Promise<void> {
     await apiRequest(`/api/goals/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async listCategories(): Promise<CustomCategory[]> {
+    const res = await apiRequest<{ categories: CustomCategory[] }>(
+      '/api/categories'
+    );
+    return res.categories ?? [];
+  },
+
+  async saveCategory(
+    input: Omit<CustomCategory, 'id' | 'createdAt'>,
+    existingId?: string
+  ): Promise<CustomCategory> {
+    if (existingId) {
+      return apiRequest<CustomCategory>(
+        `/api/categories/${encodeURIComponent(existingId)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(input),
+        }
+      );
+    }
+    return apiRequest<CustomCategory>('/api/categories', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  async deleteCategory(id: string): Promise<void> {
+    await apiRequest(`/api/categories/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
   },

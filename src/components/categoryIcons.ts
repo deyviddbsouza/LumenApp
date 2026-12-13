@@ -5,11 +5,14 @@ import {
   Car,
   CircleArrowDown,
   CreditCard,
+  Dumbbell,
   Gamepad2,
   GraduationCap,
   HeartPulse,
   Home,
   Laptop,
+  PawPrint,
+  Plane,
   Repeat,
   Shapes,
   ShoppingBag,
@@ -21,8 +24,30 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import type { CustomCategory } from '../types/lumen';
+import type { CategoryIconKey } from '../utils/categories';
 
-/** Ícone por categoria, compartilhado entre Transações e Planejamento. */
+/** Ícones que o usuário pode escolher para uma categoria personalizada. */
+export const CATEGORY_ICON_BY_KEY: Record<CategoryIconKey, LucideIcon> = {
+  tag: Tag,
+  utensils: UtensilsCrossed,
+  home: Home,
+  car: Car,
+  'heart-pulse': HeartPulse,
+  'graduation-cap': GraduationCap,
+  gamepad: Gamepad2,
+  repeat: Repeat,
+  'shopping-bag': ShoppingBag,
+  laptop: Laptop,
+  wrench: Wrench,
+  briefcase: Briefcase,
+  'trending-up': TrendingUp,
+  'paw-print': PawPrint,
+  dumbbell: Dumbbell,
+  plane: Plane,
+};
+
+/** Ícone por categoria padrão, compartilhado entre as telas. */
 export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Alimentação: UtensilsCrossed,
   Moradia: Home,
@@ -45,5 +70,23 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Transferência: ArrowLeftRight,
 };
 
-export const categoryIcon = (category: string): LucideIcon =>
-  CATEGORY_ICONS[category] ?? Tag;
+/**
+ * Ícone de uma categoria pelo nome: padrão primeiro, depois o ícone
+ * escolhido na categoria personalizada do usuário, senão etiqueta.
+ */
+export const categoryIcon = (
+  category: string,
+  customCategories?: CustomCategory[]
+): LucideIcon => {
+  const standard = CATEGORY_ICONS[category];
+  if (standard) return standard;
+  const custom = customCategories?.find(
+    (c) => c.name.toLocaleLowerCase('pt-BR') === category.toLocaleLowerCase('pt-BR')
+  );
+  if (custom) {
+    return (
+      CATEGORY_ICON_BY_KEY[custom.icon as CategoryIconKey] ?? Tag
+    );
+  }
+  return Tag;
+};

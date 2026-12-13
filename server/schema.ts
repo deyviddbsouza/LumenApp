@@ -158,6 +158,20 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS monthly_target_cents BIGINT NOT NULL DEFAULT 0;`,
   `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
 
+  // Categorias personalizadas do usuário (registros referenciam pelo nome).
+  `CREATE TABLE IF NOT EXISTS public.lumen_categories (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT 'tag',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );`,
+  `ALTER TABLE public.lumen_categories ADD COLUMN IF NOT EXISTS icon TEXT NOT NULL DEFAULT 'tag';`,
+  `ALTER TABLE public.lumen_categories ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  `ALTER TABLE public.lumen_categories ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+
 
   // Integridade financeira no banco (defesa em profundidade; a validação
   // principal fica nas rotas). NOT VALID para não falhar com dados legados.
@@ -204,6 +218,22 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
         ADD CONSTRAINT chk_lumen_sub_amount_positive CHECK (amount_cents > 0) NOT VALID;
     END IF;
   END $$;`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_category_kind') THEN
+      ALTER TABLE public.lumen_categories
+        ADD CONSTRAINT chk_lumen_category_kind CHECK (kind IN ('income','expense')) NOT VALID;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_category_name') THEN
+      ALTER TABLE public.lumen_categories
+        ADD CONSTRAINT chk_lumen_category_name
+        CHECK (char_length(btrim(name)) BETWEEN 2 AND 40) NOT VALID;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_lumen_category_icon') THEN
+      ALTER TABLE public.lumen_categories
+        ADD CONSTRAINT chk_lumen_category_icon
+        CHECK (char_length(icon) BETWEEN 1 AND 40) NOT VALID;
+    END IF;
+  END $$;`,
 
   `CREATE INDEX IF NOT EXISTS idx_lumen_accounts_user ON public.lumen_accounts(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_cards_user ON public.lumen_credit_cards(user_id);`,
@@ -211,6 +241,10 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_lumen_subs_user ON public.lumen_subscriptions(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_budgets_user ON public.lumen_budgets(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_goals_user ON public.lumen_goals(user_id);`,
+  `CREATE INDEX IF NOT EXISTS idx_lumen_categories_user ON public.lumen_categories(user_id);`,
+  // Nome único por usuário (case-insensitive, cobre receita e despesa:
+  // registros guardam a categoria pelo nome).
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_lumen_categories_user_name ON public.lumen_categories(user_id, lower(btrim(name)));`,
 
   `ALTER TABLE public.lumen_users ENABLE ROW LEVEL SECURITY;`,
   `ALTER TABLE public.lumen_accounts ENABLE ROW LEVEL SECURITY;`,
@@ -219,6 +253,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_subscriptions ENABLE ROW LEVEL SECURITY;`,
   `ALTER TABLE public.lumen_budgets ENABLE ROW LEVEL SECURITY;`,
   `ALTER TABLE public.lumen_goals ENABLE ROW LEVEL SECURITY;`,
+  `ALTER TABLE public.lumen_categories ENABLE ROW LEVEL SECURITY;`,
 
   // RLS somente leitura do próprio usuário. Escrita direta via PostgREST
   // (anon/authenticated) é revogada: toda escrita passa pelo backend
@@ -246,26 +281,32 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `DROP POLICY IF EXISTS lumen_goals_owner ON public.lumen_goals;`,
   `DROP POLICY IF EXISTS lumen_goals_select_owner ON public.lumen_goals;`,
   `CREATE POLICY lumen_goals_select_owner ON public.lumen_goals FOR SELECT USING ((select auth.uid())::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_categories_owner ON public.lumen_categories;`,
+  `DROP POLICY IF EXISTS lumen_categories_select_owner ON public.lumen_categories;`,
+  `CREATE POLICY lumen_categories_select_owner ON public.lumen_categories FOR SELECT USING ((select auth.uid())::text = user_id);`,
   // Privilégios: anon não acessa nada; authenticated só lê (RLS filtra).
   // DO block porque os papéis anon/authenticated só existem no Supabase.
   `DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
       REVOKE ALL ON public.lumen_users, public.lumen_accounts,
         public.lumen_credit_cards, public.lumen_transactions,
-        public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals
+        public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals,
+        public.lumen_categories
         FROM anon;
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
       REVOKE ALL ON public.lumen_users, public.lumen_accounts,
         public.lumen_credit_cards, public.lumen_transactions,
-        public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals
+        public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals,
+        public.lumen_categories
         FROM authenticated;
       GRANT SELECT (id, name, email, avatar_color, phone, city, occupation,
         birth_date, monthly_income_cents, bio, custom_fields, created_at,
         updated_at) ON public.lumen_users TO authenticated;
       GRANT SELECT ON public.lumen_accounts, public.lumen_credit_cards,
         public.lumen_transactions, public.lumen_subscriptions,
-        public.lumen_budgets, public.lumen_goals TO authenticated;
+        public.lumen_budgets, public.lumen_goals, public.lumen_categories
+        TO authenticated;
     END IF;
   END $$;`,
 ];

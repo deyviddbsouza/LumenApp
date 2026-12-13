@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { FileUp, X } from 'lucide-react';
-import type { Account, CreditCard, Transaction } from '../types/lumen';
+import type { Account, CreditCard, CustomCategory, Transaction } from '../types/lumen';
 import {
   EXTERNAL_ID_NOTE_PREFIX,
   decodeStatementBytes,
@@ -9,15 +9,13 @@ import {
   type StatementEntry,
 } from '../utils/statementImport';
 import { useModalA11y } from './useModalA11y';
-import {
-  ALL_CATEGORIES,
-  formatBRL,
-  formatFullDateBR,
-} from '../utils/formatters';
+import { formatBRL, formatFullDateBR } from '../utils/formatters';
+import { categoryNamesForKind } from '../utils/categories';
 
 interface StatementImportModalProps {
   accounts: Account[];
   cards: CreditCard[];
+  customCategories?: CustomCategory[];
   existingTransactions: Transaction[];
   onClose: () => void;
   onImport: (inputs: Array<Omit<Transaction, 'id'>>) => Promise<number>;
@@ -33,6 +31,7 @@ interface PreviewRow {
 export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   accounts,
   cards,
+  customCategories,
   existingTransactions,
   onClose,
   onImport,
@@ -350,7 +349,19 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                       }
                       className="hidden sm:block max-w-[140px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs text-[#1E293B] focus:outline-none"
                     >
-                      {ALL_CATEGORIES.map((cat) => (
+                      {(categoryNamesForKind(
+                        customCategories,
+                        row.entry.type
+                      ).includes(row.category)
+                        ? categoryNamesForKind(customCategories, row.entry.type)
+                        : [
+                            ...categoryNamesForKind(
+                              customCategories,
+                              row.entry.type
+                            ),
+                            row.category,
+                          ]
+                      ).map((cat) => (
                         <option key={cat} value={cat}>
                           {cat}
                         </option>

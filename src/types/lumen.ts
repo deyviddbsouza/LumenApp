@@ -68,6 +68,18 @@ export interface Subscription {
   status: 'active' | 'canceled';
 }
 
+export type CategoryKind = 'income' | 'expense';
+
+/** Categoria criada pelo usuário; registros referenciam pelo nome. */
+export interface CustomCategory {
+  id: string;
+  name: string;
+  kind: CategoryKind;
+  /** Chave de ícone (ver CATEGORY_ICON_KEYS em utils/categories). */
+  icon: string;
+  createdAt?: string;
+}
+
 export interface Budget {
   id: string;
   category: string;

@@ -1741,6 +1741,53 @@ export async function createApiApp(): Promise<express.Express> {
     })
   );
 
+  /* ---------------- CUSTOM CATEGORIES CRUD ---------------- */
+  app.get(
+    '/api/categories',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const categories = await lumenDb.listCategories(req.userId!);
+      res.json({ categories });
+    })
+  );
+
+  app.post(
+    '/api/categories',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const b = req.body ?? {};
+      const saved = await lumenDb.createCategory(req.userId!, {
+        name: b.name,
+        kind: b.kind,
+        icon: b.icon,
+      });
+      res.status(201).json(saved);
+    })
+  );
+
+  app.put(
+    '/api/categories/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const b = req.body ?? {};
+      const saved = await lumenDb.updateCategory(req.userId!, req.params.id, {
+        name: b.name,
+        kind: b.kind,
+        icon: b.icon,
+      });
+      res.json(saved);
+    })
+  );
+
+  app.delete(
+    '/api/categories/:id',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const usage = await lumenDb.deleteCategory(req.userId!, req.params.id);
+      res.json({ ok: true, usage });
+    })
+  );
+
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'Endpoint da API não encontrado.' });
   });

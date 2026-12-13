@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import type {
   Account,
   CreditCard,
+  CustomCategory,
   Transaction,
   TransactionStatus,
   TransactionType,
@@ -17,11 +18,13 @@ import {
   getTodayISO,
   parseBRLInputToCents,
 } from '../utils/formatters';
+import { categoryNamesForKind } from '../utils/categories';
 
 interface TransactionModalProps {
   open: boolean;
   accounts: Account[];
   cards: CreditCard[];
+  customCategories?: CustomCategory[];
   editingTransaction?: Transaction | null;
   defaultMode?: 'expense' | 'income' | 'card' | 'transfer';
   onClose: () => void;
@@ -32,6 +35,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   open,
   accounts,
   cards,
+  customCategories,
   editingTransaction,
   defaultMode = 'expense',
   onClose,
@@ -124,21 +128,24 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   if (!open) return null;
 
+  const incomeCategoryNames = categoryNamesForKind(customCategories, 'income');
+  const expenseCategoryNames = categoryNamesForKind(customCategories, 'expense');
+
   const handleModeSwitch = (next: 'expense' | 'income' | 'card' | 'transfer') => {
     setMode(next);
     setError('');
     if (next === 'income') {
-      if (!INCOME_CATEGORIES.includes(category)) setCategory(INCOME_CATEGORIES[0]);
+      if (!incomeCategoryNames.includes(category)) setCategory(INCOME_CATEGORIES[0]);
       setStatus('paid');
     } else if (next === 'transfer') {
       setCategory('Transferência');
       setStatus('paid');
     } else if (next === 'card') {
-      if (!EXPENSE_CATEGORIES.includes(category)) setCategory(EXPENSE_CATEGORIES[0]);
+      if (!expenseCategoryNames.includes(category)) setCategory(EXPENSE_CATEGORIES[0]);
       if (!cardId && cards[0]) setCardId(cards[0].id);
       if (!editingTransaction) setStatus('pending');
     } else {
-      if (!EXPENSE_CATEGORIES.includes(category)) setCategory(EXPENSE_CATEGORIES[0]);
+      if (!expenseCategoryNames.includes(category)) setCategory(EXPENSE_CATEGORIES[0]);
       if (!editingTransaction) setStatus('paid');
     }
   };
@@ -196,7 +203,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     onClose();
   };
 
-  const categories = mode === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const baseCategories =
+    mode === 'income' ? incomeCategoryNames : expenseCategoryNames;
+  // Lançamento antigo pode ter categoria fora da lista atual: mantém a
+  // opção visível para não trocar o valor sem o usuário perceber.
+  const categories =
+    mode !== 'transfer' && category && !baseCategories.includes(category)
+      ? [...baseCategories, category]
+      : baseCategories;
 
   return (
     <div

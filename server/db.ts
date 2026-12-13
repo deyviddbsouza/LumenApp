@@ -14,11 +14,20 @@ import type {
   Account,
   Budget,
   CreditCard,
+  CustomCategory,
   Goal,
   ProfileCustomField,
   Subscription,
   Transaction,
 } from '../src/types/lumen.ts';
+import {
+  FALLBACK_CATEGORY,
+  countCategoryUsage,
+  moveCategoryRecordsToFallback,
+  renameCategoryInRecords,
+  validateCategoryInput,
+  type CategoryUsage,
+} from '../src/utils/categories.ts';
 
 export interface UserProfile {
   id: string;
@@ -56,6 +65,7 @@ export interface UserFinancialData {
   subscriptions: Subscription[];
   budgets: Budget[];
   goals: Goal[];
+  categories: CustomCategory[];
 }
 
 export type DatabaseProvider =
@@ -229,6 +239,19 @@ export function createEmptyUserData(): UserFinancialData {
     subscriptions: [],
     budgets: [],
     goals: [],
+    categories: [],
+  };
+}
+
+function mapRowToCategory(r: Record<string, unknown>): CustomCategory {
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    kind: r.kind === 'income' ? 'income' : 'expense',
+    icon: r.icon ? String(r.icon) : 'tag',
+    createdAt: r.created_at
+      ? new Date(String(r.created_at)).toISOString()
+      : undefined,
   };
 }
 
@@ -991,6 +1014,25 @@ class LumenDatabase {
       throwIfRestError(syncErr_lumen_budgets, 'Erro ao sincronizar lumen_budgets');
       synced += data.budgets.length;
     }
+    if ((data.categories ?? []).length > 0) {
+      const { error: syncErr_lumen_categories } = await client
+        .from('lumen_categories')
+        .upsert(
+          data.categories.map((c) => ({
+            id: c.id,
+            user_id: user.id,
+            name: c.name,
+            kind: c.kind,
+            icon: c.icon,
+            updated_at: nowIso,
+          }))
+        );
+      throwIfRestError(
+        syncErr_lumen_categories,
+        'Erro ao sincronizar lumen_categories'
+      );
+      synced += data.categories.length;
+    }
     if (data.goals.length > 0) {
       const { error: syncErr_lumen_goals } = await client.from('lumen_goals').upsert(
         data.goals.map((g) => ({
@@ -1225,6 +1267,20 @@ class LumenDatabase {
             syncedRecords += 1;
           }
 
+          for (const cat of d.categories ?? []) {
+            await client.query(
+              `INSERT INTO public.lumen_categories (id, user_id, name, kind, icon, updated_at)
+               VALUES ($1, $2, $3, $4, $5, NOW())
+               ON CONFLICT (id) DO UPDATE SET
+                 name = EXCLUDED.name,
+                 kind = EXCLUDED.kind,
+                 icon = EXCLUDED.icon,
+                 updated_at = NOW()`,
+              [cat.id, uid, cat.name, cat.kind, cat.icon]
+            );
+            syncedRecords += 1;
+          }
+
           await client.query('COMMIT');
         } catch (err) {
           await client.query('ROLLBACK');
@@ -1308,7 +1364,8 @@ class LumenDatabase {
               data.transactions.length +
               data.subscriptions.length +
               data.budgets.length +
-              data.goals.length
+              data.goals.length +
+              (data.categories?.length ?? 0)
           );
         }
         supabaseAuthSynced =
@@ -1325,7 +1382,7 @@ class LumenDatabase {
       supabaseAuthConfigured: this.isSupabaseAuthConfigured(),
       supabaseAuthSynced,
       tablesReady,
-      tablesCount: 7,
+      tablesCount: 8,
       syncedRecords,
       projectHost: this.getProjectHost(),
       syncedAt: new Date().toISOString(),
@@ -1864,6 +1921,7 @@ class LumenDatabase {
         await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_categories WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_credit_cards WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_accounts WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_users WHERE id = $1`, [userId]);
@@ -1885,6 +1943,7 @@ class LumenDatabase {
         'lumen_subscriptions',
         'lumen_budgets',
         'lumen_goals',
+        'lumen_categories',
         'lumen_credit_cards',
         'lumen_accounts',
       ]) {
@@ -1914,7 +1973,7 @@ class LumenDatabase {
   /* ---------------- USER FINANCIAL DATA (ISOLATED BY userId) ---------------- */
   async getUserData(userId: string): Promise<UserFinancialData> {
     if (this.isPostgresActive() && this.pool) {
-      const [accRes, cardRes, txRes, subRes, budRes, goalRes] = await Promise.all([
+      const [accRes, cardRes, txRes, subRes, budRes, goalRes, catRes] = await Promise.all([
         this.pool.query(
           `SELECT id, name, institution, kind, initial_balance_cents, yield_label
            FROM public.lumen_accounts WHERE user_id = $1 ORDER BY created_at ASC`,
@@ -1943,6 +2002,11 @@ class LumenDatabase {
         this.pool.query(
           `SELECT id, title, target_cents, current_cents, monthly_target_cents, target_date
            FROM public.lumen_goals WHERE user_id = $1 ORDER BY created_at ASC`,
+          [userId]
+        ),
+        this.pool.query(
+          `SELECT id, name, kind, icon, created_at
+           FROM public.lumen_categories WHERE user_id = $1 ORDER BY created_at ASC`,
           [userId]
         ),
       ]);
@@ -2008,6 +2072,7 @@ class LumenDatabase {
           monthlyTargetCents: Number(r.monthly_target_cents),
           targetDate: String(r.target_date),
         })),
+        categories: catRes.rows.map(mapRowToCategory),
       };
     }
 
@@ -2039,7 +2104,30 @@ class LumenDatabase {
         return rows;
       };
 
-      const [accRows, cardRows, txRows, subRows, budRows, goalRows] =
+      // Categorias: tolera a tabela ainda não existir (migração 002
+      // pendente) para o restante dos dados continuar carregando.
+      const fetchCategories = async (): Promise<
+        Array<Record<string, unknown>>
+      > => {
+        try {
+          return await fetchAll(
+            'lumen_categories',
+            'id, name, kind, icon, created_at',
+            'created_at',
+            true
+          );
+        } catch (err) {
+          if (
+            err instanceof DbHttpError &&
+            (err.code === 'PGRST205' || err.code === '42P01')
+          ) {
+            return [];
+          }
+          throw err;
+        }
+      };
+
+      const [accRows, cardRows, txRows, subRows, budRows, goalRows, catRows] =
         await Promise.all([
           fetchAll(
             'lumen_accounts',
@@ -2077,6 +2165,7 @@ class LumenDatabase {
             'created_at',
             true
           ),
+          fetchCategories(),
         ]);
 
       return {
@@ -2144,6 +2233,7 @@ class LumenDatabase {
           monthlyTargetCents: Number(r.monthly_target_cents),
           targetDate: String(r.target_date),
         })),
+        categories: catRows.map(mapRowToCategory),
       };
     }
 
@@ -2151,6 +2241,10 @@ class LumenDatabase {
     if (!db.dataByUser[userId]) {
       db.dataByUser[userId] = createEmptyUserData();
       this.saveLocal();
+    }
+    // Arquivo local antigo pode não ter o campo de categorias.
+    if (!Array.isArray(db.dataByUser[userId].categories)) {
+      db.dataByUser[userId].categories = [];
     }
     return db.dataByUser[userId];
   }
@@ -3379,6 +3473,314 @@ class LumenDatabase {
     }
   }
 
+  /* ---------------- CUSTOM CATEGORIES ---------------- */
+  async listCategories(userId: string): Promise<CustomCategory[]> {
+    const data = await this.getUserData(userId);
+    return data.categories ?? [];
+  }
+
+  async createCategory(
+    userId: string,
+    input: { name?: unknown; kind?: unknown; icon?: unknown }
+  ): Promise<CustomCategory> {
+    const existing = await this.listCategories(userId);
+    const validated = validateCategoryInput(input, existing);
+    if (typeof validated === 'string') {
+      throw new DbHttpError(400, validated);
+    }
+    const category: CustomCategory = {
+      id: `cat_${crypto.randomUUID()}`,
+      ...validated,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (this.isPostgresActive() && this.pool) {
+      try {
+        await this.pool.query(
+          `INSERT INTO public.lumen_categories (id, user_id, name, kind, icon, updated_at)
+           VALUES ($1, $2, $3, $4, $5, NOW())`,
+          [category.id, userId, category.name, category.kind, category.icon]
+        );
+      } catch (err) {
+        if ((err as { code?: string }).code === '23505') {
+          throw new DbHttpError(
+            409,
+            `Você já tem uma categoria chamada “${category.name}”.`
+          );
+        }
+        throw err;
+      }
+      return category;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { error } = await this.supabaseAdmin
+        .from('lumen_categories')
+        .insert({
+          id: category.id,
+          user_id: userId,
+          name: category.name,
+          kind: category.kind,
+          icon: category.icon,
+          updated_at: new Date().toISOString(),
+        });
+      if (error?.code === '23505') {
+        throw new DbHttpError(
+          409,
+          `Você já tem uma categoria chamada “${category.name}”.`
+        );
+      }
+      throwIfRestError(error, 'Erro ao criar categoria');
+      return category;
+    }
+
+    const data = await this.getUserData(userId);
+    data.categories = [...(data.categories ?? []), category];
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return category;
+  }
+
+  /**
+   * Edita nome/ícone. O tipo é imutável (registros já usam o nome com o
+   * tipo atual). Renomear atualiza lançamentos, assinaturas e orçamentos
+   * que usam o nome antigo — em transação no Postgres; no REST, registros
+   * primeiro e a categoria por último, para uma nova tentativa completar
+   * o que faltou sem duplicar.
+   */
+  async updateCategory(
+    userId: string,
+    categoryId: string,
+    input: { name?: unknown; kind?: unknown; icon?: unknown }
+  ): Promise<CustomCategory> {
+    assertSafeId(categoryId, 'categoria');
+    const data = await this.getUserData(userId);
+    const existing = data.categories ?? [];
+    const current = existing.find((c) => c.id === categoryId);
+    if (!current) {
+      throw new DbHttpError(404, 'Categoria não encontrada.');
+    }
+    const validated = validateCategoryInput(
+      { ...input, kind: input.kind ?? current.kind },
+      existing,
+      categoryId
+    );
+    if (typeof validated === 'string') {
+      throw new DbHttpError(400, validated);
+    }
+    if (validated.kind !== current.kind) {
+      throw new DbHttpError(
+        400,
+        'O tipo da categoria (receita/despesa) não pode ser alterado. Crie outra categoria se precisar.'
+      );
+    }
+    const updated: CustomCategory = { ...current, ...validated };
+    const renamed = validated.name !== current.name;
+
+    if (this.isPostgresActive() && this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        const res = await client.query(
+          `UPDATE public.lumen_categories
+           SET name = $1, icon = $2, updated_at = NOW()
+           WHERE id = $3 AND user_id = $4`,
+          [updated.name, updated.icon, categoryId, userId]
+        );
+        if ((res.rowCount ?? 0) === 0) {
+          throw new DbHttpError(404, 'Categoria não encontrada.');
+        }
+        if (renamed) {
+          await client.query(
+            `UPDATE public.lumen_transactions SET category = $1, updated_at = NOW()
+             WHERE user_id = $2 AND type <> 'transfer' AND lower(category) = lower($3)`,
+            [updated.name, userId, current.name]
+          );
+          await client.query(
+            `UPDATE public.lumen_subscriptions SET category = $1, updated_at = NOW()
+             WHERE user_id = $2 AND lower(category) = lower($3)`,
+            [updated.name, userId, current.name]
+          );
+          await client.query(
+            `UPDATE public.lumen_budgets SET category = $1, updated_at = NOW()
+             WHERE user_id = $2 AND lower(category) = lower($3)`,
+            [updated.name, userId, current.name]
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        if ((err as { code?: string }).code === '23505') {
+          throw new DbHttpError(
+            409,
+            `Você já tem uma categoria chamada “${updated.name}”.`
+          );
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
+      return updated;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const admin = this.supabaseAdmin;
+      const nowIso = new Date().toISOString();
+      if (renamed) {
+        // Nome validado sem curingas (% _ \), então ilike é exato
+        // ignorando maiúsculas.
+        const txRes = await admin
+          .from('lumen_transactions')
+          .update({ category: updated.name, updated_at: nowIso })
+          .eq('user_id', userId)
+          .neq('type', 'transfer')
+          .ilike('category', current.name);
+        throwIfRestError(txRes.error, 'Erro ao renomear categoria nos lançamentos');
+        const subRes = await admin
+          .from('lumen_subscriptions')
+          .update({ category: updated.name, updated_at: nowIso })
+          .eq('user_id', userId)
+          .ilike('category', current.name);
+        throwIfRestError(subRes.error, 'Erro ao renomear categoria nas assinaturas');
+        const budRes = await admin
+          .from('lumen_budgets')
+          .update({ category: updated.name, updated_at: nowIso })
+          .eq('user_id', userId)
+          .ilike('category', current.name);
+        throwIfRestError(budRes.error, 'Erro ao renomear categoria no planejamento');
+      }
+      const { data: rows, error } = await admin
+        .from('lumen_categories')
+        .update({ name: updated.name, icon: updated.icon, updated_at: nowIso })
+        .eq('id', categoryId)
+        .eq('user_id', userId)
+        .select('id');
+      if (error?.code === '23505') {
+        throw new DbHttpError(
+          409,
+          `Você já tem uma categoria chamada “${updated.name}”.`
+        );
+      }
+      throwIfRestError(error, 'Erro ao atualizar categoria');
+      if (!rows || rows.length === 0) {
+        throw new DbHttpError(404, 'Categoria não encontrada.');
+      }
+      return updated;
+    }
+
+    const renamedData = renamed
+      ? renameCategoryInRecords(data, current.name, updated.name)
+      : data;
+    data.transactions = renamedData.transactions;
+    data.subscriptions = renamedData.subscriptions;
+    data.budgets = renamedData.budgets;
+    data.categories = existing.map((c) => (c.id === categoryId ? updated : c));
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return updated;
+  }
+
+  /**
+   * Exclui a categoria movendo os registros para a reserva padrão
+   * ('Outros'/'Receitas') e removendo o orçamento dela. Retorna quantos
+   * registros foram afetados.
+   */
+  async deleteCategory(
+    userId: string,
+    categoryId: string
+  ): Promise<CategoryUsage> {
+    assertSafeId(categoryId, 'categoria');
+    const data = await this.getUserData(userId);
+    const existing = data.categories ?? [];
+    const current = existing.find((c) => c.id === categoryId);
+    if (!current) {
+      throw new DbHttpError(404, 'Categoria não encontrada.');
+    }
+    const usage = countCategoryUsage(current.name, data);
+
+    if (this.isPostgresActive() && this.pool) {
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `UPDATE public.lumen_transactions SET category = $1, updated_at = NOW()
+           WHERE user_id = $2 AND type = 'expense' AND lower(category) = lower($3)`,
+          [FALLBACK_CATEGORY.expense, userId, current.name]
+        );
+        await client.query(
+          `UPDATE public.lumen_transactions SET category = $1, updated_at = NOW()
+           WHERE user_id = $2 AND type = 'income' AND lower(category) = lower($3)`,
+          [FALLBACK_CATEGORY.income, userId, current.name]
+        );
+        await client.query(
+          `UPDATE public.lumen_subscriptions SET category = $1, updated_at = NOW()
+           WHERE user_id = $2 AND lower(category) = lower($3)`,
+          [FALLBACK_CATEGORY.expense, userId, current.name]
+        );
+        await client.query(
+          `DELETE FROM public.lumen_budgets
+           WHERE user_id = $1 AND lower(category) = lower($2)`,
+          [userId, current.name]
+        );
+        await client.query(
+          `DELETE FROM public.lumen_categories WHERE id = $1 AND user_id = $2`,
+          [categoryId, userId]
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return usage;
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const admin = this.supabaseAdmin;
+      const nowIso = new Date().toISOString();
+      const moveTx = async (type: 'expense' | 'income') => {
+        const { error } = await admin
+          .from('lumen_transactions')
+          .update({ category: FALLBACK_CATEGORY[type], updated_at: nowIso })
+          .eq('user_id', userId)
+          .eq('type', type)
+          .ilike('category', current.name);
+        throwIfRestError(error, 'Erro ao mover lançamentos da categoria');
+      };
+      await moveTx('expense');
+      await moveTx('income');
+      const subRes = await admin
+        .from('lumen_subscriptions')
+        .update({ category: FALLBACK_CATEGORY.expense, updated_at: nowIso })
+        .eq('user_id', userId)
+        .ilike('category', current.name);
+      throwIfRestError(subRes.error, 'Erro ao mover assinaturas da categoria');
+      const budRes = await admin
+        .from('lumen_budgets')
+        .delete()
+        .eq('user_id', userId)
+        .ilike('category', current.name);
+      throwIfRestError(budRes.error, 'Erro ao remover planejamento da categoria');
+      const { error } = await admin
+        .from('lumen_categories')
+        .delete()
+        .eq('id', categoryId)
+        .eq('user_id', userId);
+      throwIfRestError(error, 'Erro ao excluir categoria');
+      return usage;
+    }
+
+    const moved = moveCategoryRecordsToFallback(data, current.name);
+    data.transactions = moved.transactions;
+    data.subscriptions = moved.subscriptions;
+    data.budgets = moved.budgets;
+    data.categories = existing.filter((c) => c.id !== categoryId);
+    this.saveLocal();
+    await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return usage;
+  }
+
   async clearUserData(userId: string): Promise<void> {
     if (this.isPostgresActive() && this.pool) {
       const client = await this.pool.connect();
@@ -3388,6 +3790,7 @@ class LumenDatabase {
         await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
+        await client.query(`DELETE FROM public.lumen_categories WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_credit_cards WHERE user_id = $1`, [userId]);
         await client.query(`DELETE FROM public.lumen_accounts WHERE user_id = $1`, [userId]);
         await client.query('COMMIT');
@@ -3406,6 +3809,7 @@ class LumenDatabase {
         'lumen_subscriptions',
         'lumen_budgets',
         'lumen_goals',
+        'lumen_categories',
         'lumen_credit_cards',
         'lumen_accounts',
       ]) {

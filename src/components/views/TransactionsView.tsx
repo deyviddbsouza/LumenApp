@@ -15,11 +15,8 @@ import {
 import type { LumenState } from '../../data/lumenRepository';
 import type { Transaction, TransactionType } from '../../types/lumen';
 import { StatementImportModal } from '../StatementImportModal';
-import {
-  ALL_CATEGORIES,
-  formatBRL,
-  formatMonthLabel,
-} from '../../utils/formatters';
+import { formatBRL, formatMonthLabel } from '../../utils/formatters';
+import { allCategoryNames } from '../../utils/categories';
 import { groupTransactionsByDay } from '../../utils/transactionGroups';
 import { categoryIcon } from '../categoryIcons';
 
@@ -358,7 +355,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               className="w-full sm:w-auto min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#1E293B] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
             >
               <option value="all">Todas as categorias</option>
-              {ALL_CATEGORIES.map((cat) => (
+              {allCategoryNames(state.categories).map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
@@ -500,7 +497,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
               <ul className="divide-y divide-[#F8FAFC] pb-2">
                 {group.transactions.map((tx) => {
-                  const CategoryIcon = categoryIcon(tx.category);
+                  const CategoryIcon = categoryIcon(tx.category, state.categories);
                   return (
                     <li
                       key={tx.id}
@@ -585,6 +582,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         <StatementImportModal
           accounts={state.accounts}
           cards={state.cards}
+          customCategories={state.categories}
           existingTransactions={state.transactions}
           onClose={() => setImportOpen(false)}
           onImport={onImportTransactions}

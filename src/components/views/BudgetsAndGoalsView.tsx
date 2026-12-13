@@ -176,7 +176,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               const isOver = spentCents > bud.limitCents;
               const isNear = !isOver && pct >= 85;
               const remaining = bud.limitCents - spentCents;
-              const CategoryIcon = categoryIcon(bud.category);
+              const CategoryIcon = categoryIcon(bud.category, state.categories);
 
               return (
                 <div key={bud.id} className="group space-y-2">

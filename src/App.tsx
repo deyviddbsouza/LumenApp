@@ -32,6 +32,7 @@ import type {
   Account,
   Budget,
   CreditCard,
+  CustomCategory,
   Goal,
   ParsedQuickEntry,
   SectionId,
@@ -39,6 +40,11 @@ import type {
   Transaction,
 } from './types/lumen';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  countCategoryUsage,
+  moveCategoryRecordsToFallback,
+  renameCategoryInRecords,
+} from './utils/categories';
 import {
   formatMonthLabel,
   getCurrentMonthKey,
@@ -869,6 +875,105 @@ export default function App() {
     }
   };
 
+  /* ---------------- CUSTOM CATEGORIES CRUD ---------------- */
+  const handleSaveCategory = async (
+    catInput: Omit<CustomCategory, 'id' | 'createdAt'>,
+    existingId?: string
+  ): Promise<boolean> => {
+    const tempId = existingId ?? makeTempId();
+    const previous = existingId
+      ? state.categories.find((c) => c.id === existingId)
+      : undefined;
+    const optimistic = { ...catInput, id: tempId } as CustomCategory;
+    const renamed =
+      previous !== undefined && previous.name !== catInput.name;
+    applyLocal((prev) => {
+      const base = renamed
+        ? renameCategoryInRecords(prev, previous.name, catInput.name)
+        : prev;
+      return {
+        ...base,
+        categories: existingId
+          ? prev.categories.map((c) => (c.id === existingId ? optimistic : c))
+          : [...prev.categories, optimistic],
+      };
+    });
+    if (renamed && txCategoryFilter === previous.name) {
+      setTxCategoryFilter(catInput.name);
+    }
+    try {
+      const saved = await lumenApi.saveCategory(catInput, existingId);
+      applyLocal((prev) => ({
+        ...prev,
+        categories: prev.categories.map((c) =>
+          c.id === tempId ? saved : c
+        ),
+      }));
+      showToast(existingId ? 'Categoria atualizada' : 'Categoria criada');
+      return true;
+    } catch (err) {
+      void refreshData(true);
+      showToast(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Não foi possível salvar a categoria. Tente de novo.',
+        'error'
+      );
+      return false;
+    }
+  };
+
+  const handleDeleteCategory = async (category: CustomCategory) => {
+    applyLocal((prev) => {
+      const moved = moveCategoryRecordsToFallback(prev, category.name);
+      return {
+        ...moved,
+        categories: prev.categories.filter((c) => c.id !== category.id),
+      };
+    });
+    if (txCategoryFilter === category.name) {
+      setTxCategoryFilter('all');
+    }
+    try {
+      await lumenApi.deleteCategory(category.id);
+      showToast('Categoria excluída');
+    } catch (err) {
+      void refreshData(true);
+      showToast(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Não foi possível excluir a categoria. Tente de novo.',
+        'error'
+      );
+    }
+  };
+
+  const confirmDeleteCategory = (category: CustomCategory) => {
+    if (guardTempItem(category.id)) return;
+    const usage = countCategoryUsage(category.name, state);
+    const parts: string[] = [];
+    if (usage.transactions > 0) {
+      parts.push(
+        `${usage.transactions} lançamento(s) vão para “${category.kind === 'income' ? 'Receitas' : 'Outros'}”`
+      );
+    }
+    if (usage.subscriptions > 0) {
+      parts.push(`${usage.subscriptions} assinatura(s) vão para “Outros”`);
+    }
+    if (usage.budgets > 0) {
+      parts.push('o planejamento dela será removido');
+    }
+    askConfirm({
+      title: 'Excluir categoria?',
+      description:
+        parts.length > 0
+          ? `A categoria “${category.name}” será apagada: ${parts.join('; ')}.`
+          : `A categoria “${category.name}” será apagada permanentemente.`,
+      confirmLabel: 'Excluir categoria',
+      onConfirm: () => handleDeleteCategory(category),
+    });
+  };
+
   /* -------- Destructive actions: always ask first -------- */
   const confirmDeleteTransaction = (txId: string) => {
     if (guardTempItem(txId)) return;
@@ -1180,6 +1285,8 @@ export default function App() {
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}
                   onNavigate={setActiveSection}
+                  onSaveCategory={handleSaveCategory}
+                  onDeleteCategory={confirmDeleteCategory}
                 />
               )}
             </div>
@@ -1194,6 +1301,7 @@ export default function App() {
         open={txModalOpen}
         accounts={state.accounts}
         cards={state.cards}
+        customCategories={state.categories}
         editingTransaction={editingTx}
         defaultMode={txModalMode}
         onClose={() => {
@@ -1227,6 +1335,7 @@ export default function App() {
         open={budgetModalOpen}
         editingBudget={editingBudget}
         existingCategories={existingBudgetCategories}
+        customCategories={state.categories}
         onClose={() => {
           setBudgetModalOpen(false);
           setEditingBudget(null);
@@ -1248,6 +1357,7 @@ export default function App() {
         open={subModalOpen}
         accounts={state.accounts}
         cards={state.cards}
+        customCategories={state.categories}
         editingSub={editingSub}
         onClose={() => {
           setSubModalOpen(false);

@@ -490,7 +490,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                 ? state.accounts.find((a) => a.id === sub.accountId)
                 : undefined;
               const isActive = sub.status === 'active';
-              const SubIcon = categoryIcon(sub.category);
+              const SubIcon = categoryIcon(sub.category, state.categories);
 
               return (
                 <div key={sub.id} className="group space-y-2.5">
