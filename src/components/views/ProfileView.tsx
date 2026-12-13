@@ -42,7 +42,7 @@ interface ProfileViewProps {
   user: AuthUser;
   state: LumenState;
   onUserUpdated: (user: AuthUser) => void;
-  onClearFinancialData: () => Promise<void>;
+  onClearFinancialData: () => Promise<boolean>;
   onLogout: () => void;
 }
 
@@ -111,7 +111,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   } | null>(null);
 
   // Danger zone state
-  const [confirmClearData, setConfirmClearData] = useState(false);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [deletePhrase, setDeletePhrase] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -1155,42 +1154,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {!confirmClearData ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearData(true)}
-                  className="text-xs font-medium text-[#475569] hover:text-rose-700 cursor-pointer"
-                >
-                  Apagar apenas lançamentos, contas e cartões
-                </button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-rose-700 font-medium">
-                    Confirmar limpeza financeira?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await onClearFinancialData();
-                      setConfirmClearData(false);
-                      setProfileFeedback({
-                        type: 'ok',
-                        text: 'Seus dados financeiros foram zerados.',
-                      });
-                    }}
-                    className="rounded-md bg-rose-600 hover:bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
-                  >
-                    Sim, zerar finanças
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearData(false)}
-                    className="text-[11px] text-[#475569] cursor-pointer"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  // Confirmation happens in the App-level modal.
+                  const cleared = await onClearFinancialData();
+                  if (cleared) {
+                    setProfileFeedback({
+                      type: 'ok',
+                      text: 'Seus dados financeiros foram zerados.',
+                    });
+                  }
+                }}
+                className="text-xs font-medium text-[#475569] hover:text-rose-700 cursor-pointer"
+              >
+                Apagar apenas lançamentos, contas e cartões
+              </button>
 
               {!confirmDeleteAccount && (
                 <button

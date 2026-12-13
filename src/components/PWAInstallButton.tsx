@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Download,
   MoreVertical,
@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useModalA11y } from './useModalA11y';
 
 interface PWAInstallButtonProps {
   variant?: 'topbar' | 'sidebar' | 'auth';
@@ -19,6 +20,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   const { isInstallable, isInstalled, isIOS, isMobile, install } =
     usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+  const closeGuide = useCallback(() => setShowGuide(false), []);
+  const guideRef = useModalA11y<HTMLDivElement>(showGuide, closeGuide);
 
   if (isInstalled) {
     return null;
@@ -94,7 +97,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           aria-modal="true"
           aria-labelledby="pwa-guide-title"
         >
-          <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto">
+          <div ref={guideRef} className="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#F1F5F9]">
               <div className="flex items-center gap-3">
                 <img

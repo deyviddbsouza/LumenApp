@@ -35,6 +35,23 @@ function cleanTitle(raw: string): string {
     .slice(0, 120);
 }
 
+
+/** True only for real calendar dates ("2026-02-31" is rejected). */
+export function isValidCalendarDate(isoDate: string): boolean {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 function toEntry(
   date: string,
   rawTitle: string,
@@ -42,7 +59,7 @@ function toEntry(
   externalId?: string
 ): StatementEntry | null {
   const title = cleanTitle(rawTitle);
-  if (!title || signedCents === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  if (!title || signedCents === 0 || !isValidCalendarDate(date)) {
     return null;
   }
   // Balance rows ("Saldo do dia", "Saldo anterior"...) are not transactions.
@@ -79,7 +96,7 @@ export function parseOfx(content: string): ParsedStatement {
     const posted = ofxTag(block, 'DTPOSTED') ?? '';
     const dateMatch = posted.match(/^(\d{4})(\d{2})(\d{2})/);
     const amountRaw = ofxTag(block, 'TRNAMT') ?? '';
-    const amount = Number(amountRaw.replace(',', '.'));
+    const amountCents = parseCsvAmountCents(amountRaw);
     const title =
       ofxTag(block, 'NAME') || ofxTag(block, 'MEMO') || 'Lançamento';
     const memo = ofxTag(block, 'MEMO');
@@ -88,14 +105,14 @@ export function parseOfx(content: string): ParsedStatement {
         ? `${title} - ${memo}`
         : title;
 
-    if (!dateMatch || !Number.isFinite(amount)) {
+    if (!dateMatch || amountCents === null) {
       skipped++;
       continue;
     }
     const entry = toEntry(
       `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`,
       fullTitle,
-      Math.round(amount * 100),
+      amountCents,
       ofxTag(block, 'FITID')
     );
     if (entry) entries.push(entry);
@@ -159,10 +176,12 @@ function parseCsvAmountCents(raw: string): number | null {
   if (value.startsWith('-') || value.endsWith('-')) sign = -1;
   if (value.startsWith('(') && value.endsWith(')')) sign = -1;
   value = value.replace(/[-()]/g, '');
-  // "1.250,90" (BR) or "1250.90" (US) or "1250"
+  // "1.250,90" (BR), "1250.90" (US), "1.250" (milhar sem centavos) or "1250"
   const normalized = value.includes(',')
     ? value.replace(/\./g, '').replace(',', '.')
-    : value;
+    : /^\d{1,3}(\.\d{3})+$/.test(value)
+      ? value.replace(/\./g, '')
+      : value;
   const num = Number(normalized);
   if (!Number.isFinite(num)) return null;
   return sign * Math.round(num * 100);
@@ -328,22 +347,49 @@ export function statementEntryKey(entry: {
  * Marks entries that already exist among the user's transactions for the
  * chosen destination, or that repeat inside the file itself.
  */
+/**
+ * Marker stored in the transaction notes so the bank's FITID survives the
+ * round-trip to the server (Transaction has no externalId field yet).
+ */
+export const EXTERNAL_ID_NOTE_PREFIX = 'FITID:';
+
+export function externalIdFromNotes(notes?: string): string | undefined {
+  if (!notes) return undefined;
+  const match = notes.match(/FITID:([^\s·]+)/);
+  return match?.[1];
+}
+
 export function markDuplicates(
   entries: StatementEntry[],
   existing: Transaction[],
   destination: { accountId?: string; cardId?: string }
 ): boolean[] {
-  const seen = new Set<string>();
+  const seenKeys = new Set<string>();
+  const seenExternalIds = new Set<string>();
   for (const tx of existing) {
     const sameDestination = destination.cardId
       ? tx.cardId === destination.cardId
       : !tx.cardId && tx.accountId === destination.accountId;
-    if (sameDestination) seen.add(statementEntryKey(tx));
+    if (!sameDestination) continue;
+    seenKeys.add(statementEntryKey(tx));
+    const externalId = externalIdFromNotes(tx.notes);
+    if (externalId) seenExternalIds.add(externalId);
   }
   return entries.map((entry) => {
+    // A known FITID is definitive: same bank id = same transaction, even if
+    // the title changed; a new FITID is a new transaction even when another
+    // purchase has the same date/value/title (e.g. two bus fares).
+    if (entry.externalId) {
+      if (seenExternalIds.has(entry.externalId)) return true;
+      seenExternalIds.add(entry.externalId);
+      // Still record the content key so a later row without FITID that
+      // repeats this one inside the file is flagged.
+      seenKeys.add(statementEntryKey(entry));
+      return false;
+    }
     const key = statementEntryKey(entry);
-    if (seen.has(key)) return true;
-    seen.add(key);
+    if (seenKeys.has(key)) return true;
+    seenKeys.add(key);
     return false;
   });
 }

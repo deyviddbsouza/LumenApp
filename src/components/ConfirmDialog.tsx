@@ -1,0 +1,99 @@
+import React from 'react';
+import { TriangleAlert, X } from 'lucide-react';
+import { useModalA11y } from './useModalA11y';
+
+export interface ConfirmRequest {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onConfirm: () => void | Promise<void>;
+}
+
+interface ConfirmDialogProps {
+  request: ConfirmRequest | null;
+  /** User cancelled (Cancelar, X or Escape). */
+  onCancel: () => void;
+  /** Just close the dialog after confirming (no cancel semantics). */
+  onClose: () => void;
+}
+
+/**
+ * Confirmation modal for destructive actions, in the Lumen identity
+ * (off-white/slate/amber). Replaces window.confirm.
+ */
+export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
+  request,
+  onCancel,
+  onClose,
+}) => {
+  const containerRef = useModalA11y<HTMLDivElement>(Boolean(request), onCancel);
+
+  if (!request) return null;
+
+  return (
+    <div
+      className="animate-backdrop-in fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-0 sm:p-4"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-dialog-title"
+      aria-describedby="confirm-dialog-description"
+    >
+      <div
+        ref={containerRef}
+        className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl"
+      >
+        <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <TriangleAlert className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h2
+              id="confirm-dialog-title"
+              className="font-display text-base sm:text-lg font-bold text-[#0F172A]"
+            >
+              {request.title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Cancelar"
+            className="p-2 rounded-full text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer shrink-0"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <p
+          id="confirm-dialog-description"
+          className="mt-4 text-sm leading-relaxed text-[#475569]"
+        >
+          {request.description}
+        </p>
+
+        <div className="mt-6 flex gap-2">
+          <button
+            type="button"
+            data-autofocus
+            onClick={onCancel}
+            className="flex-1 min-h-[44px] rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const action = request.onConfirm;
+              onClose();
+              void action();
+            }}
+            className="flex-1 min-h-[44px] rounded-full bg-rose-600 hover:bg-rose-500 px-4 py-2.5 text-sm font-bold text-white transition-colors cursor-pointer"
+          >
+            {request.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

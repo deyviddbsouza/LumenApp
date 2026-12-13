@@ -130,10 +130,29 @@ describe('markDuplicates', () => {
     },
   ];
 
-  test('marca duplicado já existente na mesma conta', () => {
+  test('FITID novo não é duplicado mesmo com mesmo valor/título', () => {
+    // Existing tx has no FITID recorded; the OFX row carries FITID abc123,
+    // so it is treated as a distinct bank transaction.
     const { entries } = parseStatement(OFX_SAMPLE);
     const flags = markDuplicates(entries, existing, { accountId: 'acc-1' });
+    expect(flags).toEqual([false, false, false]);
+  });
+
+  test('FITID já importado (gravado nas notas) é duplicado', () => {
+    const withFitid: Transaction[] = [
+      { ...existing[0], notes: 'Importado do extrato bancário · FITID:abc123' },
+    ];
+    const { entries } = parseStatement(OFX_SAMPLE);
+    const flags = markDuplicates(entries, withFitid, { accountId: 'acc-1' });
     expect(flags).toEqual([true, false, false]);
+  });
+
+  test('sem FITID, duplicado por conteúdo continua detectado', () => {
+    const { entries } = parseStatement(
+      'Data;Descrição;Valor\n08/12/2026;Mercado Livre;-185,40'
+    );
+    const flags = markDuplicates(entries, existing, { accountId: 'acc-1' });
+    expect(flags).toEqual([true]);
   });
 
   test('não marca como duplicado em outra conta', () => {
@@ -146,5 +165,45 @@ describe('markDuplicates', () => {
     const { entries } = parseStatement(`${NUBANK_CSV}\n08/12/2026,-185.40,uuid-9,Compra no débito - Mercado`);
     const flags = markDuplicates(entries, [], { accountId: 'acc-1' });
     expect(flags[flags.length - 1]).toBe(true);
+  });
+});
+
+describe('valores e datas limites da importação', () => {
+  test('OFX com TRNAMT brasileiro -1.250,90 não vira NaN', () => {
+    const ofx =
+      '<OFX><STMTTRN><DTPOSTED>20261208<TRNAMT>-1.250,90<FITID>x1<NAME>Mercado</STMTTRN></OFX>';
+    const { entries, skipped } = parseStatement(ofx);
+    expect(skipped).toBe(0);
+    expect(entries[0].amountCents).toBe(125_090);
+    expect(entries[0].type).toBe('expense');
+  });
+
+  test('CSV com milhar sem centavos importa o valor cheio', () => {
+    const { entries } = parseStatement(
+      'Data;Descrição;Valor\n05/12/2026;Salário;1.250'
+    );
+    expect(entries[0].amountCents).toBe(125_000);
+    expect(entries[0].type).toBe('income');
+  });
+
+  test('data inválida 31/02 é ignorada e contada como pulada', () => {
+    const { entries, skipped } = parseStatement(
+      'Data;Descrição;Valor\n31/02/2026;Mercado;-50,00\n28/02/2026;Mercado;-50,00'
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0].date).toBe('2026-02-28');
+    expect(skipped).toBe(1);
+  });
+
+  test('duas compras iguais com FITIDs diferentes não são duplicadas', () => {
+    const ofx = `<OFX>
+      <STMTTRN><DTPOSTED>20261208<TRNAMT>-5.00<FITID>fare-1<NAME>Passagem</STMTTRN>
+      <STMTTRN><DTPOSTED>20261208<TRNAMT>-5.00<FITID>fare-2<NAME>Passagem</STMTTRN>
+    </OFX>`;
+    const { entries } = parseStatement(ofx);
+    expect(markDuplicates(entries, [], { accountId: 'acc-1' })).toEqual([
+      false,
+      false,
+    ]);
   });
 });

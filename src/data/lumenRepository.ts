@@ -58,20 +58,31 @@ export function getAccountBalanceCents(
 }
 
 /**
- * Computes open invoice amount for a credit card from unpaid card expenses.
+ * Computes the open invoice amount for a credit card: pending expenses up
+ * to the end of the current month, minus pending credits/refunds (income
+ * posted to the card). Future-dated purchases (next cycles/installments)
+ * are not part of the open invoice yet. Never negative.
  */
 export function getCardOpenInvoiceCents(
   card: CreditCard,
-  transactions: Transaction[]
+  transactions: Transaction[],
+  referenceDate: string = getTodayISO()
 ): number {
-  return transactions
+  const currentMonthKey = referenceDate.slice(0, 7);
+  const total = transactions
     .filter(
       (tx) =>
         tx.cardId === card.id &&
-        tx.type === 'expense' &&
-        tx.status === 'pending'
+        tx.status === 'pending' &&
+        tx.date.slice(0, 7) <= currentMonthKey &&
+        (tx.type === 'expense' || tx.type === 'income')
     )
-    .reduce((sum, tx) => sum + tx.amountCents, 0);
+    .reduce(
+      (sum, tx) =>
+        sum + (tx.type === 'expense' ? tx.amountCents : -tx.amountCents),
+      0
+    );
+  return Math.max(0, total);
 }
 
 /**

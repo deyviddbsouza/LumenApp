@@ -49,6 +49,22 @@ export function getAuthToken(): string | null {
   return memoryBearerToken;
 }
 
+export const SESSION_EXPIRED_EVENT = 'lumen:session-expired';
+
+const REQUEST_TIMEOUT_MS = 15_000;
+// Auth endpoints legitimately answer 401 for wrong credentials / no session;
+// those must not trigger the global "session expired" flow (avoids loops).
+const AUTH_PATHS = ['/api/auth/login', '/api/auth/register', '/api/auth/me'];
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -63,18 +79,41 @@ async function apiRequest<T>(
     headers.Authorization = `Bearer ${memoryBearerToken}`;
   }
 
-  const res = await fetch(path, {
-    ...options,
-    headers,
-    credentials: 'same-origin',
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...options,
+      headers,
+      credentials: 'same-origin',
+      signal: options.signal ?? controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError(
+        'A requisição demorou demais. Verifique sua conexão e tente de novo.',
+        0
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(
+    if (res.status === 401 && !AUTH_PATHS.some((p) => path.startsWith(p))) {
+      // Session expired mid-use: drop the in-memory token and let the App
+      // return to the login screen instead of showing stale data forever.
+      setAuthToken(null);
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    }
+    throw new ApiError(
       typeof body?.error === 'string'
         ? body.error
-        : `Erro na requisição (${res.status})`
+        : `Erro na requisição (${res.status})`,
+      res.status
     );
   }
   return body as T;

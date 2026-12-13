@@ -18,7 +18,16 @@ import {
   getAccountBalanceCents,
   type LumenState,
 } from './data/lumenRepository';
-import { lumenApi, setAuthToken, type AuthUser } from './data/apiClient';
+import {
+  SESSION_EXPIRED_EVENT,
+  lumenApi,
+  setAuthToken,
+  type AuthUser,
+} from './data/apiClient';
+import {
+  ConfirmDialog,
+  type ConfirmRequest,
+} from './components/ConfirmDialog';
 import type {
   Account,
   Budget,
@@ -114,6 +123,28 @@ export default function App() {
     },
     []
   );
+  const [confirmRequest, setConfirmRequest] =
+    useState<ConfirmRequest | null>(null);
+  const askConfirm = useCallback((request: ConfirmRequest) => {
+    setConfirmRequest(request);
+  }, []);
+  const clearResolveRef = useRef<((cleared: boolean) => void) | null>(null);
+  const isTempId = (id: string) => id.startsWith('temp-');
+  const makeTempId = () =>
+    `temp-${
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }`;
+  /** Blocks actions on optimistic items not yet confirmed by the server. */
+  const guardTempItem = useCallback(
+    (id: string): boolean => {
+      if (!id.startsWith('temp-')) return false;
+      showToast('Aguarde a confirmação do salvamento para continuar.', 'error');
+      return true;
+    },
+    [showToast]
+  );
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey()
@@ -152,6 +183,7 @@ export default function App() {
   // Bumped on every local (optimistic) change so a slow background refresh
   // never overwrites fresher on-screen data with a stale snapshot.
   const mutationVersionRef = useRef(0);
+  const payingInvoiceRef = useRef(false);
   const applyLocal = useCallback(
     (updater: (prev: LumenState) => LumenState) => {
       mutationVersionRef.current += 1;
@@ -185,6 +217,24 @@ export default function App() {
       }
     }
   }, []);
+
+  const userRef = useRef<AuthUser | null>(null);
+  userRef.current = user;
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      if (!userRef.current) return; // already logged out; avoid loops
+      mutationVersionRef.current += 1;
+      setAuthToken(null);
+      setUser(null);
+      setState(createEmptyState());
+      setActiveSection('overview');
+      setTxCategoryFilter('all');
+      showToast('Sua sessão expirou. Entre novamente.', 'error');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () =>
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [showToast]);
 
   useEffect(() => {
     if (!user) return;
@@ -244,6 +294,8 @@ export default function App() {
 
   const handleLogout = () => {
     void lumenApi.logout().catch(() => undefined);
+    // Invalidate any in-flight refresh so it cannot repopulate state.
+    mutationVersionRef.current += 1;
     setAuthToken(null);
     setUser(null);
     setState(createEmptyState());
@@ -254,6 +306,10 @@ export default function App() {
   const projection = useMemo(
     () => buildCashflowProjection(state, horizonDays),
     [state, horizonDays]
+  );
+  const existingBudgetCategories = useMemo(
+    () => state.budgets.map((b) => b.category),
+    [state.budgets]
   );
 
   if (!user) {
@@ -298,6 +354,7 @@ export default function App() {
   };
 
   const openEditTransaction = (tx: Transaction) => {
+    if (guardTempItem(tx.id)) return;
     setEditingTx(tx);
     setTxModalOpen(true);
   };
@@ -306,7 +363,10 @@ export default function App() {
     txInput: Omit<Transaction, 'id'>,
     existingId?: string
   ) => {
-    const tempId = existingId ?? `temp-${Date.now()}`;
+    const tempId = existingId ?? makeTempId();
+    const previous = existingId
+      ? state.transactions.find((t) => t.id === existingId)
+      : undefined;
     const optimistic = { ...txInput, id: tempId } as Transaction;
     applyLocal((prev) => ({
       ...prev,
@@ -324,9 +384,13 @@ export default function App() {
       }));
       showToast('Lançamento salvo');
     } catch {
+      // Roll back: restore the previous object on edit, remove only
+      // brand-new optimistic items.
       applyLocal((prev) => ({
         ...prev,
-        transactions: prev.transactions.filter((t) => t.id !== tempId),
+        transactions: previous
+          ? prev.transactions.map((t) => (t.id === tempId ? previous : t))
+          : prev.transactions.filter((t) => t.id !== tempId),
       }));
       void refreshData(true);
       showToast('Não foi possível salvar. Tente de novo.', 'error');
@@ -353,20 +417,40 @@ export default function App() {
   const handleImportTransactions = async (
     inputs: Array<Omit<Transaction, 'id'>>
   ): Promise<number> => {
-    const created = await lumenApi.importTransactions(inputs);
-    setState((prev) => ({
-      ...prev,
-      transactions: [...created, ...prev.transactions],
-    }));
+    // Send in batches of 200 (endpoint limit is 500) so large statements
+    // import progressively instead of failing as a whole.
+    const BATCH_SIZE = 200;
+    let imported = 0;
+    try {
+      for (let i = 0; i < inputs.length; i += BATCH_SIZE) {
+        const batch = inputs.slice(i, i + BATCH_SIZE);
+        const created = await lumenApi.importTransactions(batch);
+        imported += created.length;
+        applyLocal((prev) => ({
+          ...prev,
+          transactions: [...created, ...prev.transactions],
+        }));
+      }
+    } catch (err) {
+      if (imported > 0) {
+        showToast(
+          `${imported} lançamentos importados; o restante falhou. Tente importar o arquivo de novo — os repetidos serão detectados.`,
+          'error'
+        );
+        return imported;
+      }
+      throw err;
+    }
     showToast(
-      created.length === 1
+      imported === 1
         ? '1 lançamento importado'
-        : `${created.length} lançamentos importados`
+        : `${imported} lançamentos importados`
     );
-    return created.length;
+    return imported;
   };
 
   const handleTogglePaid = async (txId: string) => {
+    if (guardTempItem(txId)) return;
     applyLocal((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) =>
@@ -400,7 +484,10 @@ export default function App() {
     accInput: Omit<Account, 'id'>,
     existingId?: string
   ) => {
-    const tempId = existingId ?? `temp-${Date.now()}`;
+    const tempId = existingId ?? makeTempId();
+    const previous = existingId
+      ? state.accounts.find((a) => a.id === existingId)
+      : undefined;
     const optimistic = { ...accInput, id: tempId } as Account;
     applyLocal((prev) => ({
       ...prev,
@@ -416,9 +503,13 @@ export default function App() {
       }));
       showToast('Conta salva');
     } catch {
+      // Roll back: restore the previous object on edit, remove only
+      // brand-new optimistic items.
       applyLocal((prev) => ({
         ...prev,
-        accounts: prev.accounts.filter((a) => a.id !== tempId),
+        accounts: previous
+          ? prev.accounts.map((a) => (a.id === tempId ? previous : a))
+          : prev.accounts.filter((a) => a.id !== tempId),
       }));
       void refreshData(true);
       showToast('Não foi possível salvar. Tente de novo.', 'error');
@@ -429,6 +520,7 @@ export default function App() {
     acc: Account,
     targetBalanceCents: number
   ) => {
+    if (guardTempItem(acc.id)) return;
     const currentBalanceCents = getAccountBalanceCents(acc, state.transactions);
     const deltaCents = targetBalanceCents - currentBalanceCents;
     if (deltaCents === 0) return;
@@ -463,7 +555,10 @@ export default function App() {
     cardInput: Omit<CreditCard, 'id'>,
     existingId?: string
   ) => {
-    const tempId = existingId ?? `temp-${Date.now()}`;
+    const tempId = existingId ?? makeTempId();
+    const previous = existingId
+      ? state.cards.find((c) => c.id === existingId)
+      : undefined;
     const optimistic = { ...cardInput, id: tempId } as CreditCard;
     applyLocal((prev) => ({
       ...prev,
@@ -479,9 +574,13 @@ export default function App() {
       }));
       showToast('Cartão salvo');
     } catch {
+      // Roll back: restore the previous object on edit, remove only
+      // brand-new optimistic items.
       applyLocal((prev) => ({
         ...prev,
-        cards: prev.cards.filter((c) => c.id !== tempId),
+        cards: previous
+          ? prev.cards.map((c) => (c.id === tempId ? previous : c))
+          : prev.cards.filter((c) => c.id !== tempId),
       }));
       void refreshData(true);
       showToast('Não foi possível salvar. Tente de novo.', 'error');
@@ -506,8 +605,19 @@ export default function App() {
   };
 
   const handlePayCardInvoice = async (cardId: string, accountId: string) => {
-    await lumenApi.payCardInvoice(cardId, accountId);
-    await refreshData();
+    if (payingInvoiceRef.current) return;
+    if (guardTempItem(cardId) || guardTempItem(accountId)) return;
+    payingInvoiceRef.current = true;
+    try {
+      await lumenApi.payCardInvoice(cardId, accountId);
+      await refreshData(true);
+      showToast('Fatura paga');
+    } catch {
+      showToast('Não foi possível pagar a fatura. Tente de novo.', 'error');
+      void refreshData(true);
+    } finally {
+      payingInvoiceRef.current = false;
+    }
   };
 
   /* ---------------- SUBSCRIPTIONS CRUD ---------------- */
@@ -515,7 +625,10 @@ export default function App() {
     subInput: Omit<Subscription, 'id'>,
     existingId?: string
   ) => {
-    const tempId = existingId ?? `temp-${Date.now()}`;
+    const tempId = existingId ?? makeTempId();
+    const previous = existingId
+      ? state.subscriptions.find((s) => s.id === existingId)
+      : undefined;
     const optimistic = { ...subInput, id: tempId } as Subscription;
     applyLocal((prev) => ({
       ...prev,
@@ -531,9 +644,13 @@ export default function App() {
       }));
       showToast('Assinatura salva');
     } catch {
+      // Roll back: restore the previous object on edit, remove only
+      // brand-new optimistic items.
       applyLocal((prev) => ({
         ...prev,
-        subscriptions: prev.subscriptions.filter((s) => s.id !== tempId),
+        subscriptions: previous
+          ? prev.subscriptions.map((s) => (s.id === tempId ? previous : s))
+          : prev.subscriptions.filter((s) => s.id !== tempId),
       }));
       void refreshData(true);
       showToast('Não foi possível salvar. Tente de novo.', 'error');
@@ -541,6 +658,7 @@ export default function App() {
   };
 
   const handleToggleSubscription = async (subId: string) => {
+    if (guardTempItem(subId)) return;
     applyLocal((prev) => ({
       ...prev,
       subscriptions: prev.subscriptions.map((sub) =>
@@ -574,7 +692,10 @@ export default function App() {
     budInput: Omit<Budget, 'id'>,
     existingId?: string
   ) => {
-    const tempId = existingId ?? `temp-${Date.now()}`;
+    const tempId = existingId ?? makeTempId();
+    const previous = existingId
+      ? state.budgets.find((b) => b.id === existingId)
+      : undefined;
     const optimistic = { ...budInput, id: tempId } as Budget;
     applyLocal((prev) => ({
       ...prev,
@@ -590,9 +711,13 @@ export default function App() {
       }));
       showToast('Planejamento salvo');
     } catch {
+      // Roll back: restore the previous object on edit, remove only
+      // brand-new optimistic items.
       applyLocal((prev) => ({
         ...prev,
-        budgets: prev.budgets.filter((b) => b.id !== tempId),
+        budgets: previous
+          ? prev.budgets.map((b) => (b.id === tempId ? previous : b))
+          : prev.budgets.filter((b) => b.id !== tempId),
       }));
       void refreshData(true);
       showToast('Não foi possível salvar. Tente de novo.', 'error');
@@ -617,7 +742,10 @@ export default function App() {
     goalInput: Omit<Goal, 'id'>,
     existingId?: string
   ) => {
-    const tempId = existingId ?? `temp-${Date.now()}`;
+    const tempId = existingId ?? makeTempId();
+    const previous = existingId
+      ? state.goals.find((g) => g.id === existingId)
+      : undefined;
     const optimistic = { ...goalInput, id: tempId } as Goal;
     applyLocal((prev) => ({
       ...prev,
@@ -633,9 +761,13 @@ export default function App() {
       }));
       showToast('Meta salva');
     } catch {
+      // Roll back: restore the previous object on edit, remove only
+      // brand-new optimistic items.
       applyLocal((prev) => ({
         ...prev,
-        goals: prev.goals.filter((g) => g.id !== tempId),
+        goals: previous
+          ? prev.goals.map((g) => (g.id === tempId ? previous : g))
+          : prev.goals.filter((g) => g.id !== tempId),
       }));
       void refreshData(true);
       showToast('Não foi possível salvar. Tente de novo.', 'error');
@@ -656,6 +788,7 @@ export default function App() {
   };
 
   const handleContributeGoal = async (goalId: string, amountCents: number) => {
+    if (guardTempItem(goalId)) return;
     applyLocal((prev) => ({
       ...prev,
       goals: prev.goals.map((g) =>
@@ -674,10 +807,115 @@ export default function App() {
     }
   };
 
-  const handleClearAllData = async () => {
-    await lumenApi.clearData();
-    setState(createEmptyState());
+  /* -------- Destructive actions: always ask first -------- */
+  const confirmDeleteTransaction = (txId: string) => {
+    if (guardTempItem(txId)) return;
+    const tx = state.transactions.find((t) => t.id === txId);
+    askConfirm({
+      title: 'Excluir lançamento?',
+      description: tx
+        ? `O lançamento "${tx.title}" será apagado permanentemente e o saldo será recalculado.`
+        : 'Este lançamento será apagado permanentemente.',
+      confirmLabel: 'Excluir',
+      onConfirm: () => handleDeleteTransaction(txId),
+    });
   };
+
+  const confirmDeleteAccount = (accId: string) => {
+    if (guardTempItem(accId)) return;
+    const acc = state.accounts.find((a) => a.id === accId);
+    const txCount = state.transactions.filter(
+      (t) => t.accountId === accId || t.targetAccountId === accId
+    ).length;
+    askConfirm({
+      title: 'Excluir conta?',
+      description: acc
+        ? `A conta "${acc.institution} · ${acc.name}" e seus ${txCount} lançamento(s) serão apagados permanentemente. Assinaturas vinculadas ficarão sem conta.`
+        : 'Esta conta e seus lançamentos serão apagados permanentemente.',
+      confirmLabel: 'Excluir conta',
+      onConfirm: () => handleDeleteAccount(accId),
+    });
+  };
+
+  const confirmDeleteCard = (cardId: string) => {
+    if (guardTempItem(cardId)) return;
+    const card = state.cards.find((c) => c.id === cardId);
+    const txCount = state.transactions.filter((t) => t.cardId === cardId).length;
+    askConfirm({
+      title: 'Excluir cartão?',
+      description: card
+        ? `O cartão "${card.issuer} ${card.name}" e seus ${txCount} lançamento(s), incluindo a fatura em aberto, serão apagados permanentemente.`
+        : 'Este cartão e seus lançamentos serão apagados permanentemente.',
+      confirmLabel: 'Excluir cartão',
+      onConfirm: () => handleDeleteCard(cardId),
+    });
+  };
+
+  const confirmDeleteSubscription = (subId: string) => {
+    if (guardTempItem(subId)) return;
+    const sub = state.subscriptions.find((x) => x.id === subId);
+    askConfirm({
+      title: 'Excluir assinatura?',
+      description: sub
+        ? `A assinatura "${sub.name}" será apagada permanentemente e deixará de entrar nas projeções.`
+        : 'Esta assinatura será apagada permanentemente.',
+      confirmLabel: 'Excluir',
+      onConfirm: () => handleDeleteSubscription(subId),
+    });
+  };
+
+  const confirmDeleteBudget = (budId: string) => {
+    if (guardTempItem(budId)) return;
+    const bud = state.budgets.find((b) => b.id === budId);
+    askConfirm({
+      title: 'Excluir planejamento?',
+      description: bud
+        ? `O planejamento de "${bud.category}" será apagado permanentemente. Os lançamentos da categoria não são afetados.`
+        : 'Este planejamento será apagado permanentemente.',
+      confirmLabel: 'Excluir',
+      onConfirm: () => handleDeleteBudget(budId),
+    });
+  };
+
+  const confirmDeleteGoal = (goalId: string) => {
+    if (guardTempItem(goalId)) return;
+    const goal = state.goals.find((g) => g.id === goalId);
+    askConfirm({
+      title: 'Excluir meta?',
+      description: goal
+        ? `A meta "${goal.title}" e seu progresso serão apagados permanentemente.`
+        : 'Esta meta será apagada permanentemente.',
+      confirmLabel: 'Excluir meta',
+      onConfirm: () => handleDeleteGoal(goalId),
+    });
+  };
+
+  const handleClearAllData = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      clearResolveRef.current = resolve;
+      askConfirm({
+        title: 'Limpar meus dados?',
+        description:
+          'Isso apaga permanentemente todas as suas contas, cartões, lançamentos, planejamentos, metas e assinaturas. Sua conta de acesso continua existindo, mas os dados financeiros não poderão ser recuperados.',
+        confirmLabel: 'Sim, apagar tudo',
+        onConfirm: async () => {
+          try {
+            await lumenApi.clearData();
+            applyLocal(() => createEmptyState());
+            showToast('Dados financeiros apagados');
+            clearResolveRef.current?.(true);
+          } catch {
+            showToast(
+              'Não foi possível limpar os dados. Tente de novo.',
+              'error'
+            );
+            clearResolveRef.current?.(false);
+          } finally {
+            clearResolveRef.current = null;
+          }
+        },
+      });
+    });
 
   return (
     <div className="min-h-screen flex bg-[#F7F7F4] text-[#0F172A]">
@@ -776,7 +1014,7 @@ export default function App() {
                   onOpenNewTransaction={openCreateTransaction}
                   onEditTransaction={openEditTransaction}
                   onTogglePaid={handleTogglePaid}
-                  onDeleteTransaction={handleDeleteTransaction}
+                  onDeleteTransaction={confirmDeleteTransaction}
                   onOpenNewAccount={() => {
                     setEditingAccount(null);
                     setAccountModalOpen(true);
@@ -798,7 +1036,7 @@ export default function App() {
                   onAddTransaction={() => openCreateTransaction('expense')}
                   onEditTransaction={openEditTransaction}
                   onTogglePaid={handleTogglePaid}
-                  onDeleteTransaction={handleDeleteTransaction}
+                  onDeleteTransaction={confirmDeleteTransaction}
                   onImportTransactions={handleImportTransactions}
                 />
               )}
@@ -812,31 +1050,34 @@ export default function App() {
                     setAccountModalOpen(true);
                   }}
                   onEditAccount={(acc) => {
+                    if (guardTempItem(acc.id)) return;
                     setEditingAccount(acc);
                     setAccountModalOpen(true);
                   }}
-                  onDeleteAccount={handleDeleteAccount}
+                  onDeleteAccount={confirmDeleteAccount}
                   onAdjustAccountBalance={handleAdjustAccountBalance}
                   onAddCard={() => {
                     setEditingCard(null);
                     setCardModalOpen(true);
                   }}
                   onEditCard={(card) => {
+                    if (guardTempItem(card.id)) return;
                     setEditingCard(card);
                     setCardModalOpen(true);
                   }}
-                  onDeleteCard={handleDeleteCard}
+                  onDeleteCard={confirmDeleteCard}
                   onPayCardInvoice={handlePayCardInvoice}
                   onAddSubscription={() => {
                     setEditingSub(null);
                     setSubModalOpen(true);
                   }}
                   onEditSubscription={(sub) => {
+                    if (guardTempItem(sub.id)) return;
                     setEditingSub(sub);
                     setSubModalOpen(true);
                   }}
                   onToggleSubscription={handleToggleSubscription}
-                  onDeleteSubscription={handleDeleteSubscription}
+                  onDeleteSubscription={confirmDeleteSubscription}
                 />
               )}
 
@@ -850,19 +1091,21 @@ export default function App() {
                     setBudgetModalOpen(true);
                   }}
                   onEditBudget={(bud) => {
+                    if (guardTempItem(bud.id)) return;
                     setEditingBudget(bud);
                     setBudgetModalOpen(true);
                   }}
-                  onDeleteBudget={handleDeleteBudget}
+                  onDeleteBudget={confirmDeleteBudget}
                   onAddGoal={() => {
                     setEditingGoal(null);
                     setGoalModalOpen(true);
                   }}
                   onEditGoal={(goal) => {
+                    if (guardTempItem(goal.id)) return;
                     setEditingGoal(goal);
                     setGoalModalOpen(true);
                   }}
-                  onDeleteGoal={handleDeleteGoal}
+                  onDeleteGoal={confirmDeleteGoal}
                   onContributeGoal={handleContributeGoal}
                 />
               )}
@@ -920,7 +1163,7 @@ export default function App() {
       <BudgetModal
         open={budgetModalOpen}
         editingBudget={editingBudget}
-        existingCategories={state.budgets.map((b) => b.category)}
+        existingCategories={existingBudgetCategories}
         onClose={() => {
           setBudgetModalOpen(false);
           setEditingBudget(null);
@@ -959,6 +1202,16 @@ export default function App() {
           if (sec !== 'transactions') {
             setTxCategoryFilter('all');
           }
+        }}
+      />
+
+      <ConfirmDialog
+        request={confirmRequest}
+        onClose={() => setConfirmRequest(null)}
+        onCancel={() => {
+          setConfirmRequest(null);
+          clearResolveRef.current?.(false);
+          clearResolveRef.current = null;
         }}
       />
 

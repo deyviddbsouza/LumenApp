@@ -96,13 +96,72 @@ describe('getAccountBalanceCents', () => {
 
 describe('getCardOpenInvoiceCents', () => {
   test('soma apenas despesas pendentes do cartão', () => {
-    const invoice = getCardOpenInvoiceCents(card, [
-      tx({ cardId: card.id, amountCents: 12_000, status: 'pending' }),
-      tx({ cardId: card.id, amountCents: 8_000, status: 'pending' }),
-      tx({ cardId: card.id, amountCents: 99_000, status: 'paid' }),
-      tx({ amountCents: 50_000, status: 'pending' }),
-    ]);
+    const invoice = getCardOpenInvoiceCents(
+      card,
+      [
+        tx({ cardId: card.id, amountCents: 12_000, status: 'pending' }),
+        tx({ cardId: card.id, amountCents: 8_000, status: 'pending' }),
+        tx({ cardId: card.id, amountCents: 99_000, status: 'paid' }),
+        tx({ amountCents: 50_000, status: 'pending' }),
+      ],
+      '2026-12-31'
+    );
     expect(invoice).toBe(20_000);
+  });
+
+  test('créditos e estornos pendentes abatem a fatura', () => {
+    const invoice = getCardOpenInvoiceCents(
+      card,
+      [
+        tx({ cardId: card.id, amountCents: 2_000, status: 'pending' }),
+        tx({
+          cardId: card.id,
+          type: 'income',
+          amountCents: 500,
+          status: 'pending',
+        }),
+      ],
+      '2026-12-31'
+    );
+    expect(invoice).toBe(1_500);
+  });
+
+  test('compras de meses futuros não entram na fatura aberta', () => {
+    const invoice = getCardOpenInvoiceCents(
+      card,
+      [
+        tx({
+          cardId: card.id,
+          amountCents: 10_000,
+          status: 'pending',
+          date: '2026-12-10',
+        }),
+        tx({
+          cardId: card.id,
+          amountCents: 10_000,
+          status: 'pending',
+          date: '2027-01-10',
+        }),
+      ],
+      '2026-12-31'
+    );
+    expect(invoice).toBe(10_000);
+  });
+
+  test('fatura nunca fica negativa', () => {
+    const invoice = getCardOpenInvoiceCents(
+      card,
+      [
+        tx({
+          cardId: card.id,
+          type: 'income',
+          amountCents: 5_000,
+          status: 'pending',
+        }),
+      ],
+      '2026-12-31'
+    );
+    expect(invoice).toBe(0);
   });
 });
 

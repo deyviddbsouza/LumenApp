@@ -233,14 +233,29 @@ export function getCustomFieldPlaceholder(label: string): string {
 export function parseBRLInputToCents(raw: string): number | null {
   const cleaned = raw.replace(/[R$\s]/g, '').trim();
   if (!cleaned || cleaned === '-') return null;
-  // Handle Brazilian formatting "1.250,90" or "1250.90"
-  const hasComma = cleaned.includes(',');
-  const normalized = hasComma
-    ? cleaned.replace(/\./g, '').replace(',', '.')
-    : cleaned;
+  if (!/^-?[\d.,]+$/.test(cleaned)) return null;
+
+  const negative = cleaned.startsWith('-');
+  const unsigned = negative ? cleaned.slice(1) : cleaned;
+  let normalized: string;
+
+  if (unsigned.includes(',')) {
+    // Brazilian format: dots are thousand separators, comma is decimal.
+    // "1.250,90" -> 1250.90 ; "12,5" -> 12.5
+    normalized = unsigned.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(unsigned)) {
+    // Thousand separators without cents: "1.250" is R$ 1.250,00 (not 1,25),
+    // "1.250.000" is R$ 1.250.000,00.
+    normalized = unsigned.replace(/\./g, '');
+  } else {
+    // US decimal point or plain integer: "1250.90", "500", "1.25"
+    normalized = unsigned;
+  }
+
   const num = Number(normalized);
   if (!Number.isFinite(num)) return null;
-  return Math.round(num * 100);
+  const cents = Math.round(num * 100);
+  return negative ? -cents : cents;
 }
 
 export function formatDateBR(isoDate: string): string {
@@ -344,9 +359,30 @@ export function parseNaturalEntry(
 
   const lower = trimmed.toLowerCase();
 
-  const amountRegex = /([+-]?\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?)/i;
-  const amountMatch = trimmed.match(amountRegex);
-  if (!amountMatch) return null;
+  // Find every numeric candidate, then pick the monetary one. Numbers that
+  // are clearly not the amount are ignored: the day in "dia 10", the count
+  // in "3x de 500", and brand numbers glued to a name ("99 corrida 25" —
+  // the value is the last monetary number, not the first).
+  const amountRegex =
+    /([+-]?\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?)/gi;
+  const candidates = [...trimmed.matchAll(amountRegex)].filter((match) => {
+    const start = match.index ?? 0;
+    const before = lower.slice(Math.max(0, start - 12), start);
+    const after = lower.slice(start + match[0].length, start + match[0].length + 4);
+    if (/\bdia\s*$/.test(before)) return false; // "dia 10 aluguel 1500"
+    if (/^\s*x\b/.test(after)) return false; // installment count "3x"
+    return true;
+  });
+  if (candidates.length === 0) return null;
+
+  // Prefer an explicit monetary token (R$, sign, or cents); otherwise the
+  // last number is the value in PT-BR quick entries ("99 corrida 25",
+  // "notebook 3x de 500", "aluguel 1500 dia 10" is handled by the dia rule).
+  const explicit = candidates.filter((m) => /r\$|[+-]|,\d|\.\d{2}\b/i.test(m[0]));
+  const amountMatch =
+    explicit.length > 0
+      ? explicit[explicit.length - 1]
+      : candidates[candidates.length - 1];
 
   const rawToken = amountMatch[0];
   const integerPart = amountMatch[2].replace(/\./g, '');
@@ -405,10 +441,15 @@ export function parseNaturalEntry(
     }
   }
 
-  let title = trimmed
-    .replace(amountMatch[0], '')
+  const amountStart = amountMatch.index ?? 0;
+  let title = (
+    trimmed.slice(0, amountStart) +
+    ' ' +
+    trimmed.slice(amountStart + amountMatch[0].length)
+  )
     .replace(/(?:em\s+)?\d{1,2}\s*x\b/gi, '')
     .replace(/\b(no|na|em|via|pelo|pela|dia\s+\d{1,2}|mensal|recorrente)\b/gi, ' ')
+    .replace(/\s+de\s*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 

@@ -41,6 +41,13 @@ describe('parseBRLInputToCents', () => {
     expect(parseBRLInputToCents('500')).toBe(50_000);
   });
 
+  test('milhar sem centavos não vira centavos (regressão)', () => {
+    expect(parseBRLInputToCents('1.250')).toBe(125_000);
+    expect(parseBRLInputToCents('1.250.000')).toBe(125_000_000);
+    expect(parseBRLInputToCents('-1.250')).toBe(-125_000);
+    expect(parseBRLInputToCents('12,5')).toBe(1_250);
+  });
+
   test('retorna null para entrada inválida ou vazia', () => {
     expect(parseBRLInputToCents('')).toBeNull();
     expect(parseBRLInputToCents('-')).toBeNull();
@@ -124,6 +131,27 @@ describe('parseNaturalEntry (lançamento rápido)', () => {
     expect(
       parseNaturalEntry('Mercado 1.250,90', [account], [])?.amountCents
     ).toBe(125_090);
+  });
+
+  test('não pega o dia como valor', () => {
+    const entry = parseNaturalEntry('dia 10 aluguel 1500', [account], []);
+    expect(entry?.amountCents).toBe(150_000);
+    expect(entry?.title).toBe('Aluguel');
+    expect(entry?.category).toBe('Moradia');
+  });
+
+  test('Nx de V usa V como valor da parcela', () => {
+    const entry = parseNaturalEntry('notebook 3x de 500', [account], []);
+    expect(entry?.amountCents).toBe(50_000);
+    expect(entry?.installmentTotal).toBe(3);
+    expect(entry?.title).toBe('Notebook');
+  });
+
+  test('número da marca não é o valor quando há outro número', () => {
+    const entry = parseNaturalEntry('99 corrida 25', [account], []);
+    expect(entry?.amountCents).toBe(2_500);
+    expect(entry?.title).toBe('99 corrida');
+    expect(entry?.category).toBe('Transporte');
   });
 
   test('retorna null sem valor ou texto curto demais', () => {

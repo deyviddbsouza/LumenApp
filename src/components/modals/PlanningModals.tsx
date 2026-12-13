@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useModalA11y } from '../useModalA11y';
 import { X } from 'lucide-react';
 import type { Account, Budget, CreditCard, Goal, Subscription } from '../../types/lumen';
 import {
@@ -30,8 +31,18 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
   const [limitInput, setLimitInput] = useState('');
   const [error, setError] = useState('');
 
+  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  const initializedForRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedForRef.current = null;
+      return;
+    }
+    // Only initialize on open / item change; syncs must not reset the form.
+    const initKey = editingBudget ? `edit:${editingBudget.id}` : 'new';
+    if (initializedForRef.current === initKey) return;
+    initializedForRef.current = initKey;
     if (editingBudget) {
       setCategory(editingBudget.category);
       setLimitInput(formatCentsToInput(editingBudget.limitCents));
@@ -64,7 +75,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-sm animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div ref={dialogRef} className="w-full max-w-sm animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -180,8 +191,18 @@ export const GoalModal: React.FC<GoalModalProps> = ({
   const [targetDate, setTargetDate] = useState(getTodayISO());
   const [error, setError] = useState('');
 
+  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  const initializedForRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedForRef.current = null;
+      return;
+    }
+    // Only initialize on open / item change; syncs must not reset the form.
+    const initKey = editingGoal ? `edit:${editingGoal.id}` : 'new';
+    if (initializedForRef.current === initKey) return;
+    initializedForRef.current = initKey;
     if (editingGoal) {
       setTitle(editingGoal.title);
       setTargetInput(formatCentsToInput(editingGoal.targetCents));
@@ -234,7 +255,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div ref={dialogRef} className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -426,8 +447,18 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const [paymentSource, setPaymentSource] = useState('');
   const [error, setError] = useState('');
 
+  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  const initializedForRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedForRef.current = null;
+      return;
+    }
+    // Only initialize on open / item change; syncs must not reset the form.
+    const initKey = editingSub ? `edit:${editingSub.id}` : 'new';
+    if (initializedForRef.current === initKey) return;
+    initializedForRef.current = initKey;
     if (editingSub) {
       setName(editingSub.name);
       setCategory(editingSub.category);
@@ -497,7 +528,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div ref={dialogRef} className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

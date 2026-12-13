@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useModalA11y } from '../useModalA11y';
 import { X } from 'lucide-react';
 import type { CardNetwork, CreditCard } from '../../types/lumen';
 import {
@@ -30,8 +31,17 @@ export const CardModal: React.FC<CardModalProps> = ({
   const [dueDay, setDueDay] = useState('17');
   const [error, setError] = useState('');
 
+  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  const initializedForRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedForRef.current = null;
+      return;
+    }
+    const initKey = editingCard ? `edit:${editingCard.id}` : 'new';
+    if (initializedForRef.current === initKey) return;
+    initializedForRef.current = initKey;
     if (editingCard) {
       setName(editingCard.name);
       setIssuer(editingCard.issuer);
@@ -95,7 +105,7 @@ export const CardModal: React.FC<CardModalProps> = ({
       aria-modal="true"
       aria-labelledby="modal-card-title"
     >
-      <div className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div ref={dialogRef} className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

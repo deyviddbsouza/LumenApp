@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   CreditCard as CardIcon,
   Landmark,
@@ -8,6 +8,7 @@ import {
   Scale,
   Trash2,
 } from 'lucide-react';
+import { useModalA11y } from '../useModalA11y';
 import {
   getAccountBalanceCents,
   getCardOpenInvoiceCents,
@@ -31,7 +32,7 @@ interface AccountsAndCardsViewProps {
   onAddCard: () => void;
   onEditCard: (card: CreditCard) => void;
   onDeleteCard: (id: string) => void;
-  onPayCardInvoice: (cardId: string, accountId: string) => void;
+  onPayCardInvoice: (cardId: string, accountId: string) => Promise<void>;
   onAddSubscription: () => void;
   onEditSubscription: (sub: Subscription) => void;
   onToggleSubscription: (subId: string) => void;
@@ -67,6 +68,12 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   const [adjustError, setAdjustError] = useState<string | null>(null);
   const [adjustSaving, setAdjustSaving] = useState(false);
   const [payAccountId, setPayAccountId] = useState<string>('');
+  const [payingInvoice, setPayingInvoice] = useState(false);
+  const closeAdjustDialog = useCallback(() => setAdjustingAccount(null), []);
+  const adjustDialogRef = useModalA11y<HTMLDivElement>(
+    Boolean(adjustingAccount),
+    closeAdjustDialog
+  );
 
   const totalAccountsCents = state.accounts.reduce(
     (sum, a) => sum + getAccountBalanceCents(a, state.transactions),
@@ -347,21 +354,27 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                           <div className="grid grid-cols-2 sm:flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => {
+                              disabled={payingInvoice}
+                              onClick={async () => {
                                 const accId = payAccountId || state.accounts[0]?.id;
-                                if (accId) {
-                                  onPayCardInvoice(card.id, accId);
+                                if (!accId || payingInvoice) return;
+                                setPayingInvoice(true);
+                                try {
+                                  await onPayCardInvoice(card.id, accId);
+                                  setPayingCardId(null);
+                                } finally {
+                                  setPayingInvoice(false);
                                 }
-                                setPayingCardId(null);
                               }}
-                              className="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-semibold text-white cursor-pointer"
+                              className="rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 px-3 py-2 text-xs font-semibold text-white cursor-pointer disabled:cursor-not-allowed"
                             >
-                              Confirmar
+                              {payingInvoice ? 'Pagando...' : 'Confirmar'}
                             </button>
                             <button
                               type="button"
+                              disabled={payingInvoice}
                               onClick={() => setPayingCardId(null)}
-                              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                              className="rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer disabled:opacity-50"
                             >
                               Cancelar
                             </button>
@@ -516,6 +529,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           onClick={() => setAdjustingAccount(null)}
         >
           <div
+            ref={adjustDialogRef}
             className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >

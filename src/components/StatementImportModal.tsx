@@ -2,11 +2,13 @@ import React, { useMemo, useRef, useState } from 'react';
 import { FileUp, X } from 'lucide-react';
 import type { Account, CreditCard, Transaction } from '../types/lumen';
 import {
+  EXTERNAL_ID_NOTE_PREFIX,
   decodeStatementBytes,
   markDuplicates,
   parseStatement,
   type StatementEntry,
 } from '../utils/statementImport';
+import { useModalA11y } from './useModalA11y';
 import {
   ALL_CATEGORIES,
   formatBRL,
@@ -36,6 +38,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   onImport,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
   const [destination, setDestination] = useState<string>(
     accounts[0] ? `account:${accounts[0].id}` : ''
   );
@@ -95,7 +98,25 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   const handleDestinationChange = (dest: string) => {
     setDestination(dest);
     if (rows.length > 0) {
-      setRows(buildRows(rows.map((r) => r.entry), dest));
+      // Recompute only the duplicate flags for the new destination,
+      // preserving categories and selections the user already adjusted.
+      const duplicates = markDuplicates(
+        rows.map((r) => r.entry),
+        existingTransactions,
+        {
+          accountId: dest.startsWith('account:') ? dest.slice(8) : undefined,
+          cardId: dest.startsWith('card:') ? dest.slice(5) : undefined,
+        }
+      );
+      setRows((prev) =>
+        prev.map((row, i) => ({
+          ...row,
+          duplicate: duplicates[i],
+          // Newly-detected duplicates get unchecked; everything else keeps
+          // the user's manual selection.
+          selected: duplicates[i] ? false : row.selected,
+        }))
+      );
     }
   };
 
@@ -129,7 +150,9 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           cardId: isCardDestination ? destination.slice(5) : undefined,
           date: row.entry.date,
           status: isCardDestination ? 'pending' : 'paid',
-          notes: 'Importado do extrato bancário',
+          notes: row.entry.externalId
+            ? `Importado do extrato bancário · ${EXTERNAL_ID_NOTE_PREFIX}${row.entry.externalId}`
+            : 'Importado do extrato bancário',
         })
       );
       const count = await onImport(inputs);
@@ -154,7 +177,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       aria-modal="true"
       aria-labelledby="modal-import-title"
     >
-      <div className="w-full max-w-2xl animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div ref={dialogRef} className="w-full max-w-2xl animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
         <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -262,7 +285,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                   {rows.length} lançamentos encontrados
                   {duplicateCount > 0 &&
                     ` · ${duplicateCount} já existem (desmarcados)`}
-                  {skipped > 0 && ` · ${skipped} linhas ignoradas`}
+                  {skipped > 0 &&
+                    ` · ${skipped} linhas ignoradas (data ou valor inválido)`}
                 </span>
                 <span>
                   Selecionados: {selectedRows.length} · Entradas{' '}
