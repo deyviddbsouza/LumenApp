@@ -183,7 +183,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#64748B]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#64748B]"
                 >
                   R$
                 </span>
@@ -200,7 +200,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     )
                   }
                   placeholder="0,00"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>

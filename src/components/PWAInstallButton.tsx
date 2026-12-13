@@ -135,7 +135,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </p>
                   <ol className="space-y-2 leading-relaxed">
                     <li className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#0F172A]">1.</span>
+                      <span className="font-numbers font-bold text-[#0F172A]">1.</span>
                       <span>
                         Toque no botão{' '}
                         <strong className="inline-flex items-center gap-1 text-[#0F172A]">
@@ -146,7 +146,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#0F172A]">2.</span>
+                      <span className="font-numbers font-bold text-[#0F172A]">2.</span>
                       <span>
                         Role as opções e toque em{' '}
                         <strong className="inline-flex items-center gap-1 text-[#0F172A]">
@@ -157,7 +157,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#0F172A]">3.</span>
+                      <span className="font-numbers font-bold text-[#0F172A]">3.</span>
                       <span>
                         Toque em <strong>Adicionar</strong> no canto superior para fixar o ícone da Lumen.
                       </span>
@@ -173,7 +173,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </p>
                   <ol className="space-y-2 leading-relaxed">
                     <li className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#0F172A]">1.</span>
+                      <span className="font-numbers font-bold text-[#0F172A]">1.</span>
                       <span>
                         Toque no menu{' '}
                         <strong className="inline-flex items-center gap-0.5 text-[#0F172A]">
@@ -183,14 +183,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#0F172A]">2.</span>
+                      <span className="font-numbers font-bold text-[#0F172A]">2.</span>
                       <span>
                         Escolha <strong>Adicionar à tela inicial</strong> ou{' '}
                         <strong>Instalar aplicativo</strong>.
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="font-mono font-bold text-[#0F172A]">3.</span>
+                      <span className="font-numbers font-bold text-[#0F172A]">3.</span>
                       <span>
                         Confirme em <strong>Instalar</strong> para abrir a Lumen em tela cheia.
                       </span>

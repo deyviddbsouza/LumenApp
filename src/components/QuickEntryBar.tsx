@@ -108,11 +108,11 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               {parsed.installmentTotal && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{parsed.installmentTotal}x</span>
+                  <span className="font-numbers">{parsed.installmentTotal}x</span>
                 </>
               )}
             </div>
-            <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
+            <span className="font-numbers font-semibold text-[#0F172A]">
               {formatBRL(
                 parsed.type === 'income' ? parsed.amountCents : -parsed.amountCents,
                 true

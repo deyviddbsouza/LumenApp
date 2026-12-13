@@ -129,7 +129,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
             <div className="relative">
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#64748B]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#64748B]"
               >
                 R$
               </span>
@@ -142,7 +142,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
                   setLimitInput(formatCurrencyInputLive(e.target.value))
                 }
                 placeholder="0,00"
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
               />
             </div>
           </div>
@@ -307,7 +307,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#64748B]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#64748B]"
                 >
                   R$
                 </span>
@@ -320,7 +320,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                     setTargetInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
@@ -334,7 +334,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#64748B]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#64748B]"
                 >
                   R$
                 </span>
@@ -347,7 +347,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                     setCurrentInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
@@ -364,7 +364,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#64748B]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#64748B]"
                 >
                   R$
                 </span>
@@ -377,7 +377,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                     setMonthlyInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
@@ -393,7 +393,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none"
               />
             </div>
           </div>
@@ -580,7 +580,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#64748B]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#64748B]"
                 >
                   R$
                 </span>
@@ -593,7 +593,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                     setAmountInput(formatCurrencyInputLive(e.target.value))
                   }
                   placeholder="0,00"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                 />
               </div>
             </div>
@@ -653,7 +653,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 type="date"
                 value={nextBillingDate}
                 onChange={(e) => setNextBillingDate(e.target.value)}
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none"
               />
             </div>
           </div>

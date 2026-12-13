@@ -502,7 +502,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span className="text-[#E2E8F0]/90 font-medium">
                 Completude do perfil
               </span>
-              <span className="font-mono font-bold text-[#FCD34D]">
+              <span className="font-numbers font-bold text-[#FCD34D]">
                 {completeness}%
               </span>
             </div>
@@ -515,19 +515,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2 pt-1 text-center">
               <div className="rounded-lg bg-white/10 py-2 px-1">
-                <span className="font-mono text-sm font-bold block">
+                <span className="font-numbers text-sm font-bold block">
                   {state.accounts.length}
                 </span>
                 <span className="text-[10px] text-[#FDE68A]">Contas</span>
               </div>
               <div className="rounded-lg bg-white/10 py-2 px-1">
-                <span className="font-mono text-sm font-bold block">
+                <span className="font-numbers text-sm font-bold block">
                   {state.cards.length}
                 </span>
                 <span className="text-[10px] text-[#FDE68A]">Cartões</span>
               </div>
               <div className="rounded-lg bg-white/10 py-2 px-1">
-                <span className="font-mono text-sm font-bold block">
+                <span className="font-numbers text-sm font-bold block">
                   {state.transactions.length}
                 </span>
                 <span className="text-[10px] text-[#FDE68A]">Registros</span>
@@ -666,7 +666,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(formatPhoneBRInput(e.target.value))}
                   placeholder="Ex: (11) 99999-9999"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono tabular-nums text-[#0F172A] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                 />
               </div>
 
@@ -751,7 +751,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                 />
               </div>
 
@@ -778,7 +778,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="relative">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-semibold text-[#475569]"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#475569]"
                   >
                     R$
                   </span>
@@ -791,7 +791,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       setIncomeInput(formatCurrencyInputLive(e.target.value))
                     }
                     placeholder="0,00"
-                    className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-mono tabular-nums text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-numbers text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
                   />
                 </div>
               </div>

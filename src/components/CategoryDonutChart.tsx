@@ -126,7 +126,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
               <span className="text-[11px] text-[#475569] truncate max-w-full">
                 {activeSlice ? activeSlice.category : 'Total'}
               </span>
-              <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-[#0F172A]">
+              <span className="font-numbers text-xs sm:text-sm font-bold text-[#0F172A]">
                 {privacyHidden
                   ? '••••••'
                   : formatBRL(activeSlice ? activeSlice.amountCents : totalCents)}
@@ -153,7 +153,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                     {slice.category}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
+                <div className="flex items-center gap-2 shrink-0 font-numbers">
                   <span className="text-[#64748B]">
                     {Math.round(slice.ratio * 100)}%
                   </span>

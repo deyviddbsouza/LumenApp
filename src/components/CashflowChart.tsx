@@ -131,8 +131,11 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
             <span className="font-semibold text-[#0F172A]">
               {activePoint.label}
             </span>
-            <span className="font-mono tabular-nums text-[#0F172A] font-semibold">
-              Saldo: {privacyHidden ? '••••••' : formatBRL(activePoint.balanceCents)}
+            <span className="text-[#0F172A] font-semibold">
+              Saldo:{' '}
+              <span className="font-numbers">
+                {privacyHidden ? '••••••' : formatBRL(activePoint.balanceCents)}
+              </span>
             </span>
             {activePoint.dayEvents.length > 0 && (
               <span className="text-[#64748B] truncate max-w-[260px] sm:max-w-md">
@@ -200,7 +203,7 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                   x={padLeft - 10}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#94A3B8] font-mono text-[10px] tabular-nums"
+                  className="fill-[#94A3B8] font-numbers text-[10px] tabular-nums"
                 >
                   {privacyHidden ? '•••' : formatCompactBRL(val)}
                 </text>
@@ -241,7 +244,7 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                       ? 'end'
                       : 'middle'
                   }
-                  className="fill-[#94A3B8] font-mono text-[10px]"
+                  className="fill-[#94A3B8] font-numbers text-[10px]"
                 >
                   {pt.label}
                 </text>

@@ -104,7 +104,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </h2>
             <p className="text-xs text-[#475569]">
               Total consolidado:{' '}
-              <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
+              <span className="font-numbers font-semibold text-[#0F172A]">
                 {mask(formatBRL(totalAccountsCents))}
               </span>
             </p>
@@ -177,16 +177,23 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
                   <div>
                     <p
-                      className={`font-mono tabular-nums text-lg sm:text-xl font-bold truncate ${
+                      className={`font-numbers text-lg sm:text-xl font-bold truncate ${
                         balanceCents >= 0 ? 'text-[#0F172A]' : 'text-rose-700'
                       }`}
                     >
                       {mask(formatBRL(balanceCents))}
                     </p>
                     <p className="mt-1 text-xs text-[#475569] truncate">
-                      {acc.yieldLabel
-                        ? acc.yieldLabel
-                        : `Saldo inicial: ${mask(formatBRL(acc.initialBalanceCents))}`}
+                      {acc.yieldLabel ? (
+                        acc.yieldLabel
+                      ) : (
+                        <>
+                          Saldo inicial:{' '}
+                          <span className="font-numbers">
+                            {mask(formatBRL(acc.initialBalanceCents))}
+                          </span>
+                        </>
+                      )}
                     </p>
                     <button
                       type="button"
@@ -301,7 +308,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         <span className="text-xs text-[#475569] block">
                           Fatura em Aberto
                         </span>
-                        <span className="mt-1 font-mono tabular-nums text-lg sm:text-2xl font-bold text-[#0F172A] block truncate">
+                        <span className="mt-1 font-numbers text-lg sm:text-2xl font-bold text-[#0F172A] block truncate">
                           {mask(formatBRL(openInvoiceCents))}
                         </span>
                       </div>
@@ -309,7 +316,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         <span className="text-xs text-[#475569] block">
                           Limite Disponível
                         </span>
-                        <span className="mt-1 font-mono tabular-nums text-sm sm:text-base font-semibold text-emerald-700 block truncate">
+                        <span className="mt-1 font-numbers text-sm sm:text-base font-semibold text-emerald-700 block truncate">
                           {mask(formatBRL(availableCents))}
                         </span>
                       </div>
@@ -317,9 +324,12 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569] mb-1.5">
-                        <span>Uso do limite ({utilization}%)</span>
-                        <span className="font-mono tabular-nums">
-                          Limite: {mask(formatBRL(card.limitCents))}
+                        <span>Uso do limite (<span className="font-numbers">{utilization}%</span>)</span>
+                        <span>
+                          Limite:{' '}
+                          <span className="font-numbers">
+                            {mask(formatBRL(card.limitCents))}
+                          </span>
                         </span>
                       </div>
                       <div className="h-2.5 w-full rounded-full bg-[#F1F5F9] overflow-hidden">
@@ -334,7 +344,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
                     <div className="pt-4 border-t border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <span className="text-xs text-[#475569]">
-                        Fecha dia {card.closingDay} · Vence dia {card.dueDay}
+                        Fecha dia <span className="font-numbers">{card.closingDay}</span> · Vence dia <span className="font-numbers">{card.dueDay}</span>
                       </span>
 
                       {payingCardId === card.id ? (
@@ -415,10 +425,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </h2>
             <p className="text-xs text-[#475569]">
               Custo mensal ativo:{' '}
-              <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
-                {mask(formatBRL(activeSubsMonthly))}/mês
-              </span>{' '}
-              ({mask(formatBRL(activeSubsMonthly * 12))}/ano)
+              <span className="font-numbers font-semibold text-[#0F172A]">
+                {mask(formatBRL(activeSubsMonthly))}
+              </span>
+              /mês (
+              <span className="font-numbers">
+                {mask(formatBRL(activeSubsMonthly * 12))}
+              </span>
+              /ano)
             </p>
           </div>
           <button
@@ -477,9 +491,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 shrink-0">
-                    <span className="font-mono tabular-nums text-sm font-semibold text-[#0F172A]">
-                      {mask(formatBRL(sub.amountCents))}/
-                      {sub.billingCycle === 'yearly' ? 'ano' : 'mês'}
+                    <span className="text-sm font-semibold text-[#0F172A]">
+                      <span className="font-numbers">
+                        {mask(formatBRL(sub.amountCents))}
+                      </span>
+                      /{sub.billingCycle === 'yearly' ? 'ano' : 'mês'}
                     </span>
 
                     <div className="inline-flex items-center gap-1.5">
@@ -538,7 +554,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </h3>
             <p className="mt-1 text-xs text-[#475569]">
               {adjustingAccount.name} · saldo atual no Lumen:{' '}
-              <span className="font-mono font-semibold text-[#0F172A]">
+              <span className="font-numbers font-semibold text-[#0F172A]">
                 {formatBRL(
                   getAccountBalanceCents(adjustingAccount, state.transactions)
                 )}
@@ -555,7 +571,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                 onChange={(e) => setTargetBalanceInput(e.target.value)}
                 inputMode="decimal"
                 placeholder="2.130,78"
-                className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm font-mono text-[#0F172A] outline-none focus:border-amber-400"
+                className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm font-numbers text-[#0F172A] outline-none focus:border-amber-400"
               />
             </label>
             {adjustError && (

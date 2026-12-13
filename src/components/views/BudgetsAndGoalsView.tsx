@@ -60,11 +60,11 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             </h2>
             <p className="text-xs text-[#475569]">
               Gasto real:{' '}
-              <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
+              <span className="font-numbers font-semibold text-[#0F172A]">
                 {mask(formatBRL(totalSpent))}
               </span>{' '}
               de{' '}
-              <span className="font-mono tabular-nums font-semibold text-[#0F172A]">
+              <span className="font-numbers font-semibold text-[#0F172A]">
                 {mask(formatBRL(totalLimit))}
               </span>{' '}
               definidos
@@ -121,14 +121,26 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               : 'text-[#0F172A] font-semibold'
                           }
                         >
-                          {isOver ? 'Excedido' : isNear ? 'Atenção' : `${pct}%`}
+                          {isOver ? (
+                            'Excedido'
+                          ) : isNear ? (
+                            'Atenção'
+                          ) : (
+                            <span className="font-numbers">{pct}%</span>
+                          )}
                         </span>
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                      <span className="text-xs font-mono tabular-nums text-[#475569]">
-                        {mask(formatBRL(spentCents))} / {mask(formatBRL(bud.limitCents))}
+                      <span className="text-xs text-[#475569]">
+                        <span className="font-numbers">
+                          {mask(formatBRL(spentCents))}
+                        </span>{' '}
+                        /{' '}
+                        <span className="font-numbers">
+                          {mask(formatBRL(bud.limitCents))}
+                        </span>
                       </span>
                       <div className="inline-flex items-center gap-1">
                         <button
@@ -229,14 +241,15 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         {goal.title}
                       </h3>
                       <p className="mt-1 text-xs text-[#475569]">
-                        Alvo: {formatFullDateBR(goal.targetDate)}
+                        Alvo: <span className="font-numbers">{formatFullDateBR(goal.targetDate)}</span>
                         {goal.monthlyTargetCents > 0 && (
                           <>
                             {' '}
                             ·{' '}
-                            <span className="font-mono tabular-nums">
-                              {mask(formatBRL(goal.monthlyTargetCents))}/mês
+                            <span className="font-numbers">
+                              {mask(formatBRL(goal.monthlyTargetCents))}
                             </span>
+                            /mês
                           </>
                         )}
                       </p>
@@ -263,10 +276,10 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
                   <div>
                     <div className="flex items-baseline justify-between mb-2">
-                      <span className="font-mono tabular-nums text-lg sm:text-xl font-bold text-[#0F172A]">
+                      <span className="font-numbers text-lg sm:text-xl font-bold text-[#0F172A]">
                         {mask(formatBRL(goal.currentCents))}
                       </span>
-                      <span className="font-mono tabular-nums text-xs text-[#0F172A] font-bold">
+                      <span className="font-numbers text-xs text-[#0F172A] font-bold">
                         {pct}%
                       </span>
                     </div>
@@ -278,10 +291,21 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       />
                     </div>
 
-                    <p className="mt-2 text-xs text-[#475569] font-mono tabular-nums">
-                      {remainingCents === 0
-                        ? 'Meta atingida!'
-                        : `Faltam ${mask(formatBRL(remainingCents))} para ${mask(formatBRL(goal.targetCents))}`}
+                    <p className="mt-2 text-xs text-[#475569]">
+                      {remainingCents === 0 ? (
+                        'Meta atingida!'
+                      ) : (
+                        <>
+                          Faltam{' '}
+                          <span className="font-numbers">
+                            {mask(formatBRL(remainingCents))}
+                          </span>{' '}
+                          para{' '}
+                          <span className="font-numbers">
+                            {mask(formatBRL(goal.targetCents))}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
 
@@ -302,7 +326,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         <div className="relative flex-1">
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono font-semibold text-[#475569]"
+                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-numbers font-semibold text-[#475569]"
                           >
                             R$
                           </span>
@@ -317,7 +341,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                             }
                             placeholder="0,00"
                             autoFocus
-                            className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-8 pr-2.5 py-2 text-xs font-mono tabular-nums text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                            className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-8 pr-2.5 py-2 text-xs font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                           />
                         </div>
                         <button

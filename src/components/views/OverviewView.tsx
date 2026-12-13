@@ -163,7 +163,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         <div className="mt-3 text-center">
           <p className="text-sm text-[#475569]">Saldo atual em contas</p>
-          <p className="mt-1 font-display tabular-nums text-4xl sm:text-5xl font-bold tracking-tight text-[#0F172A]">
+          <p className="mt-1 font-numbers text-4xl sm:text-5xl font-bold tracking-tight text-[#0F172A]">
             {mask(formatBRL(totalBalanceCents))}
           </p>
           <button
@@ -191,7 +191,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </span>
             <span className="min-w-0">
               <span className="block text-xs text-[#475569]">Receitas</span>
-              <span className="block font-mono tabular-nums text-base sm:text-lg font-bold text-emerald-700 truncate">
+              <span className="block font-numbers text-base sm:text-lg font-bold text-emerald-700 truncate">
                 {mask(formatBRL(monthIncomeCents))}
               </span>
             </span>
@@ -206,7 +206,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </span>
             <span className="min-w-0">
               <span className="block text-xs text-[#475569]">Despesas</span>
-              <span className="block font-mono tabular-nums text-base sm:text-lg font-bold text-rose-700 truncate">
+              <span className="block font-numbers text-base sm:text-lg font-bold text-rose-700 truncate">
                 {mask(formatBRL(monthExpenseCents))}
               </span>
             </span>
@@ -267,7 +267,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <span className="block text-sm font-semibold text-[#0F172A] truncate">
                       {acc.name}
                     </span>
-                    <span className="block font-mono tabular-nums text-sm font-semibold text-emerald-700">
+                    <span className="block font-numbers text-sm font-semibold text-emerald-700">
                       {mask(
                         formatBRL(getAccountBalanceCents(acc, state.transactions))
                       )}
@@ -287,7 +287,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </button>
           <div className="mt-4 pt-4 border-t border-[#F1F5F9] flex items-center justify-between">
             <span className="text-sm font-semibold text-[#0F172A]">Total</span>
-            <span className="font-mono tabular-nums text-sm font-bold text-[#0F172A]">
+            <span className="font-numbers text-sm font-bold text-[#0F172A]">
               {mask(formatBRL(totalBalanceCents))}
             </span>
           </div>
@@ -335,7 +335,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </span>
                     <span className="block text-xs text-[#475569]">
                       Fatura atual:{' '}
-                      <span className="font-mono tabular-nums font-semibold text-rose-700">
+                      <span className="font-numbers font-semibold text-rose-700">
                         {mask(
                           formatBRL(getCardOpenInvoiceCents(card, state.transactions))
                         )}
@@ -478,17 +478,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       <span className="font-semibold text-[#0F172A] truncate">
                         {budget.category}
                       </span>
-                      <span className="font-mono tabular-nums text-xs text-[#475569] shrink-0">
+                      <span className="text-xs text-[#475569] shrink-0">
                         <span
-                          className={
+                          className={`font-numbers ${
                             over
                               ? 'font-bold text-rose-700'
                               : 'font-bold text-[#0F172A]'
-                          }
+                          }`}
                         >
                           {mask(formatBRL(spent))}
                         </span>{' '}
-                        de {mask(formatBRL(budget.limitCents))}
+                        de{' '}
+                        <span className="font-numbers">
+                          {mask(formatBRL(budget.limitCents))}
+                        </span>
                       </span>
                     </span>
                     <span className="mt-1.5 block h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
@@ -562,7 +565,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         {row.label}
                       </span>
                       <span
-                        className={`font-mono tabular-nums font-bold ${row.text}`}
+                        className={`font-numbers font-bold ${row.text}`}
                       >
                         {mask(formatBRL(row.cents))}
                       </span>
@@ -583,7 +586,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   Resultado do mês
                 </span>
                 <span
-                  className={`font-mono tabular-nums text-base font-bold ${
+                  className={`font-numbers text-base font-bold ${
                     monthNetCents >= 0 ? 'text-emerald-700' : 'text-rose-700'
                   }`}
                 >

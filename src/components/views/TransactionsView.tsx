@@ -276,13 +276,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
         <div className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#475569]">Receitas no filtro</span>
-          <span className="font-mono tabular-nums text-sm font-bold text-emerald-700">
+          <span className="font-numbers text-sm font-bold text-emerald-700">
             {mask(formatBRL(totals.income, true))}
           </span>
         </div>
         <div className="rounded-3xl bg-white shadow-sm shadow-slate-900/5 px-4 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between shadow-2xs">
           <span className="text-xs text-[#475569]">Despesas no filtro</span>
-          <span className="font-mono tabular-nums text-sm font-bold text-rose-700">
+          <span className="font-numbers text-sm font-bold text-rose-700">
             {mask(formatBRL(-totals.expense))}
           </span>
         </div>
@@ -290,7 +290,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <span className="text-xs text-[#475569]">
             Balanço ({filtered.length} itens)
           </span>
-          <span className="font-mono tabular-nums text-sm font-bold text-[#0F172A]">
+          <span className="font-numbers text-sm font-bold text-[#0F172A]">
             {mask(formatBRL(totals.net, true))}
           </span>
         </div>
@@ -353,7 +353,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       </div>
 
                       <span
-                        className={`font-mono tabular-nums text-sm font-bold whitespace-nowrap shrink-0 ${
+                        className={`font-numbers text-sm font-bold whitespace-nowrap shrink-0 ${
                           tx.type === 'income'
                             ? 'text-emerald-700'
                             : tx.type === 'transfer'
@@ -454,7 +454,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         key={tx.id}
                         className="h-12 hover:bg-[#F8FAFC] transition-colors"
                       >
-                        <td className="py-2.5 px-4 font-mono tabular-nums text-xs text-[#475569] whitespace-nowrap">
+                        <td className="py-2.5 px-4 font-numbers text-xs text-[#475569] whitespace-nowrap">
                           {formatFullDateBR(tx.date)}
                         </td>
                         <td className="py-2.5 px-4 max-w-[240px]">
@@ -501,7 +501,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           </button>
                         </td>
                         <td
-                          className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                          className={`py-2.5 px-4 text-right font-numbers font-semibold whitespace-nowrap ${
                             tx.type === 'income'
                               ? 'text-emerald-700'
                               : tx.type === 'transfer'

@@ -194,7 +194,7 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
         />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span className="text-[11px] font-semibold tracking-wide text-[#0F172A] bg-white/85 px-2.5 py-0.5 rounded shadow-2xs">
-            {runwayMonths.toFixed(1)} meses
+            <span className="font-numbers">{runwayMonths.toFixed(1)}</span> meses
           </span>
         </div>
       </div>
@@ -203,7 +203,7 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
         <p className="text-xs font-medium text-[#64748B]">
           Núcleo Lumen · {statusLabel}
         </p>
-        <p className="mt-0.5 font-mono tabular-nums text-lg font-bold text-[#0F172A]">
+        <p className="mt-0.5 font-numbers text-lg font-bold text-[#0F172A]">
           {privacyHidden ? '••••••' : formatCompactBRL(liquidBalanceCents)}{' '}
           <span className="text-xs font-normal font-sans text-[#64748B]">
             líquidos

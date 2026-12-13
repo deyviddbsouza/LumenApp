@@ -290,11 +290,11 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                 </span>
                 <span>
                   Selecionados: {selectedRows.length} · Entradas{' '}
-                  <strong className="text-emerald-600">
+                  <strong className="font-numbers text-emerald-600">
                     {formatBRL(selectedTotals.income)}
                   </strong>{' '}
                   · Saídas{' '}
-                  <strong className="text-rose-600">
+                  <strong className="font-numbers text-rose-600">
                     {formatBRL(selectedTotals.expense)}
                   </strong>
                 </span>
@@ -332,7 +332,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-[#94A3B8]">
+                      <p className="font-numbers text-xs text-[#94A3B8]">
                         {formatFullDateBR(row.entry.date)}
                       </p>
                     </div>
@@ -357,7 +357,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                       ))}
                     </select>
                     <span
-                      className={`shrink-0 text-sm font-semibold ${
+                      className={`shrink-0 font-numbers text-sm font-semibold ${
                         row.entry.type === 'income'
                           ? 'text-emerald-600'
                           : 'text-rose-600'

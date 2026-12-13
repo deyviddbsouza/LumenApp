@@ -7,6 +7,7 @@
     --font-display: 'Outfit', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-numbers: 'Sora', system-ui, sans-serif;
   }
 
   html {
@@ -30,6 +31,12 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.font-numbers {
+  font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 .no-scrollbar {

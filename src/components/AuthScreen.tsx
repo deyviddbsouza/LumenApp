@@ -191,9 +191,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
           <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
             Saldo
           </p>
-          <p className="text-base font-bold text-[#0F172A]">R$ 2.130,78</p>
+          <p className="font-numbers text-base font-bold text-[#0F172A]">R$ 2.130,78</p>
           <p className="text-[11px] font-semibold text-emerald-700">
-            ▲ 12% este mês
+            ▲ <span className="font-numbers">12%</span> este mês
           </p>
         </div>
 
@@ -211,12 +211,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
         <div className="animate-float absolute right-[10%] bottom-[18%] hidden lg:block rounded-full bg-[#0F172A] px-4 py-2 shadow-lg shadow-slate-900/20 [--tilt:2deg]">
           <p className="text-xs font-bold text-white">
-            <span className="text-amber-400">+ R$ 5.400</span> salário
+            <span className="font-numbers text-amber-400">+ R$ 5.400</span> salário
           </p>
         </div>
 
         <div className="animate-float-slow absolute left-[9%] bottom-[24%] hidden lg:flex h-14 w-14 items-center justify-center rounded-full bg-amber-400 shadow-lg shadow-amber-500/30 [--tilt:-6deg]">
-          <span className="text-lg font-black text-slate-950">R$</span>
+          <span className="font-numbers text-lg font-black text-slate-950">R$</span>
         </div>
       </div>
 
