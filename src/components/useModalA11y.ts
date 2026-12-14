@@ -1,25 +1,49 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Basic modal accessibility without a library:
- * - Escape closes the modal;
- * - focus moves to the first focusable field/button inside the dialog
- *   (attach the returned ref to the dialog container);
- * - Tab is trapped inside the dialog while it is open;
- * - background scroll is locked while any modal is open;
+ * Modal accessibility + mobile keyboard behavior without a library:
+ * - Escape closes only the topmost modal; Tab is trapped inside;
+ * - background scroll is locked (body position:fixed, restored after)
+ *   so iOS cannot pan the page behind the sheet;
+ * - the backdrop is anchored to the *visual* viewport
+ *   (--lumen-vv-top/--lumen-vv-height, consumed by .lumen-modal-backdrop
+ *   in index.css): on iOS the layout viewport/dvh does not shrink when
+ *   the keyboard opens, so a plain fixed inset-0 sheet ends up behind
+ *   the keyboard with its header pushed off-screen;
+ * - the focused field is scrolled into view inside the card (never
+ *   scrollIntoView on the page, which would jump the background);
+ * - autofocus only on fine pointers: on touch, auto-focusing a field
+ *   pops the keyboard open over the sheet before the user asked;
  * - focus returns to the element that opened the modal on close.
+ * Attach the returned ref to the dialog card; its parent must be the
+ * backdrop element.
  */
 
-// Modals can stack (e.g. confirm over a form): only the last one to
-// close restores the page scroll.
 let openModalCount = 0;
 const modalStack: symbol[] = [];
-let previousBodyOverflow = '';
+let savedScrollY = 0;
+let previousBodyStyles: Record<string, string> = {};
 
 function lockBodyScroll() {
   if (openModalCount === 0) {
-    previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    savedScrollY = window.scrollY;
+    const body = document.body;
+    previousBodyStyles = {
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+    };
+    // overflow:hidden alone does not stop iOS from panning the page
+    // when the keyboard opens; fixing the body does.
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${savedScrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
   }
   openModalCount += 1;
 }
@@ -27,7 +51,14 @@ function lockBodyScroll() {
 function unlockBodyScroll() {
   openModalCount = Math.max(0, openModalCount - 1);
   if (openModalCount === 0) {
-    document.body.style.overflow = previousBodyOverflow;
+    const body = document.body;
+    body.style.overflow = previousBodyStyles.overflow ?? '';
+    body.style.position = previousBodyStyles.position ?? '';
+    body.style.top = previousBodyStyles.top ?? '';
+    body.style.left = previousBodyStyles.left ?? '';
+    body.style.right = previousBodyStyles.right ?? '';
+    body.style.width = previousBodyStyles.width ?? '';
+    window.scrollTo(0, savedScrollY);
   }
 }
 
@@ -54,20 +85,70 @@ export function useModalA11y<T extends HTMLElement>(
     lockBodyScroll();
 
     const container = containerRef.current;
+    const backdrop = container?.parentElement ?? null;
+
+    // --- Anchor the backdrop to the visual viewport (keyboard-safe) ---
+    const vv = window.visualViewport;
+    const syncVisualViewport = () => {
+      if (!backdrop) return;
+      if (vv) {
+        backdrop.style.setProperty('--lumen-vv-top', `${vv.offsetTop}px`);
+        backdrop.style.setProperty('--lumen-vv-height', `${vv.height}px`);
+      } else {
+        backdrop.style.removeProperty('--lumen-vv-top');
+        backdrop.style.removeProperty('--lumen-vv-height');
+      }
+    };
+    syncVisualViewport();
+    vv?.addEventListener('resize', syncVisualViewport);
+    vv?.addEventListener('scroll', syncVisualViewport);
+
+    // --- Keep the focused field visible inside the card ---
+    let focusTimers: number[] = [];
+    const scrollFieldIntoView = (field: HTMLElement) => {
+      if (!container) return;
+      const cardRect = container.getBoundingClientRect();
+      const fieldRect = field.getBoundingClientRect();
+      // Leave room for the sticky header/footer.
+      const topLimit = cardRect.top + 72;
+      const bottomLimit = cardRect.bottom - 88;
+      if (fieldRect.top < topLimit) {
+        container.scrollBy({ top: fieldRect.top - topLimit, behavior: 'smooth' });
+      } else if (fieldRect.bottom > bottomLimit) {
+        container.scrollBy({ top: fieldRect.bottom - bottomLimit, behavior: 'smooth' });
+      }
+    };
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.matches('input, select, textarea')) return;
+      // The keyboard animates in (~300ms on iOS) and the visual
+      // viewport shrinks during it: re-check after it settles.
+      focusTimers.forEach((t) => window.clearTimeout(t));
+      focusTimers = [60, 350].map((delay) =>
+        window.setTimeout(() => scrollFieldIntoView(target), delay)
+      );
+    };
+    container?.addEventListener('focusin', handleFocusIn);
+
     if (container) {
-      const autofocus = container.querySelector<HTMLElement>(
-        '[data-autofocus]'
-      );
-      const first = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      // Prefer a form field over the close (X) button when one exists.
-      const field = container.querySelector<HTMLElement>(
-        'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
-      );
-      (autofocus ?? field ?? first)?.focus();
+      const finePointer = window.matchMedia('(pointer: fine)').matches;
+      if (finePointer) {
+        const autofocus = container.querySelector<HTMLElement>('[data-autofocus]');
+        const first = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        const field = container.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
+        );
+        (autofocus ?? field ?? first)?.focus({ preventScroll: true });
+      } else {
+        // Touch: focus the card itself so screen readers land in the
+        // dialog without popping the keyboard over the sheet.
+        container.tabIndex = -1;
+        container.focus({ preventScroll: true });
+      }
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Only the topmost modal reacts (confirm over a form, etc.).
       if (modalStack[modalStack.length - 1] !== modalId) return;
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -92,10 +173,16 @@ export function useModalA11y<T extends HTMLElement>(
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      container?.removeEventListener('focusin', handleFocusIn);
+      focusTimers.forEach((t) => window.clearTimeout(t));
+      vv?.removeEventListener('resize', syncVisualViewport);
+      vv?.removeEventListener('scroll', syncVisualViewport);
+      backdrop?.style.removeProperty('--lumen-vv-top');
+      backdrop?.style.removeProperty('--lumen-vv-height');
       const idx = modalStack.indexOf(modalId);
       if (idx >= 0) modalStack.splice(idx, 1);
       unlockBodyScroll();
-      previouslyFocused?.focus();
+      previouslyFocused?.focus({ preventScroll: true });
     };
   }, [open]);
 
