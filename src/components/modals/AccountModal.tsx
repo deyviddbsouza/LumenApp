@@ -85,12 +85,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-0 sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-acc-title"
     >
-      <div ref={dialogRef} className="w-full max-w-md animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div ref={dialogRef} className="w-full min-w-0 max-w-md animate-sheet-in rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden">
         <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -152,7 +152,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [&>*]:min-w-0">
             <div>
               <label
                 htmlFor="acc-kind"
@@ -225,7 +225,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
           {error && <p className="text-xs text-rose-700">{error}</p>}
 
-          <div className="pt-4 border-t border-[#F1F5F9] grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3">
+          <div className="pt-4 border-t border-[#F1F5F9] grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
             <button
               type="button"
               onClick={onClose}

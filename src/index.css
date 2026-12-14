@@ -20,6 +20,14 @@
     overflow-x: hidden;
   }
 
+  /* Campos nunca forçam largura maior que o contêiner (selects com texto
+     longo e input[type=date] têm largura intrínseca grande e estouravam
+     os modais no celular). */
+  input, select, textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }

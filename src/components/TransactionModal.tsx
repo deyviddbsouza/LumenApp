@@ -214,12 +214,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-0 sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-tx-title"
     >
-      <div ref={dialogRef} className="w-full max-w-lg animate-sheet-in rounded-t-[28px] sm:rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div ref={dialogRef} className="w-full min-w-0 max-w-lg animate-sheet-in rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden">
         <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -244,12 +244,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-full bg-[#F1F5F9]">
+        <form onSubmit={handleSubmit} className="mt-5 min-w-0 space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-full bg-[#F1F5F9] [&>*]:min-w-0">
             <button
               type="button"
               onClick={() => handleModeSwitch('expense')}
-              className={`py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'expense'
                   ? 'bg-rose-600 text-white shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -260,7 +260,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               type="button"
               onClick={() => handleModeSwitch('income')}
-              className={`py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'income'
                   ? 'bg-emerald-600 text-white shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -271,7 +271,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               type="button"
               onClick={() => handleModeSwitch('card')}
-              className={`py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'card'
                   ? 'bg-[#0F172A] text-white shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -282,7 +282,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               type="button"
               onClick={() => handleModeSwitch('transfer')}
-              className={`py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'transfer'
                   ? 'bg-amber-400 text-slate-950 shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -292,7 +292,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [&>*]:min-w-0">
             <div className="sm:col-span-2">
               <label
                 htmlFor="tx-title"
@@ -480,7 +480,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
 
             {mode === 'card' && (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
                 <div>
                   <label
                     htmlFor="tx-inst-cur"
@@ -536,7 +536,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
           {error && <p className="text-xs text-rose-700">{error}</p>}
 
-          <div className="pt-2 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3">
+          <div className="pt-2 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
             <button
               type="button"
               onClick={onClose}

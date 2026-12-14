@@ -563,7 +563,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
       {adjustingAccount && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`Ajustar saldo de ${adjustingAccount.name}`}
@@ -571,7 +571,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         >
           <div
             ref={adjustDialogRef}
-            className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-xl"
+            className="w-full min-w-0 sm:max-w-sm rounded-2xl bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-[15px] font-bold text-[#334155]">
