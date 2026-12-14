@@ -99,60 +99,88 @@
 
 /* --- Modais com teclado aberto (iOS) ---
    No iOS o viewport de layout (e o dvh) NÃO encolhe com o teclado: quem
-   encolhe é o visualViewport, e a página desloca por baixo. O hook
-   useModalA11y publica --lumen-vv-top/--lumen-vv-height a partir do
-   visualViewport e o backdrop passa a cobrir exatamente a área visível,
-   então o card nunca fica atrás do teclado nem o cabeçalho some acima. */
+   encolhe é o visualViewport (a barra de acessórios fica fora dele), e a
+   página pode deslocar/zoomar por baixo. O hook useModalA11y publica
+   --lumen-vv-top/left/width/height a partir do visualViewport e marca
+   data-keyboard-open; o backdrop cobre exatamente a área visível, com
+   margem de 0.75rem em volta do card.
+   O card é flex em coluna: cabeçalho e rodapé EM FLUXO (nunca sticky
+   sobre o conteúdo) e só a área do meio (.lumen-modal-scroll) rola —
+   assim nenhum campo fica escondido atrás dos botões. Estas regras são
+   não-layered de propósito: vencem as utilities do Tailwind (p-5,
+   max-h-[92dvh], overflow-y-auto etc.) ainda presentes no JSX. */
 .lumen-modal-backdrop {
   top: var(--lumen-vv-top, 0px);
+  left: var(--lumen-vv-left, 0px);
+  right: auto;
   bottom: auto;
+  width: var(--lumen-vv-width, 100%);
   height: var(--lumen-vv-height, 100dvh);
+  box-sizing: border-box;
+  padding: 0.75rem;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
   overscroll-behavior: contain;
+}
+/* Com o teclado aberto a safe-area fica atrás dele: sem esse desconto
+   sobrava um vão grande entre o card e o teclado. */
+.lumen-modal-backdrop[data-keyboard-open='true'] {
+  padding-bottom: 0.75rem;
 }
 .lumen-modal-card {
-  max-height: calc(var(--lumen-vv-height, 100dvh) - 1.5rem);
+  display: flex;
+  flex-direction: column;
+  /* altura = área visível menos as margens do backdrop; conteúdo curto
+     encolhe, conteúdo longo rola só no meio */
+  max-height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+.lumen-modal-handle {
+  flex: none;
+  margin: 0.75rem auto 0;
+}
+.lumen-modal-header {
+  flex: none;
+  padding: 1rem 1.25rem 0.75rem;
+}
+.lumen-modal-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.lumen-modal-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  /* campo focado não fica escondido atrás do cabeçalho/rodapé fixos */
-  scroll-padding-top: 5rem;
-  scroll-padding-bottom: 6rem;
-}
-@media (min-width: 640px) {
-  .lumen-modal-card {
-    max-height: calc(var(--lumen-vv-height, 100dvh) - 2rem);
-  }
-}
-/* Cabeçalho e rodapé fixos dentro do card rolável (padding p-5 / sm:p-7) */
-.lumen-modal-header {
-  position: sticky;
-  top: -1.25rem;
-  z-index: 20;
-  margin-inline: -1.25rem;
-  padding: 0.25rem 1.25rem 0.75rem;
-  background: #fff;
-  border-radius: 28px 28px 0 0;
+  padding: 0.25rem 1.25rem 1rem;
+  scroll-padding-block: 0.5rem;
 }
 .lumen-modal-footer {
-  position: sticky;
-  bottom: -1.25rem;
-  z-index: 20;
-  margin-inline: -1.25rem;
-  margin-bottom: -1.25rem;
+  flex: none;
   padding: 0.75rem 1.25rem 1.25rem;
-  background: #fff;
-  border-top: 1px solid #F1F5F9;
-  border-radius: 0 0 28px 28px;
+}
+.lumen-modal-backdrop[data-keyboard-open='true'] .lumen-modal-footer {
+  padding-bottom: 0.75rem;
 }
 @media (min-width: 640px) {
+  .lumen-modal-backdrop {
+    padding: 1rem;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+  }
+  .lumen-modal-backdrop[data-keyboard-open='true'] {
+    padding-bottom: 1rem;
+  }
   .lumen-modal-header {
-    top: -1.75rem;
-    margin-inline: -1.75rem;
+    padding: 1.75rem 1.75rem 0.75rem;
+  }
+  .lumen-modal-scroll {
     padding-inline: 1.75rem;
   }
   .lumen-modal-footer {
-    bottom: -1.75rem;
-    margin-inline: -1.75rem;
-    margin-bottom: -1.75rem;
     padding-inline: 1.75rem;
     padding-bottom: 1.75rem;
   }

@@ -42,7 +42,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         ref={containerRef}
         className="w-full min-w-0 max-w-md animate-sheet-in lumen-modal-card rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden"
       >
-        <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
+        <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="lumen-modal-header flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
@@ -65,14 +65,16 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </button>
         </div>
 
-        <p
-          id="confirm-dialog-description"
-          className="mt-4 text-sm leading-relaxed text-[#475569]"
-        >
-          {request.description}
-        </p>
+        <div className="lumen-modal-scroll">
+          <p
+            id="confirm-dialog-description"
+            className="text-sm leading-relaxed text-[#475569]"
+          >
+            {request.description}
+          </p>
+        </div>
 
-        <div className="mt-6 flex gap-2">
+        <div className="lumen-modal-footer flex gap-2">
           <button
             type="button"
             data-autofocus

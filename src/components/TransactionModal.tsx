@@ -241,7 +241,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       aria-labelledby="modal-tx-title"
     >
       <div ref={dialogRef} className="w-full min-w-0 max-w-lg animate-sheet-in lumen-modal-card rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden">
-        <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
+        <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="lumen-modal-header flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
@@ -265,7 +265,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 min-w-0 space-y-4">
+        <form onSubmit={handleSubmit} className="lumen-modal-form min-w-0">
+          <div className="lumen-modal-scroll space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-full bg-[#F1F5F9] [&>*]:min-w-0">
             <button
               type="button"
@@ -560,6 +561,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </div>
 
           {error && <p role="alert" className="text-xs font-medium text-rose-700">{error}</p>}
+
+          </div>
 
           <div className="lumen-modal-footer pt-2 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
             <button

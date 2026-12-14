@@ -586,7 +586,8 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             className="w-full min-w-0 sm:max-w-sm lumen-modal-card rounded-2xl bg-white p-5 shadow-xl overflow-y-auto overflow-x-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-[15px] font-bold text-[#334155]">
+            <div className="lumen-modal-scroll">
+            <h3 className="mt-4 text-[15px] font-bold text-[#334155]">
               Ajustar saldo
             </h3>
             <p className="mt-1 text-xs text-[#475569]">
@@ -614,7 +615,8 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             {adjustError && (
               <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{adjustError}</p>
             )}
-            <div className="mt-5 flex gap-2">
+            </div>
+            <div className="lumen-modal-footer flex gap-2">
               <button
                 type="button"
                 disabled={adjustSaving}

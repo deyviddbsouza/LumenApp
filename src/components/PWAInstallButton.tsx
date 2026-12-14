@@ -98,7 +98,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           aria-labelledby="pwa-guide-title"
         >
           <div ref={guideRef} className="w-full min-w-0 max-w-md lumen-modal-card rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto overflow-x-hidden">
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#F1F5F9]">
+            <div className="lumen-modal-header flex items-start justify-between gap-3 border-b border-[#F1F5F9]">
               <div className="flex items-center gap-3">
                 <img
                   src="/pwa-192x192.png"
@@ -127,7 +127,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               </button>
             </div>
 
-            <div className="mt-4 space-y-4 text-xs text-[#1E293B]">
+            <div className="lumen-modal-scroll space-y-4 text-xs text-[#1E293B]">
               {isIOS || !isMobile ? (
                 <div className="rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-4 space-y-2.5">
                   <p className="font-bold text-[#0F172A]">
@@ -200,7 +200,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               )}
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="lumen-modal-footer flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}

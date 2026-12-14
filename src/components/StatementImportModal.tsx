@@ -188,7 +188,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       aria-labelledby="modal-import-title"
     >
       <div ref={dialogRef} className="w-full min-w-0 max-w-2xl animate-sheet-in lumen-modal-card rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden">
-        <div className="sm:hidden mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
+        <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="lumen-modal-header flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
@@ -213,7 +213,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           </button>
         </div>
 
-        <div className="mt-5 space-y-4">
+        <div className="lumen-modal-form min-w-0">
+          <div className="lumen-modal-scroll space-y-4">
           <p className="text-sm text-[#64748B]">
             Exporte o extrato no app do seu banco em <strong>OFX</strong> ou{' '}
             <strong>CSV</strong> e selecione o arquivo. Você revisa tudo antes
@@ -403,6 +404,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               </ul>
             </>
           )}
+
+          </div>
 
           <div className="lumen-modal-footer flex gap-2 pt-1">
             <button

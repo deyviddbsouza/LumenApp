@@ -6,12 +6,16 @@ import { useEffect, useRef } from 'react';
  * - background scroll is locked (body position:fixed, restored after)
  *   so iOS cannot pan the page behind the sheet;
  * - the backdrop is anchored to the *visual* viewport
- *   (--lumen-vv-top/--lumen-vv-height, consumed by .lumen-modal-backdrop
- *   in index.css): on iOS the layout viewport/dvh does not shrink when
- *   the keyboard opens, so a plain fixed inset-0 sheet ends up behind
- *   the keyboard with its header pushed off-screen;
- * - the focused field is scrolled into view inside the card (never
- *   scrollIntoView on the page, which would jump the background);
+ *   (--lumen-vv-top/left/width/height + data-keyboard-open, consumed by
+ *   .lumen-modal-backdrop in index.css): on iOS the layout viewport/dvh
+ *   does not shrink when the keyboard opens and the page may pan/zoom
+ *   underneath, so a plain fixed inset-0 sheet ends up behind the
+ *   keyboard, pushed off-screen or glued to the lateral edges;
+ * - the card is a flex column (header/footer in flow, only
+ *   .lumen-modal-scroll scrolls) and the focused field is scrolled
+ *   into that scroll area, re-checked when the visual viewport
+ *   resizes (keyboard animation) — never scrollIntoView on the page,
+ *   which would jump the background;
  * - autofocus only on fine pointers: on touch, auto-focusing a field
  *   pops the keyboard open over the sheet before the user asked;
  * - focus returns to the element that opened the modal on close.
@@ -87,47 +91,70 @@ export function useModalA11y<T extends HTMLElement>(
     const container = containerRef.current;
     const backdrop = container?.parentElement ?? null;
 
+    // --- Keep the focused field visible inside the scroll area ---
+    // Header/footer are in flow (flex column), so the scroll area's own
+    // rect is exactly the region where a field is fully visible.
+    let focusTimers: number[] = [];
+    const scrollFieldIntoView = (field: HTMLElement) => {
+      if (!container || !container.contains(field)) return;
+      const scroller =
+        field.closest<HTMLElement>('.lumen-modal-scroll') ?? container;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const fieldRect = field.getBoundingClientRect();
+      const topLimit = scrollerRect.top + 8;
+      const bottomLimit = scrollerRect.bottom - 8;
+      if (fieldRect.top < topLimit) {
+        scroller.scrollBy({ top: fieldRect.top - topLimit, behavior: 'smooth' });
+      } else if (fieldRect.bottom > bottomLimit) {
+        scroller.scrollBy({ top: fieldRect.bottom - bottomLimit, behavior: 'smooth' });
+      }
+    };
+    const scheduleFieldScroll = (delays: number[], field?: HTMLElement) => {
+      const active = field ?? document.activeElement;
+      if (!(active instanceof HTMLElement)) return;
+      if (!active.matches('input, select, textarea')) return;
+      focusTimers.forEach((t) => window.clearTimeout(t));
+      focusTimers = delays.map((delay) =>
+        window.setTimeout(() => scrollFieldIntoView(active), delay)
+      );
+    };
+
     // --- Anchor the backdrop to the visual viewport (keyboard-safe) ---
     const vv = window.visualViewport;
     const syncVisualViewport = () => {
       if (!backdrop) return;
       if (vv) {
         backdrop.style.setProperty('--lumen-vv-top', `${vv.offsetTop}px`);
+        backdrop.style.setProperty('--lumen-vv-left', `${vv.offsetLeft}px`);
+        backdrop.style.setProperty('--lumen-vv-width', `${vv.width}px`);
         backdrop.style.setProperty('--lumen-vv-height', `${vv.height}px`);
+        // Layout viewport height does not shrink with the iOS keyboard,
+        // so a much shorter visual viewport means the keyboard is open
+        // (CSS then drops the safe-area padding that caused the gap
+        // between card and keyboard).
+        backdrop.dataset.keyboardOpen =
+          vv.height < window.innerHeight - 80 ? 'true' : 'false';
       } else {
         backdrop.style.removeProperty('--lumen-vv-top');
+        backdrop.style.removeProperty('--lumen-vv-left');
+        backdrop.style.removeProperty('--lumen-vv-width');
         backdrop.style.removeProperty('--lumen-vv-height');
+        delete backdrop.dataset.keyboardOpen;
       }
+      // The card resizes with the keyboard animation; a field that was
+      // visible can end up clipped, so re-check after it settles.
+      scheduleFieldScroll([80]);
     };
     syncVisualViewport();
     vv?.addEventListener('resize', syncVisualViewport);
     vv?.addEventListener('scroll', syncVisualViewport);
-
-    // --- Keep the focused field visible inside the card ---
-    let focusTimers: number[] = [];
-    const scrollFieldIntoView = (field: HTMLElement) => {
-      if (!container) return;
-      const cardRect = container.getBoundingClientRect();
-      const fieldRect = field.getBoundingClientRect();
-      // Leave room for the sticky header/footer.
-      const topLimit = cardRect.top + 72;
-      const bottomLimit = cardRect.bottom - 88;
-      if (fieldRect.top < topLimit) {
-        container.scrollBy({ top: fieldRect.top - topLimit, behavior: 'smooth' });
-      } else if (fieldRect.bottom > bottomLimit) {
-        container.scrollBy({ top: fieldRect.bottom - bottomLimit, behavior: 'smooth' });
-      }
-    };
     const handleFocusIn = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       if (!target.matches('input, select, textarea')) return;
       // The keyboard animates in (~300ms on iOS) and the visual
       // viewport shrinks during it: re-check after it settles.
-      focusTimers.forEach((t) => window.clearTimeout(t));
-      focusTimers = [60, 350].map((delay) =>
-        window.setTimeout(() => scrollFieldIntoView(target), delay)
-      );
+      scheduleFieldScroll([60, 350], target);
     };
     container?.addEventListener('focusin', handleFocusIn);
 
@@ -178,7 +205,10 @@ export function useModalA11y<T extends HTMLElement>(
       vv?.removeEventListener('resize', syncVisualViewport);
       vv?.removeEventListener('scroll', syncVisualViewport);
       backdrop?.style.removeProperty('--lumen-vv-top');
+      backdrop?.style.removeProperty('--lumen-vv-left');
+      backdrop?.style.removeProperty('--lumen-vv-width');
       backdrop?.style.removeProperty('--lumen-vv-height');
+      if (backdrop) delete backdrop.dataset.keyboardOpen;
       const idx = modalStack.indexOf(modalId);
       if (idx >= 0) modalStack.splice(idx, 1);
       unlockBodyScroll();
