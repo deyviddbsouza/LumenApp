@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
+import { IntroSplash } from './components/IntroSplash.tsx';
 import './index.css';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -63,4 +64,11 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+// A intro fica fora do App para não remontar (e reiniciar a animação)
+// quando ele troca entre loading, login e tela principal.
+createRoot(document.getElementById('root')!).render(
+  <>
+    <App />
+    <IntroSplash />
+  </>
+);

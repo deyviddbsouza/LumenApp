@@ -57,6 +57,7 @@ import {
   type RecoveryFragment,
 } from './utils/passwordRecovery';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { markSessionResolved } from './utils/sessionReady';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/views/OverviewView';
@@ -203,6 +204,12 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.remove('dark');
   }, []);
+
+  // Avisa a tela de intro que a sessão inicial resolveu (login ou
+  // principal), para ela encerrar o fade-out sem atrasar o uso.
+  useEffect(() => {
+    if (!restoringSession) markSessionResolved();
+  }, [restoringSession]);
 
   // Bumped on every local (optimistic) change so a slow background refresh
   // never overwrites fresher on-screen data with a stale snapshot.

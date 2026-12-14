@@ -173,6 +173,54 @@
   transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* --- Tela de intro (splash) --- */
+/* Arco em C da logo se desenhando: dasharray 700/930 + dashoffset 700 -> 0
+   revela o arco progressivamente até o desenho final do ícone. */
+@keyframes lumen-intro-draw {
+  from { stroke-dashoffset: 700; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes lumen-intro-dot-in {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+@keyframes lumen-intro-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.lumen-intro {
+  transition: opacity 0.35s ease-out;
+}
+.lumen-intro-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.lumen-intro-arc {
+  animation: lumen-intro-draw 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lumen-intro-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lumen-intro-dot-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+.lumen-intro-word {
+  animation: lumen-intro-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
+}
+.lumen-intro-tagline {
+  animation: lumen-intro-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.8s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumen-intro-arc,
+  .lumen-intro-dot,
+  .lumen-intro-word,
+  .lumen-intro-tagline {
+    animation: none !important;
+  }
+  .lumen-intro {
+    transition: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lumen-stagger > *,
   .lumen-progress-bar {
