@@ -37,7 +37,11 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   onImport,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useModalA11y<HTMLDivElement>(true, onClose);
+  const importingRef = useRef(false);
+  const fileSeqRef = useRef(0);
+  const dialogRef = useModalA11y<HTMLDivElement>(true, () => {
+    if (!importingRef.current) onClose();
+  });
   const [destination, setDestination] = useState<string>(
     accounts[0] ? `account:${accounts[0].id}` : ''
   );
@@ -70,10 +74,12 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   };
 
   const handleFile = async (file: File) => {
+    const seq = ++fileSeqRef.current;
     setError(null);
     setImportedCount(null);
     try {
       const content = decodeStatementBytes(await file.arrayBuffer());
+      if (seq !== fileSeqRef.current) return;
       const parsed = parseStatement(content);
       if (parsed.entries.length === 0) {
         setError(
@@ -90,6 +96,9 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       setSkipped(parsed.skipped);
       setRows(buildRows(sorted, destination));
     } catch {
+      if (seq !== fileSeqRef.current) return;
+      setRows([]);
+      setFileName(file.name);
       setError('Não consegui ler esse arquivo. Tente exportar o extrato novamente.');
     }
   };
@@ -133,6 +142,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
 
   const handleImport = async () => {
     if (selectedRows.length === 0 || !destination) return;
+    importingRef.current = true;
     setImporting(true);
     setError(null);
     try {
@@ -165,13 +175,14 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           : 'Falha ao importar. Nenhum lançamento foi salvo, tente de novo.'
       );
     } finally {
+      importingRef.current = false;
       setImporting(false);
     }
   };
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-import-title"
@@ -181,8 +192,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="currentColor" strokeWidth="1.75" strokeDasharray="44 12" />
-              <circle cx="14" cy="14" r="5" fill="#0F172A" />
+              <circle cx="14" cy="14" r="10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="47 16" transform="rotate(-25 14 14)" />
+              <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
             </svg>
           <h2
             id="modal-import-title"
@@ -194,8 +205,9 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar modal"
-            className="p-2 rounded-full text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+            disabled={importing}
+            aria-label="Fechar"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -219,9 +231,15 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             <select
               id="import-destination"
               value={destination}
+              disabled={importing}
               onChange={(e) => handleDestinationChange(e.target.value)}
               className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
             >
+              {destination === '' && (
+                <option value="" disabled>
+                  Selecione uma conta ou cartão
+                </option>
+              )}
               {accounts.map((acc) => (
                 <option key={acc.id} value={`account:${acc.id}`}>
                   {acc.institution} · {acc.name}
@@ -254,15 +272,16 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           />
           <button
             type="button"
+            disabled={importing}
             onClick={() => fileInputRef.current?.click()}
             className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#CBD5E1] hover:border-amber-400 hover:bg-amber-50 px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
           >
             <FileUp className="h-4 w-4 text-amber-500" aria-hidden="true" />
-            {fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX ou CSV'}
+            <span className="min-w-0 truncate">{fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX ou CSV'}</span>
           </button>
 
           {error && (
-            <p className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-sm text-rose-700">
+            <p role="alert" className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-sm text-rose-700">
               {error}
             </p>
           )}
@@ -310,6 +329,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     <input
                       type="checkbox"
                       checked={row.selected}
+                      disabled={importing}
                       aria-label={`Importar ${row.entry.title}`}
                       onChange={(e) =>
                         setRows((prev) =>
@@ -320,7 +340,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="h-4 w-4 shrink-0 accent-amber-500 h-4 w-4 cursor-pointer"
+                      className="h-5 w-5 shrink-0 accent-amber-500 cursor-pointer"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-[#0F172A] truncate">
@@ -337,6 +357,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     </div>
                     <select
                       value={row.category}
+                      disabled={importing}
                       aria-label={`Categoria de ${row.entry.title}`}
                       onChange={(e) =>
                         setRows((prev) =>
@@ -347,7 +368,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="hidden sm:block max-w-[140px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs text-[#1E293B] focus:outline-none"
+                      className="block w-[104px] sm:w-auto sm:max-w-[140px] shrink-0 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2 min-h-[40px] text-xs text-[#1E293B] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                     >
                       {(categoryNamesForKind(
                         customCategories,
@@ -387,6 +408,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={importing}
               className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
             >
               {importedCount !== null ? 'Fechar' : 'Cancelar'}

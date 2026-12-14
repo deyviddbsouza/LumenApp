@@ -66,7 +66,7 @@ export function IntroSplash() {
       role="status"
       aria-label="Carregando o Lumen"
       className={`lumen-intro fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#F7F7F4] ${
-        leaving ? 'lumen-intro-leaving' : ''
+        leaving ? 'lumen-intro-leaving pointer-events-none' : ''
       }`}
     >
       <div aria-hidden="true" className="flex flex-col items-center">

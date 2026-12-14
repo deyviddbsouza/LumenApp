@@ -30,6 +30,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [error, setError] = useState('');
 
   const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  const submittedRef = useRef(false);
+  useEffect(() => {
+    if (open) submittedRef.current = false;
+  }, [open]);
   const initializedForRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -60,6 +64,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittedRef.current) return;
     const balanceCents = parseBRLInputToCents(initialBalanceInput);
     if (!institution.trim() || !name.trim()) {
       setError('Preencha a instituição e o nome da conta.');
@@ -70,6 +75,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       return;
     }
 
+    submittedRef.current = true;
     onSave(
       {
         name: name.trim(),
@@ -85,7 +91,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-acc-title"
@@ -95,8 +101,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="currentColor" strokeWidth="1.75" strokeDasharray="44 12" />
-              <circle cx="14" cy="14" r="5" fill="#0F172A" />
+              <circle cx="14" cy="14" r="10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="47 16" transform="rotate(-25 14 14)" />
+              <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
             </svg>
           <h2
             id="modal-acc-title"
@@ -108,8 +114,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar modal"
-            className="p-2 rounded-full text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+            aria-label="Fechar"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -223,7 +229,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             />
           </div>
 
-          {error && <p className="text-xs text-rose-700">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-rose-700">{error}</p>}
 
           <div className="pt-4 border-t border-[#F1F5F9] grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
             <button

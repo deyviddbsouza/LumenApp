@@ -57,6 +57,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [error, setError] = useState('');
 
   const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  const submittedRef = useRef(false);
+  useEffect(() => {
+    if (open) submittedRef.current = false;
+  }, [open]);
   const initializedForRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -152,6 +156,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittedRef.current) return;
     const amountCents = parseBRLInputToCents(amountInput);
 
     if (!title.trim()) {
@@ -161,6 +166,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     if (!amountCents || amountCents <= 0) {
       setError('Informe um valor válido maior que zero.');
       return;
+    }
+    if (!date) {
+      setError('Informe a data do lançamento.');
+      return;
+    }
+    if (installmentTotal) {
+      const total = Number(installmentTotal);
+      const current = Number(installmentCurrent);
+      if (
+        !Number.isInteger(total) || total < 2 || total > 36 ||
+        !Number.isInteger(current) || current < 1 || current > total
+      ) {
+        setError('Parcelas inválidas: total entre 2 e 36 e parcela atual até o total.');
+        return;
+      }
     }
     if (mode === 'card' && !cardId) {
       setError('Cadastre ou selecione um cartão de crédito primeiro.');
@@ -181,6 +201,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     const parsedTotal = installmentTotal ? Number(installmentTotal) : undefined;
     const parsedCurrent = parsedTotal ? Math.max(1, Number(installmentCurrent) || 1) : undefined;
 
+    submittedRef.current = true;
     onSave(
       {
         title: title.trim(),
@@ -214,7 +235,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-tx-title"
@@ -224,8 +245,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="currentColor" strokeWidth="1.75" strokeDasharray="44 12" />
-              <circle cx="14" cy="14" r="5" fill="#0F172A" />
+              <circle cx="14" cy="14" r="10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="47 16" transform="rotate(-25 14 14)" />
+              <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
             </svg>
           <h2
             id="modal-tx-title"
@@ -237,8 +258,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar modal"
-            className="p-2 rounded-full text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+            aria-label="Fechar"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -248,8 +269,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-full bg-[#F1F5F9] [&>*]:min-w-0">
             <button
               type="button"
+              aria-pressed={mode === 'expense'}
               onClick={() => handleModeSwitch('expense')}
-              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 min-h-[40px] px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'expense'
                   ? 'bg-rose-600 text-white shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -259,8 +281,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={mode === 'income'}
               onClick={() => handleModeSwitch('income')}
-              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 min-h-[40px] px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'income'
                   ? 'bg-emerald-600 text-white shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -270,8 +293,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={mode === 'card'}
               onClick={() => handleModeSwitch('card')}
-              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 min-h-[40px] px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'card'
                   ? 'bg-[#0F172A] text-white shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -281,8 +305,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
             <button
               type="button"
+              aria-pressed={mode === 'transfer'}
               onClick={() => handleModeSwitch('transfer')}
-              className={`min-w-0 px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
+              className={`min-w-0 min-h-[40px] px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'transfer'
                   ? 'bg-amber-400 text-slate-950 shadow-sm'
                   : 'text-[#475569] hover:text-[#0F172A]'
@@ -496,7 +521,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     max={36}
                     value={installmentCurrent}
                     onChange={(e) => setInstallmentCurrent(e.target.value)}
-                    className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                   />
                 </div>
                 <div>
@@ -515,7 +540,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     placeholder="À vista"
                     value={installmentTotal}
                     onChange={(e) => setInstallmentTotal(e.target.value)}
-                    className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                   />
                 </div>
               </div>
@@ -534,7 +559,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
           </div>
 
-          {error && <p className="text-xs text-rose-700">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-rose-700">{error}</p>}
 
           <div className="pt-2 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
             <button

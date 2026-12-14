@@ -17,10 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  CashflowPoint,
   ParsedQuickEntry,
   SectionId,
-  Transaction,
 } from '../../types/lumen';
 import type { AuthUser } from '../../data/apiClient';
 import {
@@ -38,19 +36,13 @@ interface OverviewViewProps {
   user: AuthUser;
   state: LumenState;
   selectedMonth: string;
-  projection: CashflowPoint[];
-  horizonDays: 30 | 60 | 90;
   privacyHidden: boolean;
   onTogglePrivacy: () => void;
   onShiftMonth: (delta: number) => void;
-  onHorizonChange: (days: 30 | 60 | 90) => void;
   onQuickCommit: (entry: ParsedQuickEntry) => void;
   onNavigate: (section: SectionId) => void;
   onFilterByCategory: (category: string) => void;
   onOpenNewTransaction: (mode?: 'expense' | 'income' | 'card' | 'transfer') => void;
-  onEditTransaction: (tx: Transaction) => void;
-  onTogglePaid: (id: string) => void;
-  onDeleteTransaction: (id: string) => void;
   onOpenNewAccount: () => void;
   onOpenNewCard: () => void;
 }
@@ -139,7 +131,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={() => onNavigate('profile')}
             aria-label="Meu perfil"
-            className="p-2 rounded-full text-[#B45309] hover:bg-amber-50 cursor-pointer shrink-0"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#B45309] hover:bg-amber-50 cursor-pointer shrink-0"
           >
             <UserCircle className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -179,7 +171,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={onTogglePrivacy}
             aria-label={privacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
-            className="mt-2 inline-flex p-1.5 rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+            className="mt-1 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
           >
             {privacyHidden ? (
               <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -276,13 +268,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <span className="block text-sm font-semibold text-[#0F172A] truncate">
                       {acc.name}
                     </span>
-                    <span className="block font-numbers text-sm font-semibold text-emerald-700">
+                    <span
+                      className={`block font-numbers text-sm font-semibold ${
+                        getAccountBalanceCents(acc, state.transactions) < 0
+                          ? 'text-rose-700'
+                          : 'text-emerald-700'
+                      }`}
+                    >
                       {mask(
                         formatBRL(getAccountBalanceCents(acc, state.transactions))
                       )}
                     </span>
                   </span>
-                  <Plus className="h-5 w-5 text-[#B45309] shrink-0" aria-hidden="true" />
+                  <ChevronRight className="h-5 w-5 text-[#B45309] shrink-0" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -373,7 +371,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={() => setBannerDismissed(true)}
             aria-label="Dispensar aviso"
-            className="absolute top-3 right-3 p-1.5 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+            className="absolute top-2 right-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -484,7 +482,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     className="lumen-press w-full text-left cursor-pointer"
                   >
                     <span className="flex items-center justify-between gap-3 text-sm">
-                      <span className="font-semibold text-[#0F172A] truncate">
+                      <span className="font-semibold text-[#0F172A] truncate min-w-0 flex-1">
                         {budget.category}
                       </span>
                       <span className="text-xs text-[#475569] shrink-0">

@@ -44,7 +44,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
     : undefined;
 
   return (
-    <div className="lumen-card rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-2xs">
+    <div className="lumen-card rounded-xl border border-[#E2E8F0] bg-white p-3.5 sm:p-4 shadow-2xs focus-within:border-amber-400 focus-within:ring-2 focus-within:ring-amber-400/30">
       <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
@@ -85,8 +85,13 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           )}
         </div>
 
+        {text.trim() && !parsed && hasAccount && (
+          <p role="status" className="pt-2 border-t border-[#F1F5F9] text-xs text-[#64748B]">
+            Inclua um valor para lançar — ex.: “Mercado 185,40”.
+          </p>
+        )}
         {parsed && hasAccount && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pt-2 border-t border-[#F1F5F9] text-xs">
+          <div aria-live="polite" className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pt-2 border-t border-[#F1F5F9] text-xs">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[#475569]">
               <span
                 className={`font-semibold ${
@@ -96,7 +101,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 {parsed.type === 'income' ? 'Receita' : 'Despesa'}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold text-[#0F172A]">{parsed.title}</span>
+              <span className="font-semibold text-[#0F172A] break-words min-w-0">{parsed.title}</span>
               <span aria-hidden="true">·</span>
               <span>{parsed.category}</span>
               <span aria-hidden="true">·</span>

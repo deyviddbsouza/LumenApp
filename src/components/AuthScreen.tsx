@@ -89,6 +89,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       : null;
 
   const switchMode = (nextMode: AuthMode) => {
+    if (loading) return;
+    setShowPassword(false);
     setMode(nextMode);
     setServerError('');
     setSubmitted(false);
@@ -301,12 +303,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <circle
               cx="14"
               cy="14"
-              r="11"
+              r="10"
               stroke="currentColor"
-              strokeWidth="1.5"
-              strokeDasharray="44 12"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray="47 16"
+              transform="rotate(-25 14 14)"
             />
-            <circle cx="14" cy="14" r="4.5" fill="currentColor" />
+            <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
           </svg>
           <span className="font-display mt-4 text-2xl font-bold tracking-tight">
             Lumen
@@ -491,7 +495,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:text-slate-700"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-slate-500 transition-colors hover:text-slate-700"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />

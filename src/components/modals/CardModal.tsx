@@ -32,6 +32,10 @@ export const CardModal: React.FC<CardModalProps> = ({
   const [error, setError] = useState('');
 
   const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  const submittedRef = useRef(false);
+  useEffect(() => {
+    if (open) submittedRef.current = false;
+  }, [open]);
   const initializedForRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -66,6 +70,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittedRef.current) return;
     const limitCents = parseBRLInputToCents(limitInput);
     const cDay = Number(closingDay);
     const dDay = Number(dueDay);
@@ -78,16 +83,26 @@ export const CardModal: React.FC<CardModalProps> = ({
       setError('Informe um limite de crédito válido.');
       return;
     }
-    if (cDay < 1 || cDay > 31 || dDay < 1 || dDay > 31) {
+    if (
+      !Number.isInteger(cDay) || cDay < 1 || cDay > 31 ||
+      !Number.isInteger(dDay) || dDay < 1 || dDay > 31
+    ) {
       setError('Os dias de fechamento e vencimento devem estar entre 1 e 31.');
       return;
     }
 
+    const digits = lastFour.replace(/\D/g, '');
+    if (digits.length !== 4) {
+      setError('Informe os 4 últimos dígitos do cartão.');
+      return;
+    }
+
+    submittedRef.current = true;
     onSave(
       {
         name: name.trim(),
         issuer: issuer.trim(),
-        lastFour: lastFour.replace(/\D/g, '').slice(-4).padStart(4, '0'),
+        lastFour: digits,
         network,
         limitCents,
         closingDay: cDay,
@@ -100,7 +115,7 @@ export const CardModal: React.FC<CardModalProps> = ({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-card-title"
@@ -110,8 +125,8 @@ export const CardModal: React.FC<CardModalProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
-              <circle cx="14" cy="14" r="11" stroke="currentColor" strokeWidth="1.75" strokeDasharray="44 12" />
-              <circle cx="14" cy="14" r="5" fill="#0F172A" />
+              <circle cx="14" cy="14" r="10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="47 16" transform="rotate(-25 14 14)" />
+              <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
             </svg>
           <h2
             id="modal-card-title"
@@ -123,8 +138,8 @@ export const CardModal: React.FC<CardModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar modal"
-            className="p-2 rounded-full text-[#94A3B8] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+            aria-label="Fechar"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -275,7 +290,7 @@ export const CardModal: React.FC<CardModalProps> = ({
             </div>
           </div>
 
-          {error && <p className="text-xs text-rose-700">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-rose-700">{error}</p>}
 
           <div className="pt-4 border-t border-[#F1F5F9] grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
             <button

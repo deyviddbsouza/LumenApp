@@ -104,13 +104,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [openSection, setOpenSection] = useState<ProfileSection | null>(null);
   const sectionContentRef = useRef<HTMLDivElement>(null);
   const openProfileSection = (section: ProfileSection) => {
-    setOpenSection((prev) => (prev === section ? null : section));
-    // No mobile o conteúdo abre abaixo do menu: rola até ele.
-    requestAnimationFrame(() => {
-      if (window.innerWidth < 1024) {
-        sectionContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
+    const opening = openSection !== section;
+    setOpenSection(opening ? section : null);
+    // No mobile o conteúdo abre abaixo do menu: rola até ele (só ao abrir).
+    if (opening) {
+      requestAnimationFrame(() => {
+        if (window.innerWidth < 1024) {
+          sectionContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
   };
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
@@ -138,6 +141,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [newFieldLabel, setNewFieldLabel] = useState('');
   const [newFieldValue, setNewFieldValue] = useState('');
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
+  const [savingCustomField, setSavingCustomField] = useState(false);
   const [editFieldLabel, setEditFieldLabel] = useState('');
   const [editFieldValue, setEditFieldValue] = useState('');
 
@@ -193,8 +197,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
     setSavingCategory(true);
     setCategoryError(null);
-    const ok = await onSaveCategory(validated, editingCategory?.id);
-    setSavingCategory(false);
+    let ok = false;
+    try {
+      ok = await onSaveCategory(validated, editingCategory?.id);
+    } catch {
+      setCategoryError('Não foi possível salvar a categoria. Tente de novo.');
+    } finally {
+      setSavingCategory(false);
+    }
     if (ok) {
       setCategoryFormOpen(false);
       setEditingCategory(null);
@@ -206,7 +216,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [deletePhrase, setDeletePhrase] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
 
+  const syncedUserIdRef = useRef(user.id);
   useEffect(() => {
+    // Só ressincroniza ao trocar de usuário: updates externos (ex.: cor do
+    // avatar) não podem apagar o que foi digitado e ainda não salvo.
+    if (syncedUserIdRef.current === user.id) return;
+    syncedUserIdRef.current = user.id;
     setName(user.name);
     setEmail(user.email);
     setPhone(formatPhoneBRInput(user.phone ?? ''));
@@ -387,13 +402,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       const res = await lumenApi.updateProfile({ avatarColor: color });
       onUserUpdated(res.user);
     } catch {
-      // ignore quietly
+      setProfileFeedback({
+        type: 'err',
+        text: 'Não foi possível trocar a cor do avatar. Tente de novo.',
+      });
     }
   };
 
   const handleAddCustomField = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newFieldLabel.trim() || !newFieldValue.trim()) return;
+    if (savingCustomField || !newFieldLabel.trim() || !newFieldValue.trim()) return;
+    setSavingCustomField(true);
     const nextList: ProfileCustomField[] = [
       ...customFields,
       {
@@ -404,6 +423,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     ];
     try {
       const res = await lumenApi.updateProfile({ customFields: nextList });
+      setCustomFields(nextList);
       onUserUpdated(res.user);
       setNewFieldLabel('');
       setNewFieldValue('');
@@ -416,11 +436,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         type: 'err',
         text: err instanceof Error ? err.message : 'Erro ao adicionar informação.',
       });
+    } finally {
+      setSavingCustomField(false);
     }
   };
 
   const handleSaveEditedCustomField = async (fieldId: string) => {
-    if (!editFieldLabel.trim() || !editFieldValue.trim()) return;
+    if (savingCustomField || !editFieldLabel.trim() || !editFieldValue.trim()) return;
+    setSavingCustomField(true);
     const nextList = customFields.map((f) =>
       f.id === fieldId
         ? { ...f, label: editFieldLabel.trim(), value: editFieldValue.trim() }
@@ -428,6 +451,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     );
     try {
       const res = await lumenApi.updateProfile({ customFields: nextList });
+      setCustomFields(nextList);
       onUserUpdated(res.user);
       setEditingFieldId(null);
       setProfileFeedback({
@@ -439,13 +463,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         type: 'err',
         text: err instanceof Error ? err.message : 'Erro ao atualizar informação.',
       });
+    } finally {
+      setSavingCustomField(false);
     }
   };
 
   const handleDeleteCustomField = async (fieldId: string) => {
+    if (savingCustomField) return;
+    setSavingCustomField(true);
     const nextList = customFields.filter((f) => f.id !== fieldId);
     try {
       const res = await lumenApi.updateProfile({ customFields: nextList });
+      setCustomFields(nextList);
       onUserUpdated(res.user);
       setProfileFeedback({
         type: 'ok',
@@ -456,6 +485,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         type: 'err',
         text: err instanceof Error ? err.message : 'Erro ao remover informação.',
       });
+    } finally {
+      setSavingCustomField(false);
     }
   };
 
@@ -507,6 +538,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       onLogout();
     } catch {
       setDeletingAccount(false);
+      setProfileFeedback({
+        type: 'err',
+        text: 'Não foi possível excluir a conta. Tente de novo.',
+      });
     }
   };
 
@@ -520,7 +555,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <button
       type="button"
       onClick={onClick}
-      aria-expanded={active || undefined}
+      aria-expanded={active}
       className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer transition-colors hover:bg-[#F8FAFC] ${
         active ? 'bg-amber-50/70' : ''
       }`}
@@ -567,7 +602,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           >
             {initials || 'U'}
           </div>
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 w-full max-w-full space-y-1">
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A] truncate">
               {user.name}
             </h2>
@@ -579,19 +614,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
             {user.occupation && (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 max-w-full break-words">
                 <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
                 {user.occupation}
               </span>
             )}
             {user.city && (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 max-w-full break-words">
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                 {user.city}
               </span>
             )}
             {user.phone && (
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 font-numbers">
                 <Phone className="h-3.5 w-3.5" aria-hidden="true" />
                 {user.phone}
               </span>
@@ -614,13 +649,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   onClick={() => handleSelectAvatarColor(sw.color)}
                   title={sw.label}
                   aria-label={`Selecionar cor ${sw.label}`}
-                  className={`h-5 w-5 rounded-full border-2 transition-transform cursor-pointer ${
-                    selected
-                      ? 'border-amber-500 scale-115 shadow-sm'
-                      : 'border-[#E2E8F0] hover:scale-110'
-                  }`}
-                  style={{ backgroundColor: sw.color }}
-                />
+                  aria-pressed={selected}
+                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full cursor-pointer"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-5 w-5 rounded-full border-2 transition-transform ${
+                      selected
+                        ? 'border-amber-500 scale-115 shadow-sm'
+                        : 'border-[#E2E8F0]'
+                    }`}
+                    style={{ backgroundColor: sw.color }}
+                  />
+                </button>
               );
             })}
           </div>
@@ -669,6 +710,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {profileFeedback && (
         <div
+          role={profileFeedback.type === 'err' ? 'alert' : 'status'}
           className={`rounded-2xl border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 ${
             profileFeedback.type === 'ok'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -679,7 +721,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <button
             type="button"
             onClick={() => setProfileFeedback(null)}
-            className="p-1 rounded hover:bg-black/5 cursor-pointer"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full hover:bg-black/5 cursor-pointer shrink-0"
             aria-label="Fechar aviso"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1152,8 +1194,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
           <button
             type="submit"
-            disabled={!newFieldLabel.trim() || !newFieldValue.trim()}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 disabled:bg-[#E2E8F0] disabled:text-[#64748B] py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            disabled={savingCustomField || !newFieldLabel.trim() || !newFieldValue.trim()}
+            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 disabled:bg-[#E2E8F0] disabled:text-[#64748B] py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Adicionar informação ao perfil</span>
@@ -1240,7 +1282,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             setEditFieldValue(item.value);
                           }}
                           aria-label={`Editar ${item.label}`}
-                          className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
+                          className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1248,7 +1290,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           type="button"
                           onClick={() => handleDeleteCustomField(item.id)}
                           aria-label={`Apagar ${item.label}`}
-                          className="p-2 sm:p-1.5 rounded-md text-[#64748B] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                          className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-[#64748B] hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -1294,6 +1336,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Sua senha atual"
+                  autoComplete="current-password"
               className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
             />
           </div>
@@ -1319,6 +1362,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Mín. 8 caracteres fortes"
+                  autoComplete="new-password"
               className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 ${
                 (passwordSubmitted || newPassword.length > 0) &&
                 !newPasswordValidation.valid

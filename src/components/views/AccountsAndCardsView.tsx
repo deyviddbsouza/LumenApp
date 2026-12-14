@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   CreditCard as CardIcon,
   Landmark,
@@ -48,10 +48,10 @@ const KIND_LABELS: Record<Account['kind'], string> = {
 };
 
 const actionBtn =
-  'p-2 sm:p-1.5 rounded-md text-[#64748B] cursor-pointer transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
+  'min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-[#64748B] cursor-pointer transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
 
 const addBtn =
-  'min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap';
+  'min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap';
 
 const sectionCard =
   'lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4';
@@ -79,7 +79,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   const [adjustSaving, setAdjustSaving] = useState(false);
   const [payAccountId, setPayAccountId] = useState<string>('');
   const [payingInvoice, setPayingInvoice] = useState(false);
-  const closeAdjustDialog = useCallback(() => setAdjustingAccount(null), []);
+  const closeAdjustDialog = useCallback(() => {
+    // Não fecha durante o salvamento (erro ficaria invisível).
+    setAdjustingAccount((prev) => (adjustSavingRef.current ? prev : null));
+  }, []);
+  const adjustSavingRef = useRef(false);
   const adjustDialogRef = useModalA11y<HTMLDivElement>(
     Boolean(adjustingAccount),
     closeAdjustDialog
@@ -429,7 +433,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         setPayAccountId(state.accounts[0]?.id ?? '');
                         setPayingCardId(card.id);
                       }}
-                      className="min-h-[38px] rounded-full bg-slate-950 hover:bg-slate-800 disabled:opacity-40 px-4 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+                      className="min-h-[40px] rounded-full bg-slate-950 hover:bg-slate-800 disabled:opacity-40 px-4 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
                     >
                       {openInvoiceCents === 0
                         ? 'Sem fatura aberta'
@@ -479,6 +483,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             <p className="mt-1 text-xs text-[#475569]">
               Cadastre seus serviços mensais ou anuais para enxergar o impacto no seu orçamento.
             </p>
+            <button
+              type="button"
+              onClick={onAddSubscription}
+              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Adicionar assinatura
+            </button>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
@@ -567,7 +579,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Ajustar saldo de ${adjustingAccount.name}`}
-          onClick={() => setAdjustingAccount(null)}
+          onClick={closeAdjustDialog}
         >
           <div
             ref={adjustDialogRef}
@@ -600,13 +612,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               />
             </label>
             {adjustError && (
-              <p className="mt-2 text-xs font-medium text-rose-700">{adjustError}</p>
+              <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{adjustError}</p>
             )}
             <div className="mt-5 flex gap-2">
               <button
                 type="button"
-                onClick={() => setAdjustingAccount(null)}
-                className="flex-1 rounded-lg border border-[#E2E8F0] px-4 py-2.5 text-xs font-semibold text-[#334155] cursor-pointer"
+                disabled={adjustSaving}
+                onClick={closeAdjustDialog}
+                className="flex-1 min-h-[40px] rounded-lg border border-[#E2E8F0] px-4 py-2.5 text-xs font-semibold text-[#334155] cursor-pointer disabled:opacity-50"
               >
                 Cancelar
               </button>
@@ -620,6 +633,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     return;
                   }
                   setAdjustSaving(true);
+                  adjustSavingRef.current = true;
                   try {
                     await onAdjustAccountBalance(adjustingAccount, target);
                     setAdjustingAccount(null);
@@ -627,9 +641,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     setAdjustError('Não foi possível ajustar. Tente novamente.');
                   } finally {
                     setAdjustSaving(false);
+                    adjustSavingRef.current = false;
                   }
                 }}
-                className="flex-1 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+                className="flex-1 min-h-[40px] rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
               >
                 {adjustSaving ? 'Ajustando...' : 'Ajustar saldo'}
               </button>

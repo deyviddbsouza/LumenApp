@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   ChevronRight,
   CreditCard,
@@ -48,6 +48,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [mobileOpen, onCloseMobile]);
+
   const initials = user.name
     .split(' ')
     .filter(Boolean)
@@ -70,19 +84,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <circle
                 cx="14"
                 cy="14"
-                r="11"
+                r="10"
                 stroke="currentColor"
-                strokeWidth="1.75"
-                strokeDasharray="44 12"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray="47 16"
+                transform="rotate(-25 14 14)"
               />
-              <circle cx="14" cy="14" r="5" fill="currentColor" fillOpacity="0.9" />
+              <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
             </svg>
             <div>
               <span className="font-display text-xl font-bold tracking-tight text-slate-950 whitespace-nowrap block leading-none">
                 Lumen
               </span>
               <span className="text-[10px] uppercase tracking-widest text-slate-400">
-                Private Finance
+                Finanças pessoais
               </span>
             </div>
           </div>
@@ -91,7 +107,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onCloseMobile}
             aria-label="Fechar menu"
-            className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-950 hover:bg-slate-100 cursor-pointer"
+            className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-950 hover:bg-slate-100 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -136,6 +152,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   onSelectSection(item.id);
                   onCloseMobile();
@@ -143,7 +160,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-slate-950 text-white font-semibold shadow-sm'
-                    : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-white'
+                    : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-950'
                 }`}
               >
                 <Icon
@@ -191,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menu de navegação">
           <div
             className="fixed inset-0 bg-[#020617]/65 backdrop-blur-xs"
             onClick={onCloseMobile}
@@ -233,6 +250,7 @@ export const MobileBottomNav: React.FC<{
       <button
         key={tab.id}
         type="button"
+        aria-current={isActive ? 'page' : undefined}
         onClick={() => onSelectSection(tab.id)}
         className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[10px] transition-colors cursor-pointer ${
           isActive

@@ -21,7 +21,7 @@ export function useCountUp(
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (!enabled || reducedMotion) {
+    if (!enabled || reducedMotion || durationMs <= 0) {
       displayRef.current = targetCents;
       setDisplayCents(targetCents);
       wasEnabledRef.current = enabled;

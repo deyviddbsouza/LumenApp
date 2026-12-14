@@ -47,6 +47,8 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
   const activeSlice = hoveredCat
     ? slices.find((s) => s.category === hoveredCat)
     : undefined;
+  // Categoria em hover que saiu dos dados não pode esmaecer o gráfico todo.
+  const effectiveHovered = activeSlice ? hoveredCat : null;
 
   let cumulativeOffset = 0;
 
@@ -85,7 +87,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
       ) : (
         <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 sm:gap-6 my-auto">
           <div className="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center">
-            <svg viewBox="0 0 180 180" className="w-36 h-36 sm:w-44 sm:h-44 -rotate-90">
+            <svg viewBox="0 0 180 180" aria-hidden="true" className="w-36 h-36 sm:w-44 sm:h-44 -rotate-90">
               <circle
                 cx="90"
                 cy="90"
@@ -99,7 +101,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 const dashOffset = -cumulativeOffset;
                 cumulativeOffset += dashLength;
                 const isHighlighted =
-                  hoveredCat === null || hoveredCat === slice.category;
+                  effectiveHovered === null || effectiveHovered === slice.category;
 
                 return (
                   <circle
@@ -109,7 +111,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                     r={radius}
                     fill="none"
                     stroke={slice.color}
-                    strokeWidth={hoveredCat === slice.category ? strokeWidth + 3 : strokeWidth}
+                    strokeWidth={effectiveHovered === slice.category ? strokeWidth + 3 : strokeWidth}
                     strokeDasharray={`${Math.max(0, dashLength - 1.5)} ${circumference}`}
                     strokeDashoffset={dashOffset}
                     opacity={isHighlighted ? 1 : 0.3}
@@ -141,8 +143,10 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 type="button"
                 onMouseEnter={() => setHoveredCat(slice.category)}
                 onMouseLeave={() => setHoveredCat(null)}
+                onFocus={() => setHoveredCat(slice.category)}
+                onBlur={() => setHoveredCat(null)}
                 onClick={() => onSelectCategory?.(slice.category)}
-                className="lumen-press w-full flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer text-left"
+                className="lumen-press w-full min-h-[40px] flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span

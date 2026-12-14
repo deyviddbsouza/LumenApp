@@ -13,11 +13,18 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    overflow-x: hidden;
+    /* clip (não hidden): não quebra position: sticky da TopBar/Sidebar */
+    overflow-x: clip;
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  /* Foco visível consistente para navegação por teclado em todo o app */
+  :focus-visible {
+    outline: 2px solid #F59E0B;
+    outline-offset: 2px;
   }
 
   /* Campos nunca forçam largura maior que o contêiner (selects com texto
@@ -26,6 +33,13 @@
   input, select, textarea {
     min-width: 0;
     max-width: 100%;
+  }
+
+  /* iOS dá zoom automático ao focar campo com fonte < 16px */
+  @media (pointer: coarse) {
+    input, select, textarea {
+      font-size: max(16px, 1em);
+    }
   }
 
   h1, h2, h3, .font-display {

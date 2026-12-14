@@ -13,7 +13,6 @@ import {
   useState,
 } from 'react';
 import {
-  buildCashflowProjection,
   createEmptyState,
   getAccountBalanceCents,
   type LumenState,
@@ -174,7 +173,6 @@ export default function App() {
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey()
   );
-  const [horizonDays, setHorizonDays] = useState<30 | 60 | 90>(60);
   const [privacyHidden, setPrivacyHidden] = useState(false);
   const [txCategoryFilter, setTxCategoryFilter] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -215,6 +213,14 @@ export default function App() {
   // never overwrites fresher on-screen data with a stale snapshot.
   const mutationVersionRef = useRef(0);
   const payingInvoiceRef = useRef(false);
+  // Ações por item em andamento: toque duplo não alterna/aporta duas vezes.
+  const inFlightRef = useRef<Set<string>>(new Set());
+  const beginInFlight = (key: string) => {
+    if (inFlightRef.current.has(key)) return false;
+    inFlightRef.current.add(key);
+    return true;
+  };
+  const endInFlight = (key: string) => inFlightRef.current.delete(key);
   const applyLocal = useCallback(
     (updater: (prev: LumenState) => LumenState) => {
       mutationVersionRef.current += 1;
@@ -260,6 +266,14 @@ export default function App() {
       setState(createEmptyState());
       setActiveSection('overview');
       setTxCategoryFilter('all');
+      setTxModalOpen(false);
+      setAccountModalOpen(false);
+      setCardModalOpen(false);
+      setBudgetModalOpen(false);
+      setGoalModalOpen(false);
+      setSubModalOpen(false);
+      setConfirmRequest(null);
+      setMobileMenuOpen(false);
       showToast('Sua sessão expirou. Entre novamente.', 'error');
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
@@ -324,7 +338,14 @@ export default function App() {
     setUser(authedUser);
     setActiveSection('overview');
     setTxCategoryFilter('all');
-    await refreshData(false);
+    try {
+      await refreshData(false);
+    } catch {
+      showToast(
+        'Você entrou, mas não foi possível carregar seus dados. Verifique a conexão.',
+        'error'
+      );
+    }
   };
 
   const handleLogout = () => {
@@ -336,12 +357,16 @@ export default function App() {
     setState(createEmptyState());
     setActiveSection('overview');
     setTxCategoryFilter('all');
+    setTxModalOpen(false);
+    setAccountModalOpen(false);
+    setCardModalOpen(false);
+    setBudgetModalOpen(false);
+    setGoalModalOpen(false);
+    setSubModalOpen(false);
+    setConfirmRequest(null);
+    setMobileMenuOpen(false);
   };
 
-  const projection = useMemo(
-    () => buildCashflowProjection(state, horizonDays),
-    [state, horizonDays]
-  );
   const existingBudgetCategories = useMemo(
     () => state.budgets.map((b) => b.category),
     [state.budgets]
@@ -352,7 +377,7 @@ export default function App() {
       key={toast.id}
       role="status"
       aria-live="polite"
-      className="animate-toast-in fixed left-1/2 bottom-24 sm:bottom-8 z-[60] -translate-x-1/2"
+      className="animate-toast-in fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+6rem)] sm:bottom-8 z-[60] -translate-x-1/2 w-max max-w-[calc(100vw-2rem)]"
     >
       <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 pr-5 py-2.5 shadow-xl shadow-slate-900/25">
         <span
@@ -365,7 +390,7 @@ export default function App() {
         >
           {toast.kind === 'success' ? '✓' : '!'}
         </span>
-        <span className="text-sm font-semibold text-white whitespace-nowrap">
+        <span className="text-sm font-semibold text-white">
           {toast.message}
         </span>
       </div>
@@ -385,12 +410,14 @@ export default function App() {
             <circle
               cx="14"
               cy="14"
-              r="11"
+              r="10"
               stroke="currentColor"
-              strokeWidth="1.75"
-              strokeDasharray="44 12"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray="47 16"
+              transform="rotate(-25 14 14)"
             />
-            <circle cx="14" cy="14" r="5" fill="#0F172A" />
+            <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
           </svg>
           <p className="text-sm text-slate-500">Carregando sua conta...</p>
         </div>
@@ -525,7 +552,7 @@ export default function App() {
   };
 
   const handleTogglePaid = async (txId: string) => {
-    if (guardTempItem(txId)) return;
+    if (guardTempItem(txId) || !beginInFlight(`tx:${txId}`)) return;
     applyLocal((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) =>
@@ -538,6 +565,8 @@ export default function App() {
       await lumenApi.toggleTransaction(txId);
     } catch {
       void refreshData(true);
+    } finally {
+      endInFlight(`tx:${txId}`);
     }
   };
 
@@ -733,7 +762,7 @@ export default function App() {
   };
 
   const handleToggleSubscription = async (subId: string) => {
-    if (guardTempItem(subId)) return;
+    if (guardTempItem(subId) || !beginInFlight(`sub:${subId}`)) return;
     applyLocal((prev) => ({
       ...prev,
       subscriptions: prev.subscriptions.map((sub) =>
@@ -746,6 +775,8 @@ export default function App() {
       await lumenApi.toggleSubscription(subId);
     } catch {
       void refreshData(true);
+    } finally {
+      endInFlight(`sub:${subId}`);
     }
   };
 
@@ -863,7 +894,7 @@ export default function App() {
   };
 
   const handleContributeGoal = async (goalId: string, amountCents: number) => {
-    if (guardTempItem(goalId)) return;
+    if (guardTempItem(goalId) || !beginInFlight(`goal:${goalId}`)) return;
     applyLocal((prev) => ({
       ...prev,
       goals: prev.goals.map((g) =>
@@ -879,6 +910,8 @@ export default function App() {
       await lumenApi.contributeGoal(goalId, amountCents);
     } catch {
       void refreshData(true);
+    } finally {
+      endInFlight(`goal:${goalId}`);
     }
   };
 
@@ -1092,7 +1125,7 @@ export default function App() {
     });
 
   return (
-    <div className="min-h-screen flex bg-[#F7F7F4] text-[#0F172A]">
+    <div className="min-h-dvh flex bg-[#F7F7F4] text-[#0F172A]">
       <Sidebar
         user={user}
         activeSection={activeSection}
@@ -1152,7 +1185,7 @@ export default function App() {
           )}
 
           {loadingData ? (
-            <div className="space-y-4">
+            <div className="space-y-4" role="status" aria-label="Carregando seus dados">
               <div className="h-44 rounded-3xl bg-white shadow-sm animate-pulse" />
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 {[0, 1, 2, 3].map((i) => (
@@ -1171,14 +1204,11 @@ export default function App() {
                   user={user}
                   state={state}
                   selectedMonth={selectedMonth}
-                  projection={projection}
-                  horizonDays={horizonDays}
                   privacyHidden={privacyHidden}
                   onTogglePrivacy={() => setPrivacyHidden((v) => !v)}
                   onShiftMonth={(delta) =>
                     setSelectedMonth((m) => shiftMonthKey(m, delta))
                   }
-                  onHorizonChange={setHorizonDays}
                   onQuickCommit={handleQuickCommit}
                   onNavigate={setActiveSection}
                   onFilterByCategory={(cat) => {
@@ -1186,9 +1216,6 @@ export default function App() {
                     setActiveSection('transactions');
                   }}
                   onOpenNewTransaction={openCreateTransaction}
-                  onEditTransaction={openEditTransaction}
-                  onTogglePaid={handleTogglePaid}
-                  onDeleteTransaction={confirmDeleteTransaction}
                   onOpenNewAccount={() => {
                     setEditingAccount(null);
                     setAccountModalOpen(true);

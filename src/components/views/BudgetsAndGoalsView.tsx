@@ -28,7 +28,7 @@ interface BudgetsAndGoalsViewProps {
 }
 
 const actionBtn =
-  'p-2 sm:p-1.5 rounded-md text-[#64748B] cursor-pointer transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
+  'min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-[#64748B] cursor-pointer transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
 
 export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   state,
@@ -44,6 +44,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 }) => {
   const [contributingGoalId, setContributingGoalId] = useState<string | null>(null);
   const [aporteInput, setAporteInput] = useState('');
+  const [aporteError, setAporteError] = useState<string | null>(null);
 
   const totalLimit = state.budgets.reduce((s, b) => s + b.limitCents, 0);
   const totalSpent = state.budgets.reduce(
@@ -156,7 +157,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             <button
               type="button"
               onClick={onAddBudget}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Novo</span>
@@ -273,7 +274,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
           <button
             type="button"
             onClick={onAddGoal}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Nova</span>
@@ -392,15 +393,19 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
                   <div className="pt-3 border-t border-[#E2E8F0]">
                     {contributingGoalId === goal.id ? (
+                      <>
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
                           const cents = parseBRLInputToCents(aporteInput);
-                          if (cents && cents > 0) {
-                            onContributeGoal(goal.id, cents);
+                          if (!cents || cents <= 0) {
+                            setAporteError('Informe um valor maior que zero.');
+                            return;
                           }
+                          onContributeGoal(goal.id, cents);
                           setContributingGoalId(null);
                           setAporteInput('');
+                          setAporteError(null);
                         }}
                         className="flex items-center gap-2"
                       >
@@ -421,24 +426,36 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               )
                             }
                             placeholder="0,00"
+                            aria-label="Valor do aporte"
+                            aria-invalid={aporteError ? true : undefined}
                             autoFocus
                             className="w-full rounded-full border border-[#E2E8F0] bg-white pl-8 pr-2.5 py-2 text-xs font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
                           />
                         </div>
                         <button
                           type="submit"
-                          className="rounded-full bg-amber-400 hover:bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
+                          className="min-h-[40px] rounded-full bg-amber-400 hover:bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
                         >
                           Salvar
                         </button>
                         <button
                           type="button"
-                          onClick={() => setContributingGoalId(null)}
-                          className="p-2 text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                          aria-label="Cancelar aporte"
+                          onClick={() => {
+                            setContributingGoalId(null);
+                            setAporteError(null);
+                          }}
+                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer shrink-0"
                         >
                           X
                         </button>
                       </form>
+                      {aporteError && (
+                        <p role="alert" className="mt-1.5 text-xs font-medium text-rose-700">
+                          {aporteError}
+                        </p>
+                      )}
+                      </>
                     ) : (
                       <div className="space-y-2">
                         <div className="grid grid-cols-3 gap-1.5">
@@ -448,7 +465,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               type="button"
                               disabled={remainingCents === 0}
                               onClick={() => onContributeGoal(goal.id, cents)}
-                              className="rounded-full border border-[#E2E8F0] bg-white hover:border-amber-400 disabled:opacity-40 py-1.5 text-[11px] font-numbers font-semibold text-[#1E293B] cursor-pointer"
+                              className="min-h-[40px] rounded-full border border-[#E2E8F0] bg-white hover:border-amber-400 disabled:opacity-40 px-1 py-1.5 text-[11px] font-numbers font-semibold text-[#1E293B] cursor-pointer"
                             >
                               +{formatBRL(cents)}
                             </button>
@@ -462,7 +479,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               setContributingGoalId(goal.id);
                               setAporteInput('');
                             }}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#E2E8F0]/70 hover:bg-[#E2E8F0] disabled:opacity-40 px-3 py-2 text-xs font-semibold text-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+                            className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#E2E8F0]/70 hover:bg-[#E2E8F0] disabled:opacity-40 px-3 py-2 text-xs font-semibold text-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Adicionar valor</span>
@@ -474,7 +491,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               onClick={() =>
                                 onContributeGoal(goal.id, goal.monthlyTargetCents)
                               }
-                              className="flex-1 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-3 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap font-numbers"
+                              className="flex-1 min-h-[40px] rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-3 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap font-numbers"
                             >
                               +{formatBRL(goal.monthlyTargetCents)}
                             </button>

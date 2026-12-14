@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Car,
   Check,
   ChevronDown,
   Download,
@@ -152,17 +151,32 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
 
   const handleExportCsv = () => {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const typeLabel: Record<Transaction['type'], string> = {
+      income: 'Receita',
+      expense: 'Despesa',
+      transfer: 'Transferência',
+    };
+    const statusLabel: Record<Transaction['status'], string> = {
+      paid: 'Pago/Efetivado',
+      pending: 'Pendente',
+    };
     const header = 'Data,Descrição,Categoria,Tipo,Situação,Valor (BRL)\n';
     const rows = filtered
       .map((tx) => {
         const val = (
           (tx.type === 'expense' ? -tx.amountCents : tx.amountCents) / 100
         ).toFixed(2);
-        return `"${tx.date}","${tx.title.replace(/"/g, '""')}","${tx.category}","${tx.type}","${tx.status}","${val}"`;
+        return [tx.date, tx.title, tx.category, typeLabel[tx.type], statusLabel[tx.status], val]
+          .map(esc)
+          .join(',');
       })
       .join('\n');
 
-    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    // BOM para o Excel abrir acentos corretamente.
+    const blob = new Blob(['\uFEFF' + header + rows], {
+      type: 'text/csv;charset=utf-8;',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -261,7 +275,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setImportOpen(true)}
@@ -423,7 +437,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <div className="min-w-0 text-right">
             <dt className="text-[11px] sm:text-xs text-[#475569]">
               Saldo{' '}
-              <span className="font-numbers">({filtered.length} itens)</span>
+              <span className="font-numbers">({filtered.length} {filtered.length === 1 ? 'item' : 'itens'})</span>
             </dt>
             <dd
               className={`mt-0.5 truncate font-numbers text-sm sm:text-base font-bold ${
