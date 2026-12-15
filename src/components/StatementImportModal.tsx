@@ -138,11 +138,17 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       setFileName(file.name);
       setSkipped(parsed.skipped);
       setRows(buildRows(sorted, destination));
-    } catch {
+    } catch (err) {
       if (seq !== fileSeqRef.current) return;
       setRows([]);
       setFileName(file.name);
-      setError('Não consegui ler esse arquivo. Tente exportar o extrato novamente.');
+      // PDF offline na primeira vez (leitor ainda não baixado) ou rede
+      // caiu baixando o leitor: mensagem própria, nunca erro genérico.
+      setError(
+        err instanceof Error && err.name === 'PdfOfflineError'
+          ? err.message
+          : 'Não consegui ler esse arquivo. Tente exportar o extrato novamente.'
+      );
     }
   };
 
@@ -371,6 +377,10 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             <FileUp className="h-4 w-4 text-amber-500" aria-hidden="true" />
             <span className="min-w-0 [overflow-wrap:anywhere] text-left">{fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX, CSV ou PDF'}</span>
           </button>
+          <p className="text-xs text-[#64748B]">
+            PDF: na primeira vez, precisa de internet para baixar o leitor.
+            OFX e CSV funcionam offline.
+          </p>
 
           {error && (
             <p role="alert" className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-sm text-rose-700">
