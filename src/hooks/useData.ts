@@ -230,17 +230,72 @@ export function useData({
     }
   };
 
-  const handleDeleteTransaction = async (txId: string) => {
+  /**
+   * Exclui um lançamento direto (sem confirmação) e oferece Desfazer no
+   * toast por ~6s: restaura recriando com os mesmos dados. O Desfazer
+   * espera a exclusão terminar — se ela falhar, o lançamento continua no
+   * servidor e nada é recriado (sem duplicar).
+   */
+  const deleteTransactionWithUndo = (txId: string) => {
+    if (guardTempItem(txId) || !beginInFlight(`delete-tx:${txId}`)) return;
+    const tx = state.transactions.find((t) => t.id === txId);
+    if (!tx) {
+      endInFlight(`delete-tx:${txId}`);
+      return;
+    }
+    const { id: _removedId, ...txInput } = tx;
     applyLocal((prev) => ({
       ...prev,
-      transactions: prev.transactions.filter((tx) => tx.id !== txId),
+      transactions: prev.transactions.filter((t) => t.id !== txId),
     }));
-    try {
-      await lumenApi.deleteTransaction(txId);
-      showToast('Lançamento excluído');
-    } catch {
-      void refreshData(true);
-    }
+
+    let deleted = false;
+    const deletion = (async () => {
+      try {
+        await lumenApi.deleteTransaction(txId);
+        deleted = true;
+      } catch {
+        showToast('Não foi possível excluir. Tente de novo.', 'error');
+        void refreshData(true);
+      } finally {
+        endInFlight(`delete-tx:${txId}`);
+      }
+    })();
+
+    const restore = async () => {
+      await deletion;
+      if (!deleted) return; // exclusão falhou: original segue no servidor
+      const tempId = makeTempId();
+      applyLocal((prev) => ({
+        ...prev,
+        transactions: [{ ...txInput, id: tempId }, ...prev.transactions],
+      }));
+      try {
+        const saved = await lumenApi.saveTransaction(txInput);
+        applyLocal((prev) => ({
+          ...prev,
+          transactions: prev.transactions.map((t) =>
+            t.id === tempId ? saved : t
+          ),
+        }));
+        showToast('Transação restaurada');
+      } catch {
+        applyLocal((prev) => ({
+          ...prev,
+          transactions: prev.transactions.filter((t) => t.id !== tempId),
+        }));
+        showToast(
+          'Não foi possível restaurar a transação. Confira a lista e recrie se precisar.',
+          'error'
+        );
+        void refreshData(true);
+      }
+    };
+
+    showToast('Transação excluída', 'success', {
+      label: 'Desfazer',
+      onClick: () => void restore(),
+    });
   };
 
   /* ---------------- ACCOUNTS CRUD ---------------- */
@@ -697,20 +752,8 @@ export function useData({
     });
   };
 
-  /* -------- Destructive actions: always ask first -------- */
-  const confirmDeleteTransaction = (txId: string) => {
-    if (guardTempItem(txId)) return;
-    const tx = state.transactions.find((t) => t.id === txId);
-    askConfirm({
-      title: 'Excluir lançamento?',
-      description: tx
-        ? `O lançamento "${tx.title}" será apagado permanentemente e o saldo será recalculado.`
-        : 'Este lançamento será apagado permanentemente.',
-      confirmLabel: 'Excluir',
-      onConfirm: () => handleDeleteTransaction(txId),
-    });
-  };
-
+  /* ---- Destructive actions: ask first (transação individual tem
+     Desfazer no toast, então exclui direto — ver deleteTransactionWithUndo) ---- */
   const confirmDeleteAccount = (accId: string) => {
     if (guardTempItem(accId)) return;
     const acc = state.accounts.find((a) => a.id === accId);
@@ -819,7 +862,7 @@ export function useData({
     handleQuickCommit,
     handleImportTransactions,
     handleTogglePaid,
-    handleDeleteTransaction,
+    deleteTransactionWithUndo,
     handleSaveAccount,
     handleAdjustAccountBalance,
     handleDeleteAccount,
@@ -837,7 +880,6 @@ export function useData({
     handleSaveCategory,
     handleDeleteCategory,
     confirmDeleteCategory,
-    confirmDeleteTransaction,
     confirmDeleteAccount,
     confirmDeleteCard,
     confirmDeleteSubscription,

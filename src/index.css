@@ -411,7 +411,8 @@ html.dark .bg-slate-100 { background-color: #232f45; }
 html.dark .bg-\[\#E2E8F0\] { background-color: #2a3850; }
 html.dark .hover\:bg-\[\#F8FAFC\]:hover,
 html.dark .hover\:bg-slate-100:hover { background-color: #1e293b; }
-html.dark .hover\:bg-\[\#F1F5F9\]:hover { background-color: #2a3850; }
+html.dark .hover\:bg-\[\#F1F5F9\]:hover,
+html.dark .focus-visible\:bg-\[\#F1F5F9\]:focus-visible { background-color: #2a3850; }
 html.dark .hover\:bg-\[\#E2E8F0\]:hover { background-color: #334155; }
 html.dark .disabled\:bg-\[\#F1F5F9\]:disabled,
 html.dark .disabled\:bg-\[\#E2E8F0\]:disabled { background-color: #232f45; }
@@ -489,7 +490,8 @@ html.dark .accent-amber-700 { accent-color: #f59e0b; }
 /* Semânticos: despesas (rose) e receitas (emerald) legíveis no escuro */
 html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.12); }
 html.dark .bg-rose-50\/40 { background-color: rgba(244, 63, 94, 0.08); }
-html.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.18); }
+html.dark .hover\:bg-rose-50:hover,
+html.dark .focus-visible\:bg-rose-50:focus-visible { background-color: rgba(244, 63, 94, 0.18); }
 html.dark .text-rose-600,
 html.dark .text-rose-700,
 html.dark .text-rose-800,
@@ -499,6 +501,7 @@ html.dark .border-rose-200,
 html.dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.4); }
 html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.12); }
 html.dark .hover\:bg-emerald-50:hover { background-color: rgba(16, 185, 129, 0.18); }
+html.dark .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.24); }
 html.dark .text-emerald-600,
 html.dark .text-emerald-700,
 html.dark .text-emerald-800 { color: #34d399; }

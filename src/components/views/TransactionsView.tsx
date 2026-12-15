@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
+  Clock,
   Download,
   FileUp,
+  MoreVertical,
   Pencil,
   Plus,
   Search,
@@ -15,9 +18,16 @@ import type { LumenState } from '../../data/lumenRepository';
 import type { Transaction, TransactionType } from '../../types/lumen';
 import { StatementImportModal } from '../StatementImportModal';
 import { ErrorBoundary } from '../ErrorBoundary';
-import { formatBRL, formatMonthLabel } from '../../utils/formatters';
+import { formatBRL, getTodayISO } from '../../utils/formatters';
 import { allCategoryNames } from '../../utils/categories';
 import { groupTransactionsByDay } from '../../utils/transactionGroups';
+import {
+  buildTransactionsCsv,
+  matchesTransactionSearch,
+  pageSlice,
+  pendingDueBadge,
+  TRANSACTIONS_PAGE_SIZE,
+} from '../../utils/transactionsList';
 import { categoryIcon } from '../categoryIcons';
 
 interface TransactionsViewProps {
@@ -70,6 +80,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     categoryFilter !== 'all'
   );
   const [importOpen, setImportOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(TRANSACTIONS_PAGE_SIZE);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  // Paginação volta ao início quando o recorte muda.
+  useEffect(() => {
+    setVisibleCount(TRANSACTIONS_PAGE_SIZE);
+    setOpenMenuId(null);
+  }, [query, filterMode, categoryFilter, accountFilter, allMonths, selectedMonth]);
+
+  // Menu "⋯" fecha com Escape (clique fora fecha pelo backdrop).
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [openMenuId]);
 
   // Pedido externo de filtro: vencidos abre em Pendentes vendo todos os
   // meses (senão um vencido de mês passado ficaria escondido); receitas/
@@ -81,11 +109,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     setQuery('');
   }, [filterRequest]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return [...state.transactions]
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .filter((tx) => {
+  // Ordenação separada do filtro: digitar na busca não reordena tudo.
+  const sorted = useMemo(
+    () => [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)),
+    [state.transactions]
+  );
+
+  const filtered = useMemo(
+    () =>
+      sorted.filter((tx) => {
         if (!allMonths && !tx.date.startsWith(selectedMonth)) return false;
         if (filterMode === 'pending' && tx.status === 'paid') return false;
         if (filterMode === 'card' && !tx.cardId) return false;
@@ -110,27 +142,33 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             return false;
           }
         }
-        if (q) {
+        if (query.trim()) {
           const acc = state.accounts.find((a) => a.id === tx.accountId);
           const card = tx.cardId
             ? state.cards.find((c) => c.id === tx.cardId)
             : undefined;
-          const haystack = `${tx.title} ${tx.category} ${acc?.institution ?? ''} ${card?.name ?? ''}`.toLowerCase();
-          if (!haystack.includes(q)) return false;
+          const extra = `${acc?.institution ?? ''} ${acc?.name ?? ''} ${card?.issuer ?? ''} ${card?.name ?? ''}`;
+          if (!matchesTransactionSearch(tx, query, extra)) return false;
         }
         return true;
-      });
-  }, [
-    state.transactions,
-    state.accounts,
-    state.cards,
-    selectedMonth,
-    allMonths,
-    query,
-    filterMode,
-    categoryFilter,
-    accountFilter,
-  ]);
+      }),
+    [
+      sorted,
+      state.accounts,
+      state.cards,
+      selectedMonth,
+      allMonths,
+      query,
+      filterMode,
+      categoryFilter,
+      accountFilter,
+    ]
+  );
+
+  const visible = useMemo(
+    () => pageSlice(filtered, visibleCount),
+    [filtered, visibleCount]
+  );
 
   const totals = useMemo(() => {
     let income = 0;
@@ -143,16 +181,36 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   }, [filtered]);
 
   const dayGroups = useMemo(
-    () => groupTransactionsByDay(filtered),
-    [filtered]
+    () => groupTransactionsByDay(visible),
+    [visible]
+  );
+  const visibleIndexById = useMemo(
+    () => new Map(visible.map((tx, index) => [tx.id, index])),
+    [visible]
   );
 
   const secondaryFilterCount =
-    (categoryFilter !== 'all' ? 1 : 0) +
-    (accountFilter !== 'all' ? 1 : 0) +
-    (allMonths ? 1 : 0);
+    (categoryFilter !== 'all' ? 1 : 0) + (accountFilter !== 'all' ? 1 : 0);
   const hasAnyFilter =
-    query.trim() !== '' || filterMode !== 'all' || secondaryFilterCount > 0;
+    query.trim() !== '' ||
+    filterMode !== 'all' ||
+    secondaryFilterCount > 0 ||
+    allMonths;
+
+  const accountFilterLabel =
+    accountFilter === 'all'
+      ? null
+      : accountFilter.startsWith('card:')
+        ? (() => {
+            const card = state.cards.find(
+              (c) => c.id === accountFilter.slice(5)
+            );
+            return card ? `${card.issuer} ${card.name}` : 'Cartão';
+          })()
+        : (() => {
+            const acc = state.accounts.find((a) => a.id === accountFilter);
+            return acc ? acc.institution : 'Conta';
+          })();
 
   const clearFilters = () => {
     setQuery('');
@@ -165,30 +223,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
 
   const handleExportCsv = () => {
-    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const typeLabel: Record<Transaction['type'], string> = {
-      income: 'Receita',
-      expense: 'Despesa',
-      transfer: 'Transferência',
-    };
-    const statusLabel: Record<Transaction['status'], string> = {
-      paid: 'Pago/Efetivado',
-      pending: 'Pendente',
-    };
-    const header = 'Data,Descrição,Categoria,Tipo,Situação,Valor (BRL)\n';
-    const rows = filtered
-      .map((tx) => {
-        const val = (
-          (tx.type === 'expense' ? -tx.amountCents : tx.amountCents) / 100
-        ).toFixed(2);
-        return [tx.date, tx.title, tx.category, typeLabel[tx.type], statusLabel[tx.status], val]
-          .map(esc)
-          .join(',');
-      })
-      .join('\n');
-
-    // BOM para o Excel abrir acentos corretamente.
-    const blob = new Blob(['\uFEFF' + header + rows], {
+    // ";" + vírgula decimal + BOM: abre em colunas no Excel brasileiro.
+    const blob = new Blob([buildTransactionsCsv(filtered)], {
       type: 'text/csv;charset=utf-8;',
     });
     const url = URL.createObjectURL(blob);
@@ -229,45 +265,89 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         ? 'na fatura'
         : 'pendente';
 
-  const renderActions = (tx: Transaction, className: string) => (
-    <div className={className}>
-      <button
-        type="button"
-        onClick={() => onTogglePaid(tx.id)}
-        title={
-          tx.status === 'paid'
-            ? 'Marcar como pendente'
-            : 'Marcar como efetivado'
-        }
-        aria-label={`Alternar situação de ${tx.title}`}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
-          tx.status === 'paid'
-            ? 'text-emerald-700 hover:bg-emerald-50'
-            : 'text-[#64748B] hover:text-emerald-700 hover:bg-[#F1F5F9]'
-        }`}
-      >
-        <Check className="h-4 w-4" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={() => onEditTransaction(tx)}
-        title="Editar transação"
-        aria-label={`Editar ${tx.title}`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
-      >
-        <Pencil className="h-4 w-4" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onClick={() => onDeleteTransaction(tx.id)}
-        title="Excluir transação"
-        aria-label={`Excluir ${tx.title}`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#64748B] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
-      >
-        <Trash2 className="h-4 w-4" aria-hidden="true" />
-      </button>
-    </div>
-  );
+  const todayISO = getTodayISO();
+
+  /** Menu "⋯" da linha: editar, alternar situação e excluir. */
+  const renderRowMenu = (tx: Transaction, openUp: boolean) => {
+    const open = openMenuId === tx.id;
+    const itemClass =
+      'flex w-full min-h-[44px] items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-[#F1F5F9] hover:bg-[#F8FAFC]';
+    return (
+      <div className="relative shrink-0 self-center">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={`Mais ações para ${tx.title}`}
+          onClick={() => setOpenMenuId(open ? null : tx.id)}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+        >
+          <MoreVertical className="h-5 w-5" aria-hidden="true" />
+        </button>
+        {open && (
+          <>
+            <button
+              type="button"
+              aria-hidden="true"
+              tabIndex={-1}
+              onClick={() => setOpenMenuId(null)}
+              className="fixed inset-0 z-10 cursor-default"
+            />
+            <div
+              role="menu"
+              aria-label={`Ações para ${tx.title}`}
+              className={`absolute right-0 z-20 w-56 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white py-1.5 shadow-xl shadow-slate-900/10 ${
+                openUp ? 'bottom-full mb-1' : 'top-full mt-1'
+              }`}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  onEditTransaction(tx);
+                }}
+                className={`${itemClass} text-[#1E293B]`}
+              >
+                <Pencil className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                Editar
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  onTogglePaid(tx.id);
+                }}
+                className={`${itemClass} text-[#1E293B]`}
+              >
+                {tx.status === 'paid' ? (
+                  <Clock className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                ) : (
+                  <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                )}
+                {tx.status === 'paid'
+                  ? 'Marcar como pendente'
+                  : 'Marcar como paga'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  onDeleteTransaction(tx.id);
+                }}
+                className={`${itemClass} text-rose-700 hover:bg-rose-50 focus-visible:bg-rose-50`}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Excluir
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
@@ -283,7 +363,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar transação..."
+              placeholder="Buscar por nome, categoria ou valor..."
               aria-label="Buscar transação"
               className="w-full min-h-[48px] rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             />
@@ -371,6 +451,62 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </button>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-full bg-[#F1F5F9] p-1"
+            role="group"
+            aria-label="Período das transações"
+          >
+            <button
+              type="button"
+              aria-pressed={!allMonths}
+              onClick={() => setAllMonths(false)}
+              className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                !allMonths
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              Este mês
+            </button>
+            <button
+              type="button"
+              aria-pressed={allMonths}
+              onClick={() => setAllMonths(true)}
+              className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                allMonths
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              Todos
+            </button>
+          </div>
+
+          {categoryFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => onCategoryFilterChange('all')}
+              aria-label={`Remover filtro de categoria ${categoryFilter}`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+            >
+              {categoryFilter}
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {accountFilterLabel && (
+            <button
+              type="button"
+              onClick={() => setAccountFilter('all')}
+              aria-label={`Remover filtro de conta ${accountFilterLabel}`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+            >
+              {accountFilterLabel}
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
         {moreFiltersOpen && (
           <div
             id="transactions-more-filters"
@@ -408,19 +544,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 </option>
               ))}
             </select>
-
-            <button
-              type="button"
-              aria-pressed={allMonths}
-              onClick={() => setAllMonths((v) => !v)}
-              className={`w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
-                allMonths
-                  ? 'border-[#0F172A] bg-[#0F172A] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]'
-              }`}
-            >
-              {allMonths ? 'Exibindo todos os meses' : formatMonthLabel(selectedMonth)}
-            </button>
 
             {hasAnyFilter && (
               <button
@@ -526,10 +649,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <ul className="divide-y divide-[#F8FAFC] pb-2">
                 {group.transactions.map((tx) => {
                   const CategoryIcon = categoryIcon(tx.category, state.categories);
+                  const dueBadge = pendingDueBadge(tx, todayISO);
+                  const visibleIndex = visibleIndexById.get(tx.id) ?? 0;
                   return (
                     <li
                       key={tx.id}
-                      className="group px-4 sm:px-5 py-3 transition-colors hover:bg-[#F8FAFC]/80"
+                      onClick={(e) => {
+                        // Toque na linha abre a edição; botões internos
+                        // (chip, menu) cuidam das próprias ações.
+                        if ((e.target as HTMLElement).closest('button')) return;
+                        onEditTransaction(tx);
+                      }}
+                      className="group relative px-4 sm:px-5 py-3 transition-colors hover:bg-[#F8FAFC]/80 cursor-pointer"
                     >
                       <div className="flex items-start gap-3">
                         <span
@@ -540,17 +671,38 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         </span>
 
                         <div className="min-w-0 flex-1 pt-0.5">
-                          <p className="truncate text-sm font-semibold text-[#0F172A]">
+                          <button
+                            type="button"
+                            onClick={() => onEditTransaction(tx)}
+                            aria-label={`Editar ${tx.title}`}
+                            className="block max-w-full truncate text-left text-sm font-semibold text-[#0F172A] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 rounded"
+                          >
                             {tx.title}
                             {tx.installmentTotal && (
                               <span className="ml-1.5 font-numbers text-xs font-normal text-[#475569]">
                                 · {tx.installmentCurrent ?? 1}/{tx.installmentTotal}
                               </span>
                             )}
-                          </p>
+                          </button>
                           <p className="mt-0.5 truncate text-xs text-[#475569]">
                             {tx.category} · {originLabel(tx)}
                           </p>
+                          {dueBadge && (
+                            <span
+                              className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                                dueBadge.kind === 'overdue'
+                                  ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                  : 'border-amber-300 bg-amber-50 text-[#92400E]'
+                              }`}
+                            >
+                              {dueBadge.kind === 'overdue' ? (
+                                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              {dueBadge.label}
+                            </span>
+                          )}
                         </div>
 
                         <div className="shrink-0 text-right">
@@ -559,7 +711,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                               tx.type === 'income'
                                 ? 'text-emerald-700'
                                 : tx.type === 'transfer'
-                                  ? 'text-[#D97706]'
+                                  ? 'text-[#B45309]'
                                   : 'text-rose-700'
                             }`}
                           >
@@ -575,34 +727,56 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onTogglePaid(tx.id)}
-                            title="Clique para alternar situação"
-                            aria-label={`Situação de ${tx.title}: ${statusLabel(tx)}. Alternar situação`}
-                            className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                            aria-label={`${tx.title}: ${statusLabel(tx)}. ${
                               tx.status === 'paid'
-                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                ? 'Marcar como pendente'
+                                : 'Marcar como paga'
+                            }`}
+                            className={`mt-1 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                              tx.status === 'paid'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                             }`}
                           >
+                            {tx.status === 'paid' ? (
+                              <Check className="h-4 w-4" aria-hidden="true" />
+                            ) : (
+                              <Clock className="h-4 w-4" aria-hidden="true" />
+                            )}
                             {statusLabel(tx)}
                           </button>
                         </div>
 
-                        {renderActions(
+                        {renderRowMenu(
                           tx,
-                          'hidden md:flex shrink-0 items-center gap-0.5 self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100'
+                          visibleIndex >= visible.length - 2 && visible.length > 4
                         )}
                       </div>
-
-                      {renderActions(
-                        tx,
-                        'mt-1 flex items-center justify-end gap-0.5 md:hidden'
-                      )}
                     </li>
                   );
                 })}
               </ul>
             </section>
           ))
+        )}
+        {filtered.length > visible.length && (
+          <div className="border-t border-[#F1F5F9] px-4 sm:px-5 py-4 text-center">
+            <button
+              type="button"
+              onClick={() =>
+                setVisibleCount((count) => count + TRANSACTIONS_PAGE_SIZE)
+              }
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#E2E8F0] px-5 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors hover:bg-[#F8FAFC] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+            >
+              Carregar mais
+            </button>
+            <p className="mt-2 text-xs text-[#475569]">
+              Mostrando{' '}
+              <span className="font-numbers">{visible.length}</span> de{' '}
+              <span className="font-numbers">{filtered.length}</span>{' '}
+              transações
+            </p>
+          </div>
         )}
       </div>
 

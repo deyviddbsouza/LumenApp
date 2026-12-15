@@ -230,7 +230,7 @@ export default function App() {
     handleQuickCommit,
     handleImportTransactions,
     handleTogglePaid,
-    confirmDeleteTransaction,
+    deleteTransactionWithUndo,
     handleSaveAccount,
     handleAdjustAccountBalance,
     confirmDeleteAccount,
@@ -580,7 +580,7 @@ export default function App() {
                   onAddTransaction={() => openCreateTransaction('expense')}
                   onEditTransaction={openEditTransaction}
                   onTogglePaid={handleTogglePaid}
-                  onDeleteTransaction={confirmDeleteTransaction}
+                  onDeleteTransaction={deleteTransactionWithUndo}
                   onImportTransactions={handleImportTransactions}
                 />
               )}
