@@ -7,3 +7,4 @@ coverage/
 .env*
 !.env.example
 .lumen_server_data.json
+dev-dist/
