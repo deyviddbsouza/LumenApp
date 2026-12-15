@@ -337,7 +337,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           isOver
                             ? 'bg-rose-600'
                             : isNear
-                              ? 'bg-orange-600'
+                              ? 'bg-orange-600 lumen-bar-attention'
                               : 'bg-amber-500'
                         }`}
                         style={{ width: `${Math.min(100, pct)}%` }}
@@ -347,7 +347,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       <span
                         aria-hidden="true"
                         title={`Esperado até hoje: ${pace.expectedPct}%`}
-                        className="absolute -top-0.5 h-3.5 w-[3px] -translate-x-1/2 rounded-full bg-[#0F172A]"
+                        className="lumen-pace-marker absolute -top-0.5 h-3.5 w-[3px] -translate-x-1/2 rounded-full"
                         style={{ left: `${Math.min(100, pace.expectedPct)}%` }}
                       />
                     )}

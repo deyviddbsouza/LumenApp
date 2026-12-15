@@ -318,6 +318,28 @@ html.lumen-page-hidden .animate-spin {
 .lumen-progress-bar {
   animation: lumen-progress-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Borda interna escura: o preenchimento âmbar/laranja sozinho não
+     atinge 3:1 contra o trilho claro (âmbar-500/#E2E8F0 = 1,74:1);
+     a borda composta atinge ≥ 3,6:1 sem escurecer a cor da marca. */
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.45);
+}
+/* "Perto do limite": além da cor laranja, listras diagonais — a
+   diferença ok × perto não depende só de matiz (some o ícone+texto
+   "Atenção" ao lado). */
+.lumen-bar-attention {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.38) 0 4px,
+    transparent 4px 8px
+  );
+}
+/* Marcador de ritmo: nenhum tom único atinge 3:1 contra a barra
+   âmbar E contra o trilho escuro ao mesmo tempo. Dois tons resolvem:
+   núcleo slate-950 contra a barra (≥ 3,8:1) + anel branco contra
+   trilho/card no escuro (≥ 11,8:1); no claro o núcleo já basta. */
+.lumen-pace-marker {
+  background-color: #0f172a;
+  box-shadow: 0 0 0 1px #ffffff;
 }
 
 /* --- Tela de intro (splash) --- */
@@ -551,3 +573,12 @@ html.dark .ring-\[\#0F172A\]\/30,
 html.dark .focus\:ring-\[\#0F172A\]\/30:focus { --tw-ring-color: rgba(226, 232, 240, 0.3); }
 html.dark .hover\:text-slate-700:hover { color: #e2e8f0; }
 html.dark .placeholder\:text-slate-500::placeholder { color: #7d8ea6; }
+
+/* Contraste (revisão dos elementos novos): no escuro a borda interna
+   das barras vira clara (a escura sumiria no trilho #2A3850; a clara
+   composta atinge ≥ 3,9:1, incl. rose-600 que sozinho dá 2,51:1) e
+   o anel do segmentado selecionado clareia (≥ 5,2:1 contra o trilho). */
+html.dark .lumen-progress-bar {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+html.dark .ring-\[\#64748B\] { --tw-ring-color: #94a3b8; }

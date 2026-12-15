@@ -463,7 +463,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onClick={() => setAllMonths(false)}
               className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                 !allMonths
-                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  ? 'bg-white text-[#0F172A] shadow-xs ring-1 ring-inset ring-[#64748B]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
@@ -475,7 +475,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onClick={() => setAllMonths(true)}
               className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                 allMonths
-                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  ? 'bg-white text-[#0F172A] shadow-xs ring-1 ring-inset ring-[#64748B]'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
