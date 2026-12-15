@@ -209,7 +209,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         {mask(formatBRL(balanceCents))}
                       </p>
                       {!acc.yieldLabel && (
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-[11px] text-[#475569]">
                           Saldo inicial:{' '}
                           <span className="font-numbers">
                             {mask(formatBRL(acc.initialBalanceCents))}
@@ -609,7 +609,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                 onChange={(e) => setTargetBalanceInput(e.target.value)}
                 inputMode="decimal"
                 placeholder="2.130,78"
-                className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm font-numbers text-[#0F172A] outline-none focus:border-amber-400"
+                className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-sm font-numbers text-[#0F172A] outline-none focus:border-amber-700"
               />
             </label>
             {adjustError && (

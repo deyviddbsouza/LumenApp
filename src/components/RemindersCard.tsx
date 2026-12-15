@@ -134,7 +134,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
             );
           })}
         </div>
-        <p className="flex items-center gap-1.5 px-2 pt-2.5 text-[11px] text-[#64748B]">
+        <p className="flex items-center gap-1.5 px-2 pt-2.5 text-[11px] text-[#475569]">
           <Bell className="h-3.5 w-3.5 text-[#B45309]" aria-hidden="true" />
           Liga e desliga cada aviso em Mais → Lembretes.
         </p>

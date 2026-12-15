@@ -606,7 +606,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         )}
       </span>
       <ChevronRight
-        className={`h-4 w-4 shrink-0 text-[#94A3B8] transition-transform ${
+        className={`h-4 w-4 shrink-0 text-[#475569] transition-transform ${
           active ? 'rotate-90' : ''
         }`}
         aria-hidden="true"
@@ -616,7 +616,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const menuGroup = (title: string, items: React.ReactNode) => (
     <div>
-      <h3 className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+      <h3 className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#475569]">
         {title}
       </h3>
       <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 divide-y divide-[#F1F5F9] overflow-hidden">
@@ -673,7 +673,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           {/* Cor do avatar */}
           <div className="flex flex-wrap justify-center items-center gap-2 pt-1">
-            <span className="text-[11px] text-[#64748B] mr-1">Cor do perfil:</span>
+            <span className="text-[11px] text-[#475569] mr-1">Cor do perfil:</span>
             {AVATAR_SWATCHES.map((sw) => {
               const selected = user.avatarColor === sw.color;
               return (
@@ -690,7 +690,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     aria-hidden="true"
                     className={`h-5 w-5 rounded-full border-2 transition-transform ${
                       selected
-                        ? 'border-amber-500 scale-115 shadow-sm'
+                        ? 'border-amber-700 scale-115 shadow-sm'
                         : 'border-[#E2E8F0]'
                     }`}
                     style={{ backgroundColor: sw.color }}
@@ -706,19 +706,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span className="font-numbers text-base font-bold text-[#0F172A] block">
                 {state.accounts.length}
               </span>
-              <span className="text-[10px] text-[#64748B]">Contas</span>
+              <span className="text-[10px] text-[#475569]">Contas</span>
             </div>
             <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
               <span className="font-numbers text-base font-bold text-[#0F172A] block">
                 {state.cards.length}
               </span>
-              <span className="text-[10px] text-[#64748B]">Cartões</span>
+              <span className="text-[10px] text-[#475569]">Cartões</span>
             </div>
             <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
               <span className="font-numbers text-base font-bold text-[#0F172A] block">
                 {state.transactions.length}
               </span>
-              <span className="text-[10px] text-[#64748B]">Registros</span>
+              <span className="text-[10px] text-[#475569]">Registros</span>
             </div>
           </div>
 
@@ -1249,7 +1249,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <p className="text-xs font-medium text-[#475569]">
               Nenhuma informação extra adicionada ainda.
             </p>
-            <p className="mt-1 text-[11px] text-[#64748B]">
+            <p className="mt-1 text-[11px] text-[#475569]">
               Use os campos acima para registrar informações úteis do seu perfil.
             </p>
           </div>
@@ -1505,7 +1505,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               maxLength={40}
               onChange={(e) => setCategoryName(e.target.value)}
               placeholder="Ex: Academia"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-amber-400/40 focus:border-amber-400"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-amber-700/30 focus:border-amber-700"
             />
           </div>
           <div>
@@ -1536,7 +1536,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               ))}
             </div>
             {editingCategory && (
-              <p className="mt-1.5 text-[11px] text-[#64748B]">
+              <p className="mt-1.5 text-[11px] text-[#475569]">
                 O tipo não muda na edição, para não bagunçar os lançamentos
                 que já usam esta categoria.
               </p>
@@ -1560,7 +1560,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     onClick={() => setCategoryIconKey(key)}
                     className={`h-11 w-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-amber-400 text-slate-950 ring-2 ring-amber-500/50'
+                        ? 'bg-amber-400 text-slate-950 ring-2 ring-amber-700'
                         : 'bg-amber-50 text-amber-600 hover:bg-amber-100'
                     }`}
                   >
@@ -1605,7 +1605,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         ]
       ).map((group) => (
         <div key={group.kind} className="space-y-2">
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">
             {group.title}
           </h4>
           <ul className="divide-y divide-[#F1F5F9]">
@@ -1663,7 +1663,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <span className="block text-sm font-medium text-[#334155] truncate">
                       {name}
                     </span>
-                    <span className="block text-xs text-[#94A3B8]">padrão do app</span>
+                    <span className="block text-xs text-[#475569]">padrão do app</span>
                   </span>
                 </li>
               );
@@ -1714,7 +1714,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <span
                   aria-hidden="true"
                   className={`relative h-7 w-12 rounded-full transition-colors ${
-                    enabled ? 'bg-amber-400' : 'bg-[#E2E8F0]'
+                    enabled ? 'bg-amber-600' : 'bg-[#E2E8F0]'
                   }`}
                 >
                   <span

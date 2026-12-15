@@ -98,7 +98,7 @@ export function IntroSplash() {
         <p className="lumen-intro-word font-display mt-2 text-5xl font-bold tracking-tight text-slate-950">
           Lumen
         </p>
-        <p className="lumen-intro-tagline mt-3 text-base text-slate-500">
+        <p className="lumen-intro-tagline mt-3 text-base text-slate-600">
           Suas finanças em um só lugar
         </p>
       </div>

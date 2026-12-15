@@ -162,7 +162,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 onChange={(e) => setIssuer(e.target.value)}
                 onBlur={() => setIssuer((prev) => formatTitleCaseBR(prev))}
                 placeholder="Ex: Nubank, Itaú"
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               />
             </div>
             <div>
@@ -179,7 +179,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 onChange={(e) => setName(e.target.value)}
                 onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
                 placeholder="Ex: Platinum, Black"
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               />
             </div>
           </div>
@@ -196,7 +196,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 id="card-network"
                 value={network}
                 onChange={(e) => setNetwork(e.target.value as CardNetwork)}
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               >
                 <option value="Mastercard">Mastercard</option>
                 <option value="Visa">Visa</option>
@@ -220,7 +220,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 value={lastFour}
                 onChange={(e) => setLastFour(e.target.value.replace(/\D/g, ''))}
                 placeholder="0000"
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               />
             </div>
           </div>
@@ -248,7 +248,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                   setLimitInput(formatCurrencyInputLive(e.target.value))
                 }
                 placeholder="0,00"
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               />
             </div>
           </div>
@@ -268,7 +268,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 max={31}
                 value={closingDay}
                 onChange={(e) => setClosingDay(e.target.value)}
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               />
             </div>
 
@@ -286,7 +286,7 @@ export const CardModal: React.FC<CardModalProps> = ({
                 max={31}
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               />
             </div>
           </div>

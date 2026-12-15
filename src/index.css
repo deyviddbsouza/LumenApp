@@ -23,7 +23,7 @@
 
   /* Foco visível consistente para navegação por teclado em todo o app */
   :focus-visible {
-    outline: 2px solid #F59E0B;
+    outline: 2px solid #B45309;
     outline-offset: 2px;
   }
 

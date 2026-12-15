@@ -466,7 +466,7 @@ export default function App() {
             />
             <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
           </svg>
-          <p className="text-sm text-slate-500">Carregando sua conta...</p>
+          <p className="text-sm text-slate-600">Carregando sua conta...</p>
         </div>
       );
     }

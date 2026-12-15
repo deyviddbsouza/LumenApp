@@ -234,7 +234,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               value={destination}
               disabled={importing}
               onChange={(e) => handleDestinationChange(e.target.value)}
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             >
               {destination === '' && (
                 <option value="" disabled>
@@ -341,18 +341,18 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="h-5 w-5 shrink-0 accent-amber-500 cursor-pointer"
+                      className="h-5 w-5 shrink-0 accent-amber-700 cursor-pointer"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-[#0F172A] truncate">
                         {row.entry.title}
                         {row.duplicate && (
-                          <span className="ml-2 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B]">
+                          <span className="ml-2 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
                             já existe
                           </span>
                         )}
                       </p>
-                      <p className="font-numbers text-xs text-[#94A3B8]">
+                      <p className="font-numbers text-xs text-[#475569]">
                         {formatFullDateBR(row.entry.date)}
                       </p>
                     </div>
@@ -369,7 +369,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="block w-[104px] sm:w-auto sm:max-w-[140px] shrink-0 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2 min-h-[40px] text-xs text-[#1E293B] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                      className="block w-[104px] sm:w-auto sm:max-w-[140px] shrink-0 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2 min-h-[40px] text-xs text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
                     >
                       {(categoryNamesForKind(
                         customCategories,

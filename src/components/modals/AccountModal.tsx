@@ -137,7 +137,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               onChange={(e) => setInstitution(e.target.value)}
               onBlur={() => setInstitution((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Nubank, Itaú, Inter, Carteira"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             />
           </div>
 
@@ -155,7 +155,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Conta Principal, Reserva"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             />
           </div>
 
@@ -171,7 +171,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 id="acc-kind"
                 value={kind}
                 onChange={(e) => setKind(e.target.value as AccountKind)}
-                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
               >
                 <option value="checking">Conta Corrente</option>
                 <option value="savings">Poupança / Reserva</option>
@@ -207,7 +207,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     )
                   }
                   placeholder="0,00"
-                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                  className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-base font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
                 />
               </div>
             </div>
@@ -226,7 +226,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={yieldLabel}
               onChange={(e) => setYieldLabel(e.target.value)}
               placeholder="Ex: 100% CDI"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             />
           </div>
 

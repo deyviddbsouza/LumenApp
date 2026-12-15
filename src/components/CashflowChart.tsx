@@ -203,7 +203,7 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                   x={padLeft - 10}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#94A3B8] font-numbers text-[10px] tabular-nums"
+                  className="fill-[#475569] font-numbers text-[10px] tabular-nums"
                 >
                   {privacyHidden ? '•••' : formatCompactBRL(val)}
                 </text>
@@ -244,7 +244,7 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                       ? 'end'
                       : 'middle'
                   }
-                  className="fill-[#94A3B8] font-numbers text-[10px]"
+                  className="fill-[#475569] font-numbers text-[10px]"
                 >
                   {pt.label}
                 </text>
@@ -281,7 +281,7 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
                 y1={padTop}
                 x2={xForIndex(activeIndex)}
                 y2={padTop + innerH}
-                stroke="#94A3B8"
+                stroke="#64748B"
                 strokeWidth={1}
               />
               <circle

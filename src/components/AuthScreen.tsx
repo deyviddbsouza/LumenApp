@@ -199,10 +199,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   ];
 
   const inputClassName = (hasError: string | null) =>
-    `w-full rounded-xl border py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:ring-2 ${
+    `w-full rounded-xl border py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-500 focus:ring-2 ${
       hasError
         ? 'border-rose-300 bg-rose-50 focus:border-rose-400 focus:ring-rose-500/10'
-        : 'border-slate-200 bg-white hover:border-slate-300 focus:border-amber-400 focus:ring-amber-400/15'
+        : 'border-slate-200 bg-white hover:border-slate-300 focus:border-amber-700 focus:ring-amber-700/30'
     }`;
 
   const fieldError = (message: string | null) =>
@@ -260,7 +260,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </svg>
 
         <div className="animate-float absolute left-[6%] top-[16%] hidden sm:block rounded-2xl bg-white/80 backdrop-blur px-4 py-3 shadow-lg shadow-slate-900/5 [--tilt:-4deg]">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#475569]">
             Saldo
           </p>
           <p className="font-numbers text-base font-bold text-[#0F172A]">R$ 2.130,78</p>
@@ -315,7 +315,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <span className="font-display mt-4 text-2xl font-bold tracking-tight">
             Lumen
           </span>
-          <span className="mt-1 text-sm text-slate-500">
+          <span className="mt-1 text-sm text-slate-600">
             Suas finanças, em um só lugar.
           </span>
         </div>
@@ -349,7 +349,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               className={`min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                 mode === 'login'
                   ? 'bg-slate-950 text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-950'
+                  : 'text-slate-600 hover:text-slate-950'
               }`}
             >
               Entrar
@@ -361,7 +361,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               className={`min-h-10 cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                 mode === 'register'
                   ? 'bg-slate-950 text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-950'
+                  : 'text-slate-600 hover:text-slate-950'
               }`}
             >
               Criar conta
@@ -391,7 +391,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div className="group relative">
                   <User
                     className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                      showNameError ? 'text-rose-600' : 'text-slate-400 group-focus-within:text-amber-500'
+                      showNameError ? 'text-rose-600' : 'text-slate-500 group-focus-within:text-amber-700'
                     }`}
                     aria-hidden="true"
                   />
@@ -428,7 +428,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="group relative">
                 <Mail
                   className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                    showEmailError ? 'text-rose-600' : 'text-slate-400 group-focus-within:text-amber-500'
+                    showEmailError ? 'text-rose-600' : 'text-slate-500 group-focus-within:text-amber-700'
                   }`}
                   aria-hidden="true"
                 />
@@ -465,7 +465,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="group relative">
                 <Lock
                   className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                    showPasswordError ? 'text-rose-600' : 'text-slate-400 group-focus-within:text-amber-500'
+                    showPasswordError ? 'text-rose-600' : 'text-slate-500 group-focus-within:text-amber-700'
                   }`}
                   aria-hidden="true"
                 />
@@ -518,7 +518,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             ? 'text-emerald-600'
                             : showFail
                             ? 'text-rose-600'
-                             : 'text-slate-500'
+                             : 'text-slate-600'
                         }`}
                       >
                         <span
@@ -544,7 +544,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="cursor-pointer text-xs font-semibold text-slate-500 transition-colors hover:text-amber-600"
+                    className="cursor-pointer text-xs font-semibold text-slate-500 transition-colors hover:text-amber-700"
                   >
                     Esqueci minha senha
                   </button>
@@ -566,7 +566,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
                       showConfirmPasswordError
                         ? 'text-rose-600'
-                        : 'text-slate-400 group-focus-within:text-amber-500'
+                        : 'text-slate-500 group-focus-within:text-amber-700'
                     }`}
                     aria-hidden="true"
                   />
@@ -664,7 +664,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <PWAInstallButton variant="auth" />
         </div>
 
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-500">
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-600">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
           Ambiente privado e isolado. Seus dados não são compartilhados.
         </p>

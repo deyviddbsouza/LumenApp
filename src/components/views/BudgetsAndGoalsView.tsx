@@ -429,7 +429,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                             aria-label="Valor do aporte"
                             aria-invalid={aporteError ? true : undefined}
                             autoFocus
-                            className="w-full rounded-full border border-[#E2E8F0] bg-white pl-8 pr-2.5 py-2 text-xs font-numbers text-[#0F172A] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+                            className="w-full rounded-full border border-[#E2E8F0] bg-white pl-8 pr-2.5 py-2 text-xs font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
                           />
                         </div>
                         <button

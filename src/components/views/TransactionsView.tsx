@@ -238,7 +238,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             : 'Marcar como efetivado'
         }
         aria-label={`Alternar situação de ${tx.title}`}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+        className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
           tx.status === 'paid'
             ? 'text-emerald-700 hover:bg-emerald-50'
             : 'text-[#64748B] hover:text-emerald-700 hover:bg-[#F1F5F9]'
@@ -251,7 +251,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         onClick={() => onEditTransaction(tx)}
         title="Editar transação"
         aria-label={`Editar ${tx.title}`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
       >
         <Pencil className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -260,7 +260,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         onClick={() => onDeleteTransaction(tx.id)}
         title="Excluir transação"
         aria-label={`Excluir ${tx.title}`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#64748B] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#64748B] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -283,7 +283,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar transação..."
               aria-label="Buscar transação"
-              className="w-full min-h-[48px] rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+              className="w-full min-h-[48px] rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             />
           </div>
 
@@ -291,7 +291,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
             >
               <FileUp className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
               <span>Importar extrato</span>
@@ -300,7 +300,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               onClick={handleExportCsv}
               disabled={filtered.length === 0}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-40 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-40 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
             >
               <Download className="h-3.5 w-3.5 text-[#0F172A]" aria-hidden="true" />
               <span>Exportar CSV</span>
@@ -308,7 +308,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               type="button"
               onClick={onAddTransaction}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3 sm:px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3 sm:px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Nova transação</span>
@@ -328,7 +328,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 type="button"
                 aria-pressed={filterMode === tab.id}
                 onClick={() => setFilterMode(tab.id)}
-                className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                   filterMode === tab.id
                     ? 'bg-[#0F172A] text-white shadow-xs'
                     : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]'
@@ -349,7 +349,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 : 'Mais filtros'
             }
             onClick={() => setMoreFiltersOpen((v) => !v)}
-            className={`relative ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+            className={`relative ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
               secondaryFilterCount > 0
                 ? 'border-amber-300 bg-amber-50 text-[#92400E]'
                 : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
@@ -378,7 +378,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               value={categoryFilter}
               onChange={(e) => onCategoryFilterChange(e.target.value)}
               aria-label="Filtrar por categoria"
-              className="w-full sm:w-auto min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#1E293B] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+              className="w-full sm:w-auto min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             >
               <option value="all">Todas as categorias</option>
               {allCategoryNames(state.categories).map((cat) => (
@@ -392,7 +392,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
               aria-label="Filtrar por conta ou cartão"
-              className="w-full sm:w-auto min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#1E293B] focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+              className="w-full sm:w-auto min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
             >
               <option value="all">Todas contas e cartões</option>
               {state.accounts.map((acc) => (
@@ -411,7 +411,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               aria-pressed={allMonths}
               onClick={() => setAllMonths((v) => !v)}
-              className={`w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+              className={`w-full sm:w-auto min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                 allMonths
                   ? 'border-[#0F172A] bg-[#0F172A] text-white'
                   : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]'
@@ -424,7 +424,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:ml-auto"
+                className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 sm:ml-auto"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Limpar filtros</span>
@@ -480,7 +480,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <button
                 type="button"
                 onClick={onAddTransaction}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Nova transação</span>
@@ -489,7 +489,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-xs font-semibold text-[#334155] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-xs font-semibold text-[#334155] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Limpar filtros</span>
@@ -575,7 +575,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             onClick={() => onTogglePaid(tx.id)}
                             title="Clique para alternar situação"
                             aria-label={`Situação de ${tx.title}: ${statusLabel(tx)}. Alternar situação`}
-                            className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                            className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                               tx.status === 'paid'
                                 ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                 : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
