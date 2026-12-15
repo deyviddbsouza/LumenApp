@@ -4,10 +4,11 @@
 @layer base {
   :root {
     color-scheme: light;
-    --font-display: 'Outfit', system-ui, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    --font-numbers: 'Sora', system-ui, sans-serif;
+    --font-display: 'Outfit Variable', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+    /* Mono só num campo de confirmação: stack do sistema basta. */
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-numbers: 'Sora Variable', system-ui, sans-serif;
   }
 
   html {

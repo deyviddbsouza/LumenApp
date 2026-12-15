@@ -52,37 +52,18 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          navigateFallbackDenylist: [/^\/api\//],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
+          // Fora do precache: imagens não referenciadas do AI Studio
+          // (~400 kB) e subconjuntos de fonte que o pt-BR não usa
+          // (latin-ext/cirílico/vietnamita/itálico baixam sob demanda
+          // via unicode-range se algum caractere precisar).
+          globIgnores: [
+            '**/assets/aistudio/**',
+            '**/*-latin-ext-*',
+            '**/*-cyrillic-*',
+            '**/*-vietnamese-*',
+            '**/*-italic-*',
           ],
+          navigateFallbackDenylist: [/^\/api\//],
         },
         devOptions: {
           enabled: true,
