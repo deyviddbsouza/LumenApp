@@ -1,0 +1,573 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { lumenApi } from '../../../data/apiClient';
+import type {
+  CategoryKind,
+  CustomCategory,
+  ProfileCustomField,
+} from '../../../types/lumen';
+import {
+  formatCentsToInput,
+  formatCityUFOnBlur,
+  formatPhoneBRInput,
+  formatTitleCaseBR,
+  parseBRLInputToCents,
+} from '../../../utils/formatters';
+import {
+  getPasswordChecks,
+  validateEmail,
+  validateFullName,
+  validatePassword,
+} from '../../../utils/authValidation';
+import { validateCategoryInput } from '../../../utils/categories';
+import type { ProfileSection, ProfileViewProps } from './profileTypes';
+
+/**
+ * Todo o estado e os handlers do perfil. Fica montado no ProfileView
+ * (orquestrador) para a digitação não se perder ao trocar de seção;
+ * as seções em ./profile são apenas apresentação.
+ */
+export function useProfileForm(props: ProfileViewProps) {
+  const {
+    user,
+    state,
+    onUserUpdated,
+    onLogout,
+    onSaveCategory,
+  } = props;
+  const [openSection, setOpenSection] = useState<ProfileSection | null>(null);
+  const sectionContentRef = useRef<HTMLDivElement>(null);
+  const openProfileSection = (section: ProfileSection) => {
+    const opening = openSection !== section;
+    setOpenSection(opening ? section : null);
+    // No mobile o conteúdo abre abaixo do menu: rola até ele (só ao abrir).
+    if (opening) {
+      requestAnimationFrame(() => {
+        if (window.innerWidth < 1024) {
+          sectionContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
+  };
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const [phone, setPhone] = useState(formatPhoneBRInput(user.phone ?? ''));
+  const [city, setCity] = useState(user.city ?? '');
+  const [occupation, setOccupation] = useState(user.occupation ?? '');
+  const [birthDate, setBirthDate] = useState(user.birthDate ?? '');
+  const [incomeInput, setIncomeInput] = useState(
+    user.monthlyIncomeCents !== null && user.monthlyIncomeCents !== undefined
+      ? formatCentsToInput(user.monthlyIncomeCents)
+      : ''
+  );
+  const [bio, setBio] = useState(user.bio ?? '');
+  const [customFields, setCustomFields] = useState<ProfileCustomField[]>(
+    user.customFields ?? []
+  );
+
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  // Custom field add/edit state
+  const [newFieldLabel, setNewFieldLabel] = useState('');
+  const [newFieldValue, setNewFieldValue] = useState('');
+  const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
+  const [savingCustomField, setSavingCustomField] = useState(false);
+  const [editFieldLabel, setEditFieldLabel] = useState('');
+  const [editFieldValue, setEditFieldValue] = useState('');
+
+  // Password change state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [passwordSubmitted, setPasswordSubmitted] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  // Categorias personalizadas
+  const [categoryFormOpen, setCategoryFormOpen] = useState(false);
+  const [editingCategory, setEditingCategory] =
+    useState<CustomCategory | null>(null);
+  const [categoryName, setCategoryName] = useState('');
+  const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense');
+  const [categoryIconKey, setCategoryIconKey] = useState<string>('tag');
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [savingCategory, setSavingCategory] = useState(false);
+
+  const openNewCategory = () => {
+    setEditingCategory(null);
+    setCategoryName('');
+    setCategoryKind('expense');
+    setCategoryIconKey('tag');
+    setCategoryError(null);
+    setCategoryFormOpen(true);
+  };
+
+  const openEditCategory = (category: CustomCategory) => {
+    setEditingCategory(category);
+    setCategoryName(category.name);
+    setCategoryKind(category.kind);
+    setCategoryIconKey(category.icon);
+    setCategoryError(null);
+    setCategoryFormOpen(true);
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validated = validateCategoryInput(
+      { name: categoryName, kind: categoryKind, icon: categoryIconKey },
+      state.categories,
+      editingCategory?.id
+    );
+    if (typeof validated === 'string') {
+      setCategoryError(validated);
+      return;
+    }
+    setSavingCategory(true);
+    setCategoryError(null);
+    let ok = false;
+    try {
+      ok = await onSaveCategory(validated, editingCategory?.id);
+    } catch {
+      setCategoryError('Não foi possível salvar a categoria. Tente de novo.');
+    } finally {
+      setSavingCategory(false);
+    }
+    if (ok) {
+      setCategoryFormOpen(false);
+      setEditingCategory(null);
+    }
+  };
+
+  // Danger zone state
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletePhrase, setDeletePhrase] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const syncedUserIdRef = useRef(user.id);
+  useEffect(() => {
+    // Só ressincroniza ao trocar de usuário: updates externos (ex.: cor do
+    // avatar) não podem apagar o que foi digitado e ainda não salvo.
+    if (syncedUserIdRef.current === user.id) return;
+    syncedUserIdRef.current = user.id;
+    setName(user.name);
+    setEmail(user.email);
+    setPhone(formatPhoneBRInput(user.phone ?? ''));
+    setCity(user.city ?? '');
+    setOccupation(user.occupation ?? '');
+    setBirthDate(user.birthDate ?? '');
+    setIncomeInput(
+      user.monthlyIncomeCents !== null && user.monthlyIncomeCents !== undefined
+        ? formatCentsToInput(user.monthlyIncomeCents)
+        : ''
+    );
+    setBio(user.bio ?? '');
+    setCustomFields(user.customFields ?? []);
+  }, [user]);
+
+  const initials = user.name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+
+  const completeness = useMemo(() => {
+    const checks = [
+      Boolean(user.name.trim()),
+      Boolean(user.phone?.trim()),
+      Boolean(user.city?.trim()),
+      Boolean(user.occupation?.trim()),
+      Boolean(user.birthDate?.trim()),
+      user.monthlyIncomeCents !== null && user.monthlyIncomeCents !== undefined,
+      Boolean(user.bio?.trim()),
+      (user.customFields?.length ?? 0) > 0,
+    ];
+    const done = checks.filter(Boolean).length;
+    return Math.round((done / checks.length) * 100);
+  }, [user]);
+
+  const nameValidation = useMemo(() => validateFullName(name), [name]);
+  const emailValidation = useMemo(() => validateEmail(email), [email]);
+  const newPasswordValidation = useMemo(
+    () => validatePassword(newPassword),
+    [newPassword]
+  );
+  const newPasswordChecks = useMemo(
+    () => getPasswordChecks(newPassword),
+    [newPassword]
+  );
+
+  const handleSaveCoreProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameValidation.valid) {
+      setProfileFeedback({
+        type: 'err',
+        text:
+          nameValidation.error ??
+          'Informe seu nome completo com pelo menos primeiro e segundo nome.',
+      });
+      return;
+    }
+
+    if (!emailValidation.valid) {
+      setProfileFeedback({
+        type: 'err',
+        text: emailValidation.error ?? 'Informe um e-mail válido.',
+      });
+      return;
+    }
+
+    const parsedIncome = incomeInput.trim()
+      ? parseBRLInputToCents(incomeInput)
+      : null;
+    if (incomeInput.trim() && (parsedIncome === null || parsedIncome < 0)) {
+      setProfileFeedback({
+        type: 'err',
+        text: 'Informe um valor de renda mensal válido.',
+      });
+      return;
+    }
+
+    setSavingProfile(true);
+    setProfileFeedback(null);
+    try {
+      const normalizedCity = city.trim() ? formatCityUFOnBlur(city) : null;
+      const normalizedOccupation = occupation.trim()
+        ? formatTitleCaseBR(occupation)
+        : null;
+      const normalizedPhone = phone.trim() ? formatPhoneBRInput(phone) : null;
+
+      const res = await lumenApi.updateProfile({
+        name: nameValidation.normalized,
+        email: emailValidation.normalized,
+        phone: normalizedPhone,
+        city: normalizedCity,
+        occupation: normalizedOccupation,
+        birthDate: birthDate.trim() ? birthDate.trim() : null,
+        monthlyIncomeCents: parsedIncome,
+        bio: bio.trim() ? bio.trim() : null,
+      });
+      onUserUpdated(res.user);
+      setProfileFeedback({
+        type: 'ok',
+        text: 'Suas informações do perfil foram salvas com sucesso.',
+      });
+    } catch (err) {
+      setProfileFeedback({
+        type: 'err',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Erro ao salvar informações do perfil.',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleClearSingleField = async (
+    field:
+      | 'phone'
+      | 'city'
+      | 'occupation'
+      | 'birthDate'
+      | 'monthlyIncomeCents'
+      | 'bio'
+  ) => {
+    setSavingProfile(true);
+    setProfileFeedback(null);
+    try {
+      const res = await lumenApi.updateProfile({ [field]: null });
+      onUserUpdated(res.user);
+      setProfileFeedback({
+        type: 'ok',
+        text: 'Informação removida do seu perfil.',
+      });
+    } catch (err) {
+      setProfileFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao apagar campo.',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleClearAllOptionalFields = async () => {
+    setSavingProfile(true);
+    setProfileFeedback(null);
+    try {
+      const res = await lumenApi.updateProfile({
+        phone: null,
+        city: null,
+        occupation: null,
+        birthDate: null,
+        monthlyIncomeCents: null,
+        bio: null,
+        customFields: [],
+      });
+      onUserUpdated(res.user);
+      setProfileFeedback({
+        type: 'ok',
+        text: 'Todas as informações opcionais do perfil foram apagadas.',
+      });
+    } catch (err) {
+      setProfileFeedback({
+        type: 'err',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Erro ao apagar informações opcionais.',
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSelectAvatarColor = async (color: string) => {
+    try {
+      const res = await lumenApi.updateProfile({ avatarColor: color });
+      onUserUpdated(res.user);
+    } catch {
+      setProfileFeedback({
+        type: 'err',
+        text: 'Não foi possível trocar a cor do avatar. Tente de novo.',
+      });
+    }
+  };
+
+  const handleAddCustomField = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingCustomField || !newFieldLabel.trim() || !newFieldValue.trim()) return;
+    setSavingCustomField(true);
+    const nextList: ProfileCustomField[] = [
+      ...customFields,
+      {
+        id: `pf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        label: newFieldLabel.trim(),
+        value: newFieldValue.trim(),
+      },
+    ];
+    try {
+      const res = await lumenApi.updateProfile({ customFields: nextList });
+      setCustomFields(nextList);
+      onUserUpdated(res.user);
+      setNewFieldLabel('');
+      setNewFieldValue('');
+      setProfileFeedback({
+        type: 'ok',
+        text: 'Nova informação adicionada ao perfil.',
+      });
+    } catch (err) {
+      setProfileFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao adicionar informação.',
+      });
+    } finally {
+      setSavingCustomField(false);
+    }
+  };
+
+  const handleSaveEditedCustomField = async (fieldId: string) => {
+    if (savingCustomField || !editFieldLabel.trim() || !editFieldValue.trim()) return;
+    setSavingCustomField(true);
+    const nextList = customFields.map((f) =>
+      f.id === fieldId
+        ? { ...f, label: editFieldLabel.trim(), value: editFieldValue.trim() }
+        : f
+    );
+    try {
+      const res = await lumenApi.updateProfile({ customFields: nextList });
+      setCustomFields(nextList);
+      onUserUpdated(res.user);
+      setEditingFieldId(null);
+      setProfileFeedback({
+        type: 'ok',
+        text: 'Informação atualizada com sucesso.',
+      });
+    } catch (err) {
+      setProfileFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao atualizar informação.',
+      });
+    } finally {
+      setSavingCustomField(false);
+    }
+  };
+
+  const handleDeleteCustomField = async (fieldId: string) => {
+    if (savingCustomField) return;
+    setSavingCustomField(true);
+    const nextList = customFields.filter((f) => f.id !== fieldId);
+    try {
+      const res = await lumenApi.updateProfile({ customFields: nextList });
+      setCustomFields(nextList);
+      onUserUpdated(res.user);
+      setProfileFeedback({
+        type: 'ok',
+        text: 'Informação removida.',
+      });
+    } catch (err) {
+      setProfileFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao remover informação.',
+      });
+    } finally {
+      setSavingCustomField(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordSubmitted(true);
+    setPasswordFeedback(null);
+
+    if (!currentPassword) {
+      setPasswordFeedback({
+        type: 'err',
+        text: 'Informe sua senha atual.',
+      });
+      return;
+    }
+    if (!newPasswordValidation.valid) {
+      setPasswordFeedback({
+        type: 'err',
+        text: newPasswordValidation.error ?? 'A nova senha não atende aos requisitos.',
+      });
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      await lumenApi.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setPasswordSubmitted(false);
+      setPasswordFeedback({
+        type: 'ok',
+        text: 'Senha alterada com sucesso.',
+      });
+    } catch (err) {
+      setPasswordFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Erro ao alterar senha.',
+      });
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deletePhrase.trim().toUpperCase() !== 'EXCLUIR') return;
+    setDeletingAccount(true);
+    try {
+      await lumenApi.deleteAccountProfile();
+      onLogout();
+    } catch {
+      setDeletingAccount(false);
+      setProfileFeedback({
+        type: 'err',
+        text: 'Não foi possível excluir a conta. Tente de novo.',
+      });
+    }
+  };
+
+  return {
+    openSection,
+    sectionContentRef,
+    name,
+    setName,
+    email,
+    setEmail,
+    phone,
+    setPhone,
+    city,
+    setCity,
+    occupation,
+    setOccupation,
+    birthDate,
+    setBirthDate,
+    incomeInput,
+    setIncomeInput,
+    bio,
+    setBio,
+    customFields,
+    setCustomFields,
+    savingProfile,
+    setSavingProfile,
+    profileFeedback,
+    setProfileFeedback,
+    newFieldLabel,
+    setNewFieldLabel,
+    newFieldValue,
+    setNewFieldValue,
+    editingFieldId,
+    setEditingFieldId,
+    savingCustomField,
+    setSavingCustomField,
+    editFieldLabel,
+    setEditFieldLabel,
+    editFieldValue,
+    setEditFieldValue,
+    currentPassword,
+    setCurrentPassword,
+    newPassword,
+    setNewPassword,
+    showNewPassword,
+    setShowNewPassword,
+    passwordSubmitted,
+    setPasswordSubmitted,
+    savingPassword,
+    setSavingPassword,
+    passwordFeedback,
+    setPasswordFeedback,
+    categoryFormOpen,
+    setCategoryFormOpen,
+    editingCategory,
+    setEditingCategory,
+    categoryName,
+    setCategoryName,
+    categoryKind,
+    setCategoryKind,
+    categoryIconKey,
+    setCategoryIconKey,
+    categoryError,
+    setCategoryError,
+    savingCategory,
+    setSavingCategory,
+    confirmDeleteAccount,
+    setConfirmDeleteAccount,
+    deletePhrase,
+    setDeletePhrase,
+    deletingAccount,
+    setDeletingAccount,
+    openProfileSection,
+    openNewCategory,
+    openEditCategory,
+    handleSaveCategory,
+    syncedUserIdRef,
+    initials,
+    completeness,
+    nameValidation,
+    emailValidation,
+    newPasswordValidation,
+    newPasswordChecks,
+    handleSaveCoreProfile,
+    handleClearSingleField,
+    handleClearAllOptionalFields,
+    handleSelectAvatarColor,
+    handleAddCustomField,
+    handleSaveEditedCustomField,
+    handleDeleteCustomField,
+    handleChangePassword,
+    handleDeleteAccount,
+  };
+}
+
+export type ProfileForm = ReturnType<typeof useProfileForm>;

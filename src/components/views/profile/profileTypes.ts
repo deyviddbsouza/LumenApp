@@ -1,0 +1,28 @@
+import type { AuthUser } from '../../../data/apiClient';
+import type { LumenState } from '../../../data/lumenRepository';
+import type { CustomCategory, SectionId } from '../../../types/lumen';
+import type { ReminderPrefs } from '../../../utils/reminders';
+
+export interface ProfileViewProps {
+  user: AuthUser;
+  state: LumenState;
+  onUserUpdated: (user: AuthUser) => void;
+  onClearFinancialData: () => Promise<boolean>;
+  onLogout: () => void;
+  onNavigate?: (section: SectionId) => void;
+  onSaveCategory: (
+    input: Omit<CustomCategory, 'id' | 'createdAt'>,
+    existingId?: string
+  ) => Promise<boolean>;
+  onDeleteCategory: (category: CustomCategory) => void;
+  reminderPrefs: ReminderPrefs;
+  onReminderPrefsChange: (prefs: ReminderPrefs) => void;
+}
+
+export type ProfileSection =
+  | 'dados'
+  | 'extras'
+  | 'seguranca'
+  | 'controle'
+  | 'categorias'
+  | 'lembretes';
