@@ -414,10 +414,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     className="lumen-press w-full text-left cursor-pointer"
                   >
                     <span className="flex items-center justify-between gap-3 text-sm">
-                      <span className="font-semibold text-[#0F172A] truncate min-w-0 flex-1">
+                      <span className="font-semibold text-[#0F172A] break-words min-w-0 flex-1">
                         {budget.category}
                       </span>
-                      <span className="text-xs text-[#475569] shrink-0">
+                      <span className="text-xs text-[#475569] shrink-0 whitespace-nowrap">
                         <span
                           className={`font-numbers ${
                             over
@@ -448,7 +448,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             : `${pct}% usado`}
                       </span>
                       {!privacyHidden && (
-                        <span className="font-numbers text-[#475569]">
+                        <span className="font-numbers text-[#475569] whitespace-nowrap shrink-0">
                           {over
                             ? `passou ${formatBRL(spent - budget.limitCents)}`
                             : `restam ${formatBRL(budget.limitCents - spent)}`}

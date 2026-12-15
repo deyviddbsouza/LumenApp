@@ -250,15 +250,37 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
               return (
                 <div key={bud.id} className="group space-y-2">
-                  <div className="flex items-center gap-3">
-                    <span className="h-11 w-11 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
-                      <CategoryIcon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-[#0F172A] truncate">
+                  {/* Nome completo na primeira linha (sem truncar); valores e
+                      restam/passou descem para a segunda, sem espremer. */}
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="h-11 w-11 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+                        <CategoryIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <p className="min-w-0 flex-1 font-semibold text-[#0F172A] break-words">
                         {bud.category}
                       </p>
-                      <p className="text-xs text-[#64748B]">
+                      <span className="inline-flex items-center shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onEditBudget(bud)}
+                          aria-label={`Editar orçamento ${bud.category}`}
+                          className={`${actionBtn} hover:text-[#0F172A]`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteBudget(bud.id)}
+                          aria-label={`Excluir orçamento ${bud.category}`}
+                          className={`${actionBtn} hover:text-rose-700`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <p className="text-xs text-[#64748B] whitespace-nowrap">
                         <span className="font-numbers">
                           {mask(formatBRL(spentCents))}
                         </span>{' '}
@@ -267,56 +289,38 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           {mask(formatBRL(bud.limitCents))}
                         </span>
                       </p>
+                      <span
+                        className={`ml-auto inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap ${
+                          isOver
+                            ? 'text-rose-700'
+                            : isNear
+                              ? 'text-orange-700'
+                              : 'text-[#475569]'
+                        }`}
+                      >
+                        {isOver ? (
+                          <>
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Estourou · passou{' '}
+                            <span className="font-numbers">
+                              {mask(formatBRL(-remaining))}
+                            </span>
+                          </>
+                        ) : isNear ? (
+                          <>
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            Atenção: <span className="font-numbers">{pct}%</span> usado
+                          </>
+                        ) : (
+                          <>
+                            restam{' '}
+                            <span className="font-numbers">
+                              {mask(formatBRL(remaining))}
+                            </span>
+                          </>
+                        )}
+                      </span>
                     </div>
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold ${
-                        isOver
-                          ? 'text-rose-700'
-                          : isNear
-                            ? 'text-orange-700'
-                            : 'text-[#475569]'
-                      }`}
-                    >
-                      {isOver ? (
-                        <>
-                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                          Estourou · passou{' '}
-                          <span className="font-numbers">
-                            {mask(formatBRL(-remaining))}
-                          </span>
-                        </>
-                      ) : isNear ? (
-                        <>
-                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                          Atenção: <span className="font-numbers">{pct}%</span> usado
-                        </>
-                      ) : (
-                        <>
-                          restam{' '}
-                          <span className="font-numbers">
-                            {mask(formatBRL(remaining))}
-                          </span>
-                        </>
-                      )}
-                    </span>
-                    <span className="inline-flex items-center shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onEditBudget(bud)}
-                        aria-label={`Editar orçamento ${bud.category}`}
-                        className={`${actionBtn} hover:text-[#0F172A]`}
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteBudget(bud.id)}
-                        aria-label={`Excluir orçamento ${bud.category}`}
-                        className={`${actionBtn} hover:text-rose-700`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </span>
                   </div>
                   <div className="relative">
                     <div
@@ -441,33 +445,38 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       <Target className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-[15px] font-bold text-[#0F172A] truncate">
+                      <h4 className="text-[15px] font-bold text-[#0F172A] break-words">
                         {goal.title}
                       </h4>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        <span className="font-numbers">
-                          {mask(formatBRL(goal.currentCents))}
-                        </span>{' '}
-                        de{' '}
-                        <span className="font-numbers">
-                          {mask(formatBRL(goal.targetCents))}
-                        </span>{' '}
-                        · <span className="font-numbers font-semibold">{pct}%</span>
+                      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-[#64748B]">
+                        <span className="whitespace-nowrap">
+                          <span className="font-numbers">
+                            {mask(formatBRL(goal.currentCents))}
+                          </span>{' '}
+                          de{' '}
+                          <span className="font-numbers">
+                            {mask(formatBRL(goal.targetCents))}
+                          </span>
+                        </span>
+                        <span className="whitespace-nowrap">
+                          · <span className="font-numbers font-semibold">{pct}%</span>
+                        </span>
                       </p>
-                      <p className="mt-0.5 text-xs text-[#64748B]">
-                        Alvo:{' '}
-                        <span className="font-numbers">
-                          {formatFullDateBR(goal.targetDate)}
+                      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-[#64748B]">
+                        <span className="whitespace-nowrap">
+                          Alvo:{' '}
+                          <span className="font-numbers">
+                            {formatFullDateBR(goal.targetDate)}
+                          </span>
                         </span>
                         {goal.monthlyTargetCents > 0 && (
-                          <>
-                            {' '}
+                          <span className="whitespace-nowrap">
                             ·{' '}
                             <span className="font-numbers">
                               {mask(formatBRL(goal.monthlyTargetCents))}
                             </span>
                             /mês
-                          </>
+                          </span>
                         )}
                       </p>
                     </div>

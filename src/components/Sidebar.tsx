@@ -252,7 +252,7 @@ export const MobileBottomNav: React.FC<{
         type="button"
         aria-current={isActive ? 'page' : undefined}
         onClick={() => onSelectSection(tab.id)}
-        className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-xs transition-colors cursor-pointer ${
+        className={`min-h-[52px] min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl px-0 py-1 text-xs transition-colors cursor-pointer ${
           isActive
             ? 'text-[#B45309] font-bold bg-amber-50'
             : 'text-[#475569] font-medium hover:text-[#B45309]'
@@ -264,7 +264,7 @@ export const MobileBottomNav: React.FC<{
           }`}
           aria-hidden="true"
         />
-        <span className="truncate max-w-full tracking-tight">{tab.label}</span>
+        <span className="whitespace-nowrap tracking-tight">{tab.label}</span>
       </button>
     );
   };
@@ -272,9 +272,11 @@ export const MobileBottomNav: React.FC<{
   return (
     <nav
       aria-label="Navegação inferior"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md px-2 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md px-1 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
     >
-      <div className="grid grid-cols-5 items-end gap-0.5">
+      {/* Colunas proporcionais ao comprimento do rótulo: "Planejamento"
+          inteiro (sem truncar) mesmo em 320px, mantendo o piso de 12px. */}
+      <div className="grid grid-cols-[1.02fr_1.18fr_0.92fr_1.38fr_0.72fr] items-end">
         {tabs.map(renderTab)}
         <div className="flex justify-center">
           <button
