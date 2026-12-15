@@ -28,6 +28,7 @@ import {
   validateCategoryInput,
   type CategoryUsage,
 } from '../src/utils/categories.ts';
+import { applyGoalContribution } from '../src/utils/planningInsights.ts';
 
 export interface UserProfile {
   id: string;
@@ -3388,22 +3389,41 @@ class LumenDatabase {
     return goal;
   }
 
+  /**
+   * Aplica o aporte (ou sua reversão, se negativo) e retorna o delta
+   * REALMENTE aplicado: positivo é limitado ao que falta para o alvo
+   * e negativo nunca deixa o saldo abaixo de zero. O cliente usa
+   * esse delta no "Desfazer", que assim nunca tira mais do que entrou
+   * nem deixa a meta abaixo do valor anterior ao aporte.
+   */
   async contributeGoal(
     userId: string,
     goalId: string,
     amountCents: number
-  ): Promise<void> {
+  ): Promise<number> {
     if (this.isPostgresActive() && this.pool) {
       const res = await this.pool.query(
-        `UPDATE public.lumen_goals
-         SET current_cents = GREATEST(0, LEAST(target_cents, current_cents + $1)), updated_at = NOW()
-         WHERE id = $2 AND user_id = $3`,
+        `WITH prev AS (
+           SELECT current_cents FROM public.lumen_goals
+           WHERE id = $2 AND user_id = $3 FOR UPDATE
+         ), upd AS (
+           UPDATE public.lumen_goals
+           SET current_cents = CASE
+                 WHEN $1 > 0 THEN LEAST(GREATEST(current_cents, target_cents), current_cents + $1)
+                 ELSE GREATEST(0, current_cents + $1)
+               END,
+               updated_at = NOW()
+           WHERE id = $2 AND user_id = $3
+           RETURNING current_cents
+         )
+         SELECT prev.current_cents AS prev_cents, upd.current_cents AS next_cents
+         FROM prev, upd`,
         [amountCents, goalId, userId]
       );
       if ((res.rowCount ?? 0) === 0) {
         throw new DbHttpError(404, 'Meta não encontrada.');
       }
-      return;
+      return Number(res.rows[0].next_cents) - Number(res.rows[0].prev_cents);
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
@@ -3417,34 +3437,38 @@ class LumenDatabase {
       if (!data || data.length === 0) {
         throw new DbHttpError(404, 'Meta não encontrada.');
       }
-      const nextCurrent = Math.max(
-        0,
-        Math.min(
-          Number(data[0].target_cents),
-          Number(data[0].current_cents) + amountCents
-        )
+      const { nextCurrentCents, appliedCents } = applyGoalContribution(
+        {
+          currentCents: Number(data[0].current_cents),
+          targetCents: Number(data[0].target_cents),
+        },
+        amountCents
       );
       const updateRes = await this.supabaseAdmin
         .from('lumen_goals')
-        .update({ current_cents: nextCurrent, updated_at: new Date().toISOString() })
+        .update({ current_cents: nextCurrentCents, updated_at: new Date().toISOString() })
         .eq('id', goalId)
         .eq('user_id', userId)
         .select('id');
       throwIfRestError(updateRes.error, 'Erro ao contribuir para a meta');
-      return;
+      return appliedCents;
     }
 
     const data = await this.getUserData(userId);
-    if (!data.goals.some((g) => g.id === goalId)) {
+    const goal = data.goals.find((g) => g.id === goalId);
+    if (!goal) {
       throw new DbHttpError(404, 'Meta não encontrada.');
     }
+    const { nextCurrentCents, appliedCents } = applyGoalContribution(
+      goal,
+      amountCents
+    );
     data.goals = data.goals.map((g) =>
-      g.id === goalId
-        ? { ...g, currentCents: Math.max(0, Math.min(g.targetCents, g.currentCents + amountCents)) }
-        : g
+      g.id === goalId ? { ...g, currentCents: nextCurrentCents } : g
     );
     this.saveLocal();
     await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+    return appliedCents;
   }
 
   async deleteGoal(userId: string, goalId: string): Promise<void> {

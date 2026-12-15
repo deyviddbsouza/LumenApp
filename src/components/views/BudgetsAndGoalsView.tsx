@@ -422,6 +422,14 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                 Math.round((goal.currentCents / Math.max(1, goal.targetCents)) * 100)
               );
               const remainingCents = Math.max(0, goal.targetCents - goal.currentCents);
+              const aporteCents =
+                contributingGoalId === goal.id
+                  ? parseBRLInputToCents(aporteInput)
+                  : null;
+              const aporteExcedeRestante =
+                aporteCents !== null &&
+                aporteCents > remainingCents &&
+                remainingCents > 0;
 
               return (
                 <div
@@ -579,7 +587,11 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                             aria-label="Valor do aporte"
                             aria-invalid={aporteError ? true : undefined}
                             aria-describedby={
-                              aporteError ? `aporte-erro-${goal.id}` : undefined
+                              aporteError
+                                ? `aporte-erro-${goal.id}`
+                                : aporteExcedeRestante
+                                  ? `aporte-aviso-${goal.id}`
+                                  : undefined
                             }
                             autoFocus
                             className="w-full rounded-full border border-[#E2E8F0] bg-white pl-8 pr-2.5 py-2 text-xs font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
@@ -603,7 +615,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           <X className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </form>
-                      {aporteError && (
+                      {aporteError ? (
                         <p
                           id={`aporte-erro-${goal.id}`}
                           role="alert"
@@ -611,7 +623,18 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         >
                           {aporteError}
                         </p>
-                      )}
+                      ) : aporteExcedeRestante ? (
+                        <p
+                          id={`aporte-aviso-${goal.id}`}
+                          className="mt-1.5 text-xs font-medium text-orange-700"
+                        >
+                          Só faltam{' '}
+                          <span className="font-numbers font-semibold">
+                            {mask(formatBRL(remainingCents))}
+                          </span>{' '}
+                          — o aporte será ajustado para esse valor.
+                        </p>
+                      ) : null}
                       </>
                     ) : (
                       <div className="space-y-2">

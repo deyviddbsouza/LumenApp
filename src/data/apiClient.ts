@@ -366,11 +366,23 @@ export const lumenApi = {
     });
   },
 
-  async contributeGoal(id: string, amountCents: number): Promise<void> {
-    await apiRequest(`/api/goals/${encodeURIComponent(id)}/contribute`, {
-      method: 'POST',
-      body: JSON.stringify({ amountCents }),
-    });
+  /**
+   * Retorna o delta realmente aplicado pelo servidor (aporte acima
+   * do que falta é limitado ao restante) para o "Desfazer" reverter
+   * exatamente esse valor. undefined se a resposta não trouxer.
+   */
+  async contributeGoal(
+    id: string,
+    amountCents: number
+  ): Promise<number | undefined> {
+    const res = await apiRequest<{ ok: boolean; appliedCents?: number }>(
+      `/api/goals/${encodeURIComponent(id)}/contribute`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ amountCents }),
+      }
+    );
+    return typeof res?.appliedCents === 'number' ? res.appliedCents : undefined;
   },
 
   async deleteGoal(id: string): Promise<void> {

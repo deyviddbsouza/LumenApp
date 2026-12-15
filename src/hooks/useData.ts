@@ -22,6 +22,7 @@ import {
   renameCategoryInRecords,
 } from '../utils/categories';
 import { formatBRL, getTodayISO } from '../utils/formatters';
+import { applyGoalContribution } from '../utils/planningInsights';
 
 interface UseDataParams {
   showToast: (
@@ -614,31 +615,59 @@ export function useData({
     undoable: boolean
   ): Promise<boolean> => {
     if (guardTempItem(goalId) || !beginInFlight(`goal:${goalId}`)) return false;
+    // Delta previsto localmente: aporte acima do que falta é limitado
+    // ao restante. O servidor devolve o delta realmente aplicado e é
+    // ele que o toast mostra e o "Desfazer" reverte — nunca o valor
+    // digitado (senão desfazer tiraria mais do que entrou).
+    const goalBefore = state.goals.find((g) => g.id === goalId);
+    const predictedAppliedCents = goalBefore
+      ? applyGoalContribution(goalBefore, amountCents).appliedCents
+      : amountCents;
     applyLocal((prev) => ({
       ...prev,
       goals: prev.goals.map((g) =>
         g.id === goalId
           ? {
               ...g,
-              currentCents: Math.max(
-                0,
-                Math.min(g.targetCents, g.currentCents + amountCents)
-              ),
+              currentCents: applyGoalContribution(g, amountCents)
+                .nextCurrentCents,
             }
           : g
       ),
     }));
     try {
-      await lumenApi.contributeGoal(goalId, amountCents);
+      const serverAppliedCents = await lumenApi.contributeGoal(
+        goalId,
+        amountCents
+      );
+      const appliedCents =
+        typeof serverAppliedCents === 'number'
+          ? serverAppliedCents
+          : predictedAppliedCents;
+      if (appliedCents !== predictedAppliedCents) {
+        // Estado local divergia do servidor (ex.: outro aparelho):
+        // resincroniza em vez de exibir um saldo otimista errado.
+        void refreshData(true);
+      }
       if (undoable && amountCents > 0) {
-        showToast(`Aporte de ${formatBRL(amountCents)} registrado`, 'success', {
-          label: 'Desfazer',
-          onClick: () => {
-            void contributeGoal(goalId, -amountCents, false).then((ok) => {
-              if (ok) showToast('Aporte desfeito');
-            });
-          },
-        });
+        if (appliedCents <= 0) {
+          showToast('Meta já atingida — nenhum aporte registrado');
+        } else {
+          const message =
+            appliedCents < amountCents
+              ? `Só faltavam ${formatBRL(appliedCents)} — aporte de ${formatBRL(appliedCents)} registrado`
+              : `Aporte de ${formatBRL(appliedCents)} registrado`;
+          showToast(message, 'success', {
+            label: 'Desfazer',
+            onClick: () => {
+              void contributeGoal(goalId, -appliedCents, false).then(
+                (ok) => {
+                  if (ok) showToast('Aporte desfeito');
+                }
+              );
+            },
+          });
+        }
       }
       return true;
     } catch {

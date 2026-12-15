@@ -180,6 +180,34 @@ export function suggestedContributions(goal: Goal): number[] {
   return [...new Set(values)].sort((a, b) => a - b);
 }
 
+export interface GoalContribution {
+  nextCurrentCents: number;
+  /**
+   * Delta REALMENTE aplicado (com sinal). Aporte maior que o que
+   * falta é limitado ao restante, então appliedCents pode ser menor
+   * que o valor pedido — é este delta que o "Desfazer" deve reverter,
+   * nunca o valor digitado.
+   */
+  appliedCents: number;
+}
+
+/**
+ * Aplica um aporte (positivo) ou sua reversão (negativo) a uma meta.
+ * Positivo nunca passa do alvo (nem reduz uma meta já acima dele);
+ * negativo nunca deixa o saldo abaixo de zero.
+ */
+export function applyGoalContribution(
+  goal: Pick<Goal, 'currentCents' | 'targetCents'>,
+  amountCents: number
+): GoalContribution {
+  const current = goal.currentCents;
+  const nextCurrentCents =
+    amountCents > 0
+      ? Math.min(Math.max(current, goal.targetCents), current + amountCents)
+      : Math.max(0, current + amountCents);
+  return { nextCurrentCents, appliedCents: nextCurrentCents - current };
+}
+
 export type GoalProjectionStatus =
   | 'achieved'
   | 'overdue'

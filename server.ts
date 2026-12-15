@@ -1724,13 +1724,19 @@ export async function createApiApp(): Promise<express.Express> {
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const { amountCents } = req.body ?? {};
       // Negativo é o "Desfazer" de um aporte; o saldo da meta é
-      // clampado entre 0 e o alvo na camada de dados.
+      // clampado entre 0 e o alvo na camada de dados, que devolve o
+      // delta realmente aplicado para o Desfazer reverter exatamente
+      // esse valor (nunca o digitado, que pode passar do que falta).
       if (!isBoundedCents(amountCents) || amountCents === 0) {
         res.status(400).json({ error: 'Valor de aporte inválido.' });
         return;
       }
-      await lumenDb.contributeGoal(req.userId!, req.params.id, amountCents);
-      res.json({ ok: true });
+      const appliedCents = await lumenDb.contributeGoal(
+        req.userId!,
+        req.params.id,
+        amountCents
+      );
+      res.json({ ok: true, appliedCents });
     })
   );
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  applyGoalContribution,
   budgetPace,
   goalProjection,
   sortBudgetsByRisk,
@@ -163,5 +164,55 @@ describe('goalProjection', () => {
     expect(p.status).toBe('noPace');
     expect(p.reachLabel).toBeNull();
     expect(p.requiredMonthlyCents).toBe(Math.ceil(800_000 / 12));
+  });
+});
+
+describe('applyGoalContribution (desfazer do aporte)', () => {
+  test('regressão: faltam R$ 100, aporte de R$ 500 aplica 100 e desfazer volta ao valor anterior', () => {
+    const before = goal({ targetCents: 100_000, currentCents: 90_000 });
+    const applied = applyGoalContribution(before, 50_000);
+    expect(applied.nextCurrentCents).toBe(100_000);
+    expect(applied.appliedCents).toBe(10_000);
+
+    // Desfazer reverte o delta aplicado, não os R$ 500 digitados:
+    // antes do fix a meta caía para R$ 500 (R$ 400 abaixo do original).
+    const undone = applyGoalContribution(
+      { ...before, currentCents: applied.nextCurrentCents },
+      -applied.appliedCents
+    );
+    expect(undone.nextCurrentCents).toBe(before.currentCents);
+    expect(undone.appliedCents).toBe(-10_000);
+  });
+
+  test('aporte dentro do restante aplica inteiro e desfaz inteiro', () => {
+    const before = goal({ targetCents: 100_000, currentCents: 90_000 });
+    const applied = applyGoalContribution(before, 5_000);
+    expect(applied).toEqual({ nextCurrentCents: 95_000, appliedCents: 5_000 });
+    const undone = applyGoalContribution(
+      { ...before, currentCents: applied.nextCurrentCents },
+      -applied.appliedCents
+    );
+    expect(undone.nextCurrentCents).toBe(90_000);
+  });
+
+  test('meta atingida não aplica nada; reversão nunca deixa negativo', () => {
+    const done = goal({ targetCents: 100_000, currentCents: 100_000 });
+    expect(applyGoalContribution(done, 50_000)).toEqual({
+      nextCurrentCents: 100_000,
+      appliedCents: 0,
+    });
+    const low = goal({ targetCents: 100_000, currentCents: 3_000 });
+    expect(applyGoalContribution(low, -50_000)).toEqual({
+      nextCurrentCents: 0,
+      appliedCents: -3_000,
+    });
+  });
+
+  test('meta acima do alvo não é reduzida por aporte positivo', () => {
+    const over = goal({ targetCents: 100_000, currentCents: 110_000 });
+    expect(applyGoalContribution(over, 10_000)).toEqual({
+      nextCurrentCents: 110_000,
+      appliedCents: 0,
+    });
   });
 });
