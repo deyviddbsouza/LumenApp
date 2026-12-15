@@ -26,6 +26,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/views/OverviewView';
+import { ViewSkeleton } from './components/ViewSkeleton';
 import {
   buildReminders,
   DEFAULT_REMINDER_PREFS,
@@ -111,10 +112,14 @@ const ProfileView = lazy(() =>
 
 /** Fallback off-white (restaurando sessão / carregando a tela de login). */
 const authLoadingFallback = (
-  <div className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-[#F7F7F4]">
+  <div
+    aria-busy="true"
+    role="status"
+    className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-[#F7F7F4]"
+  >
     <svg
       viewBox="0 0 28 28"
-      className="h-12 w-12 text-amber-500 animate-pulse"
+      className="h-12 w-12 text-amber-500 motion-safe:animate-pulse"
       fill="none"
       aria-hidden="true"
     >
@@ -513,17 +518,8 @@ export default function App() {
           )}
 
           {loadingData ? (
-            <div className="space-y-4" role="status" aria-label="Carregando seus dados">
-              <div className="h-44 rounded-3xl bg-white shadow-sm animate-pulse" />
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-                {[0, 1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-24 sm:h-28 rounded-3xl bg-white shadow-sm animate-pulse"
-                  />
-                ))}
-              </div>
-            </div>
+            // Esqueleto fiel à aba ativa (na principal, o do dashboard).
+            <ViewSkeleton section={activeSection} />
           ) : (
             // Um boundary por aba (key = seção): erro numa tela não
             // derruba a navegação, e trocar de aba reseta o fallback.
@@ -532,7 +528,9 @@ export default function App() {
               label={`tela ${activeSection}`}
               onSecondaryAction={() => setActiveSection('overview')}
             >
-            <Suspense fallback={<div className="h-44 rounded-3xl bg-white shadow-sm animate-pulse" />}>
+            {/* Chunk lazy da aba baixando: esqueleto no layout dela,
+                nunca tela em branco nem bloco genérico. */}
+            <Suspense fallback={<ViewSkeleton section={activeSection} />}>
             <div key={activeSection} className="animate-view-in">
               {activeSection === 'overview' && (
                 <OverviewView
