@@ -309,6 +309,14 @@ export const lumenApi = {
     });
   },
 
+  /** Desfaz o soft delete: restaura a transação com o mesmo id. */
+  async restoreTransaction(id: string): Promise<Transaction> {
+    return apiRequest<Transaction>(
+      `/api/transactions/${encodeURIComponent(id)}/restore`,
+      { method: 'POST' }
+    );
+  },
+
   async saveSubscription(input: Omit<Subscription, 'id'>, existingId?: string): Promise<Subscription> {
     if (existingId) {
       return apiRequest<Subscription>(`/api/subscriptions/${encodeURIComponent(existingId)}`, {

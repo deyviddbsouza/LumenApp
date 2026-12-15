@@ -233,9 +233,10 @@ export function useData({
 
   /**
    * Exclui um lançamento direto (sem confirmação) e oferece Desfazer no
-   * toast por ~6s: restaura recriando com os mesmos dados. O Desfazer
-   * espera a exclusão terminar — se ela falhar, o lançamento continua no
-   * servidor e nada é recriado (sem duplicar).
+   * toast por ~6s. A exclusão é soft delete no servidor e o Desfazer
+   * restaura o MESMO id (vínculos como parcelas seguem válidos). O
+   * Desfazer espera a exclusão terminar — se ela falhar, o lançamento
+   * continua visível no servidor e nada é restaurado (sem duplicar).
    */
   const deleteTransactionWithUndo = (txId: string) => {
     if (guardTempItem(txId) || !beginInFlight(`delete-tx:${txId}`)) return;
@@ -244,7 +245,6 @@ export function useData({
       endInFlight(`delete-tx:${txId}`);
       return;
     }
-    const { id: _removedId, ...txInput } = tx;
     applyLocal((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((t) => t.id !== txId),
@@ -265,25 +265,25 @@ export function useData({
 
     const restore = async () => {
       await deletion;
-      if (!deleted) return; // exclusão falhou: original segue no servidor
-      const tempId = makeTempId();
-      applyLocal((prev) => ({
-        ...prev,
-        transactions: [{ ...txInput, id: tempId }, ...prev.transactions],
-      }));
+      if (!deleted) return; // exclusão falhou: original segue visível
+      applyLocal((prev) =>
+        prev.transactions.some((t) => t.id === txId)
+          ? prev
+          : { ...prev, transactions: [tx, ...prev.transactions] }
+      );
       try {
-        const saved = await lumenApi.saveTransaction(txInput);
+        const saved = await lumenApi.restoreTransaction(txId);
         applyLocal((prev) => ({
           ...prev,
           transactions: prev.transactions.map((t) =>
-            t.id === tempId ? saved : t
+            t.id === txId ? saved : t
           ),
         }));
         showToast('Transação restaurada');
       } catch {
         applyLocal((prev) => ({
           ...prev,
-          transactions: prev.transactions.filter((t) => t.id !== tempId),
+          transactions: prev.transactions.filter((t) => t.id !== txId),
         }));
         showToast(
           'Não foi possível restaurar a transação. Confira a lista e recrie se precisar.',

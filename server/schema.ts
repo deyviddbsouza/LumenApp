@@ -105,6 +105,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
     installment_current INTEGER,
     installment_total INTEGER,
     notes TEXT,
+    deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );`,
@@ -115,6 +116,9 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS installment_total INTEGER;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS notes TEXT;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  // Soft delete: excluir marca deleted_at; o Desfazer limpa e restaura o
+  // mesmo id. Purge oportunista apaga de vez após a retenção (30 dias).
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;`,
 
   `CREATE TABLE IF NOT EXISTS public.lumen_subscriptions (
     id TEXT PRIMARY KEY,
@@ -238,6 +242,9 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_lumen_accounts_user ON public.lumen_accounts(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_cards_user ON public.lumen_credit_cards(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_tx_user_date ON public.lumen_transactions(user_id, date);`,
+  // Índice parcial só das linhas excluídas: purge por usuário/prazo sem
+  // pesar nas consultas normais (que filtram deleted_at IS NULL).
+  `CREATE INDEX IF NOT EXISTS idx_lumen_tx_deleted_at ON public.lumen_transactions(user_id, deleted_at) WHERE deleted_at IS NOT NULL;`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_subs_user ON public.lumen_subscriptions(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_budgets_user ON public.lumen_budgets(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_goals_user ON public.lumen_goals(user_id);`,

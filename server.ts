@@ -1537,6 +1537,20 @@ export async function createApiApp(): Promise<express.Express> {
     })
   );
 
+  // Desfazer exclusão: limpa o soft delete e devolve a transação com o
+  // mesmo id (404 se não existe ou é de outro usuário).
+  app.post(
+    '/api/transactions/:id/restore',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const restored = await lumenDb.restoreTransaction(
+        req.userId!,
+        req.params.id
+      );
+      res.json(restored);
+    })
+  );
+
   /* ---------------- SUBSCRIPTIONS CRUD ---------------- */
   async function parseSubscriptionInput(
     userId: string,

@@ -29,6 +29,13 @@ import {
   type CategoryUsage,
 } from '../src/utils/categories.ts';
 import { applyGoalContribution } from '../src/utils/planningInsights.ts';
+import {
+  purgeExpiredInList,
+  restoreInList,
+  softDeleteCutoffISO,
+  softDeleteInList,
+  visibleTransactions,
+} from '../src/utils/softDelete.ts';
 
 export interface UserProfile {
   id: string;
@@ -244,6 +251,35 @@ export function createEmptyUserData(): UserFinancialData {
   };
 }
 
+/** Colunas de transação devolvidas ao cliente (sem deleted_at). */
+const TRANSACTION_COLUMNS =
+  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes';
+
+function mapRowToTransaction(r: Record<string, unknown>): Transaction {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    amountCents: Number(r.amount_cents),
+    type: r.type as Transaction['type'],
+    category: String(r.category),
+    accountId: String(r.account_id),
+    targetAccountId: r.target_account_id ? String(r.target_account_id) : undefined,
+    cardId: r.card_id ? String(r.card_id) : undefined,
+    date: String(r.date),
+    status: r.status as Transaction['status'],
+    isRecurring: Boolean(r.is_recurring),
+    installmentCurrent:
+      r.installment_current !== null && r.installment_current !== undefined
+        ? Number(r.installment_current)
+        : undefined,
+    installmentTotal:
+      r.installment_total !== null && r.installment_total !== undefined
+        ? Number(r.installment_total)
+        : undefined,
+    notes: r.notes ? String(r.notes) : undefined,
+  };
+}
+
 function mapRowToCategory(r: Record<string, unknown>): CustomCategory {
   return {
     id: String(r.id),
@@ -421,6 +457,8 @@ class LumenDatabase {
   private localCache: LocalDatabaseFile | null = null;
   private userSessions = new Map<string, UserSupabaseSession>();
   private sessionVersions = new Map<string, number>();
+  /** Último purge de soft-deleted por usuário (oportunista, sem cron). */
+  private lastPurgeByUser = new Map<string, number>();
 
   async init(): Promise<void> {
     const cfg = getSupabaseRuntimeConfig();
@@ -977,6 +1015,9 @@ class LumenDatabase {
           installment_current: t.installmentCurrent ?? null,
           installment_total: t.installmentTotal ?? null,
           notes: t.notes ?? null,
+          // Propaga o soft delete: sem isto o sync ressuscitaria o
+          // lançamento excluído no Supabase.
+          deleted_at: t.deletedAt ?? null,
           updated_at: nowIso,
         }))
       );
@@ -1162,8 +1203,8 @@ class LumenDatabase {
           for (const tx of d.transactions) {
             await client.query(
               `INSERT INTO public.lumen_transactions
-                (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())
+                (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, deleted_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW())
                ON CONFLICT (id) DO UPDATE SET
                  title = EXCLUDED.title,
                  amount_cents = EXCLUDED.amount_cents,
@@ -1178,6 +1219,7 @@ class LumenDatabase {
                  installment_current = EXCLUDED.installment_current,
                  installment_total = EXCLUDED.installment_total,
                  notes = EXCLUDED.notes,
+                 deleted_at = EXCLUDED.deleted_at,
                  updated_at = NOW()`,
               [
                 tx.id,
@@ -1195,6 +1237,7 @@ class LumenDatabase {
                 tx.installmentCurrent ?? null,
                 tx.installmentTotal ?? null,
                 tx.notes ?? null,
+                tx.deletedAt ?? null,
               ]
             );
             syncedRecords += 1;
@@ -1324,7 +1367,9 @@ class LumenDatabase {
     if (!rlsClient) return 0;
     const user = await this.findUserById(userId);
     if (!user) return 0;
-    const data = await this.getUserData(userId);
+    // Raw (inclui soft-deleted) para o sync propagar deleted_at em vez
+    // de deixar a cópia do Supabase visível de novo.
+    const data = this.getLocalData(userId);
     return this.syncUserViaRestClient(rlsClient, user, data);
   }
 
@@ -1971,8 +2016,73 @@ class LumenDatabase {
     this.saveLocal();
   }
 
+  /**
+   * Dados locais crus do usuário (referência ao armazenamento), incluindo
+   * transações soft-deleted. Uso interno das mutações do modo local;
+   * quem lê para exibir usa getUserData, que filtra os excluídos.
+   */
+  private getLocalData(userId: string): UserFinancialData {
+    const db = this.loadLocal();
+    if (!db.dataByUser[userId]) {
+      db.dataByUser[userId] = createEmptyUserData();
+      this.saveLocal();
+    }
+    // Arquivo local antigo pode não ter o campo de categorias.
+    if (!Array.isArray(db.dataByUser[userId].categories)) {
+      db.dataByUser[userId].categories = [];
+    }
+    return db.dataByUser[userId];
+  }
+
+  /**
+   * Purge oportunista: apaga de vez transações soft-deleted além da
+   * retenção (30 dias). Chamado ao listar, no máximo 1×/hora por usuário
+   * nesta instância — sem cron. Falha de purge nunca quebra a listagem.
+   */
+  async purgeExpiredDeletedTransactions(userId: string): Promise<number> {
+    const now = Date.now();
+    const last = this.lastPurgeByUser.get(userId) ?? 0;
+    if (now - last < 60 * 60 * 1000) return 0;
+    this.lastPurgeByUser.set(userId, now);
+    const cutoff = softDeleteCutoffISO(new Date(now));
+    try {
+      if (this.isPostgresActive() && this.pool) {
+        const res = await this.pool.query(
+          `DELETE FROM public.lumen_transactions
+           WHERE user_id = $1 AND deleted_at IS NOT NULL AND deleted_at < $2`,
+          [userId, cutoff]
+        );
+        return res.rowCount ?? 0;
+      }
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const { data, error } = await this.supabaseAdmin
+          .from('lumen_transactions')
+          .delete()
+          .eq('user_id', userId)
+          .not('deleted_at', 'is', null)
+          .lt('deleted_at', cutoff)
+          .select('id');
+        throwIfRestError(error, 'Erro no purge de transações excluídas');
+        return data?.length ?? 0;
+      }
+      const data = this.getLocalData(userId);
+      const { transactions, purged } = purgeExpiredInList(data.transactions, cutoff);
+      if (purged > 0) {
+        data.transactions = transactions;
+        this.saveLocal();
+      }
+      return purged;
+    } catch (err) {
+      // Ex.: coluna deleted_at ainda não migrada no REST — a listagem
+      // segue; o próximo ciclo tenta de novo.
+      console.error('Purge de transações excluídas falhou:', err);
+      return 0;
+    }
+  }
+
   /* ---------------- USER FINANCIAL DATA (ISOLATED BY userId) ---------------- */
   async getUserData(userId: string): Promise<UserFinancialData> {
+    await this.purgeExpiredDeletedTransactions(userId);
     if (this.isPostgresActive() && this.pool) {
       const [accRes, cardRes, txRes, subRes, budRes, goalRes, catRes] = await Promise.all([
         this.pool.query(
@@ -1986,8 +2096,10 @@ class LumenDatabase {
           [userId]
         ),
         this.pool.query(
-          `SELECT id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes
-           FROM public.lumen_transactions WHERE user_id = $1 ORDER BY date DESC, created_at DESC`,
+          `SELECT ${TRANSACTION_COLUMNS}
+           FROM public.lumen_transactions
+           WHERE user_id = $1 AND deleted_at IS NULL
+           ORDER BY date DESC, created_at DESC`,
           [userId]
         ),
         this.pool.query(
@@ -2031,24 +2143,7 @@ class LumenDatabase {
           dueDay: Number(r.due_day),
           network: r.network,
         })),
-        transactions: txRes.rows.map((r) => ({
-          id: String(r.id),
-          title: String(r.title),
-          amountCents: Number(r.amount_cents),
-          type: r.type,
-          category: String(r.category),
-          accountId: String(r.account_id),
-          targetAccountId: r.target_account_id ? String(r.target_account_id) : undefined,
-          cardId: r.card_id ? String(r.card_id) : undefined,
-          date: String(r.date),
-          status: r.status,
-          isRecurring: Boolean(r.is_recurring),
-          installmentCurrent:
-            r.installment_current !== null ? Number(r.installment_current) : undefined,
-          installmentTotal:
-            r.installment_total !== null ? Number(r.installment_total) : undefined,
-          notes: r.notes ? String(r.notes) : undefined,
-        })),
+        transactions: txRes.rows.map(mapRowToTransaction),
         subscriptions: subRes.rows.map((r) => ({
           id: String(r.id),
           name: String(r.name),
@@ -2085,15 +2180,21 @@ class LumenDatabase {
         table: string,
         columns: string,
         orderColumn: string,
-        ascending: boolean
+        ascending: boolean,
+        onlyVisibleTransactions = false
       ): Promise<Array<Record<string, unknown>>> => {
         const pageSize = 1000;
         const rows: Array<Record<string, unknown>> = [];
         for (let from = 0; ; from += pageSize) {
-          const { data, error } = await admin
+          let query = admin
             .from(table)
             .select(columns)
-            .eq('user_id', userId)
+            .eq('user_id', userId);
+          if (onlyVisibleTransactions) {
+            // Soft delete: excluídos não aparecem em lista/saldo/fatura.
+            query = query.is('deleted_at', null);
+          }
+          const { data, error } = await query
             .order(orderColumn, { ascending })
             .order('id', { ascending: true })
             .range(from, from + pageSize - 1);
@@ -2128,6 +2229,32 @@ class LumenDatabase {
         }
       };
 
+      // Transações: só visíveis (deleted_at IS NULL). Se a migração 003
+      // ainda não foi aplicada, a coluna não existe e o filtro falha —
+      // nesse caso lista sem filtro (nenhum soft-deleted pode existir
+      // ainda) em vez de derrubar o carregamento inteiro.
+      const fetchTransactions = async (): Promise<
+        Array<Record<string, unknown>>
+      > => {
+        try {
+          return await fetchAll(
+            'lumen_transactions',
+            TRANSACTION_COLUMNS,
+            'date',
+            false,
+            true
+          );
+        } catch (err) {
+          if (
+            err instanceof DbHttpError &&
+            (err.code === '42703' || err.code === 'PGRST204')
+          ) {
+            return fetchAll('lumen_transactions', TRANSACTION_COLUMNS, 'date', false);
+          }
+          throw err;
+        }
+      };
+
       const [accRows, cardRows, txRows, subRows, budRows, goalRows, catRows] =
         await Promise.all([
           fetchAll(
@@ -2142,12 +2269,7 @@ class LumenDatabase {
             'created_at',
             true
           ),
-          fetchAll(
-            'lumen_transactions',
-            'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes',
-            'date',
-            false
-          ),
+          fetchTransactions(),
           fetchAll(
             'lumen_subscriptions',
             'id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status',
@@ -2188,28 +2310,7 @@ class LumenDatabase {
           dueDay: Number(r.due_day),
           network: r.network as CreditCard['network'],
         })),
-        transactions: txRows.map((r) => ({
-          id: String(r.id),
-          title: String(r.title),
-          amountCents: Number(r.amount_cents),
-          type: r.type as Transaction['type'],
-          category: String(r.category),
-          accountId: String(r.account_id),
-          targetAccountId: r.target_account_id ? String(r.target_account_id) : undefined,
-          cardId: r.card_id ? String(r.card_id) : undefined,
-          date: String(r.date),
-          status: r.status as Transaction['status'],
-          isRecurring: Boolean(r.is_recurring),
-          installmentCurrent:
-            r.installment_current !== null && r.installment_current !== undefined
-              ? Number(r.installment_current)
-              : undefined,
-          installmentTotal:
-            r.installment_total !== null && r.installment_total !== undefined
-              ? Number(r.installment_total)
-              : undefined,
-          notes: r.notes ? String(r.notes) : undefined,
-        })),
+        transactions: txRows.map(mapRowToTransaction),
         subscriptions: subRows.map((r) => ({
           id: String(r.id),
           name: String(r.name),
@@ -2238,16 +2339,10 @@ class LumenDatabase {
       };
     }
 
-    const db = this.loadLocal();
-    if (!db.dataByUser[userId]) {
-      db.dataByUser[userId] = createEmptyUserData();
-      this.saveLocal();
-    }
-    // Arquivo local antigo pode não ter o campo de categorias.
-    if (!Array.isArray(db.dataByUser[userId].categories)) {
-      db.dataByUser[userId].categories = [];
-    }
-    return db.dataByUser[userId];
+    // Local: devolve cópia sem os soft-deleted (o armazenamento cru,
+    // com deletedAt, fica em getLocalData para as mutações internas).
+    const raw = this.getLocalData(userId);
+    return { ...raw, transactions: visibleTransactions(raw.transactions) };
   }
 
   /* ---------------- ACCOUNTS ---------------- */
@@ -2324,7 +2419,7 @@ class LumenDatabase {
       return account;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     if (isEdit) {
       if (!data.accounts.some((a) => a.id === account.id)) {
         throw new DbHttpError(404, 'Conta não encontrada.');
@@ -2338,6 +2433,8 @@ class LumenDatabase {
     return account;
   }
 
+  // Excluir conta apaga de vez os lançamentos vinculados (inclusive
+  // soft-deleted): sem a conta, restaurar não faria sentido.
   async deleteAccount(userId: string, accountId: string): Promise<void> {
     assertSafeId(accountId, 'Conta');
     if (this.isPostgresActive() && this.pool) {
@@ -2389,7 +2486,7 @@ class LumenDatabase {
       return;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     data.accounts = data.accounts.filter((a) => a.id !== accountId);
     data.transactions = data.transactions.filter(
       (t) => t.accountId !== accountId && t.targetAccountId !== accountId
@@ -2485,7 +2582,7 @@ class LumenDatabase {
       return card;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     if (isEdit) {
       if (!data.cards.some((c) => c.id === card.id)) {
         throw new DbHttpError(404, 'Cartão não encontrado.');
@@ -2499,6 +2596,8 @@ class LumenDatabase {
     return card;
   }
 
+  // Idem conta: excluir cartão apaga de vez os lançamentos dele,
+  // inclusive soft-deleted.
   async deleteCard(userId: string, cardId: string): Promise<void> {
     assertSafeId(cardId, 'Cartão');
     if (this.isPostgresActive() && this.pool) {
@@ -2549,7 +2648,7 @@ class LumenDatabase {
       return;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     data.cards = data.cards.filter((c) => c.id !== cardId);
     data.transactions = data.transactions.filter((t) => t.cardId !== cardId);
     data.subscriptions = data.subscriptions.map((s) =>
@@ -2610,7 +2709,7 @@ class LumenDatabase {
           `UPDATE public.lumen_transactions
            SET status = 'paid', updated_at = NOW()
            WHERE user_id = $1 AND card_id = $2 AND type = 'expense'
-             AND status = 'pending' AND date <= $3
+             AND status = 'pending' AND date <= $3 AND deleted_at IS NULL
            RETURNING amount_cents`,
           [userId, cardId, todayISO]
         );
@@ -2692,6 +2791,7 @@ class LumenDatabase {
         .eq('card_id', cardId)
         .eq('type', 'expense')
         .eq('status', 'pending')
+        .is('deleted_at', null)
         .lte('date', todayISO)
         .select('id, amount_cents');
       throwIfRestError(transitioned.error, 'Erro ao baixar fatura');
@@ -2744,7 +2844,7 @@ class LumenDatabase {
       return paymentTx;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     const card = data.cards.find((c) => c.id === cardId);
     if (!card) throw new DbHttpError(404, 'Cartão não encontrado.');
     if (!data.accounts.some((a) => a.id === accountId)) {
@@ -2752,6 +2852,7 @@ class LumenDatabase {
     }
     const due = data.transactions.filter(
       (t) =>
+        !t.deletedAt &&
         t.cardId === cardId &&
         t.type === 'expense' &&
         t.status === 'pending' &&
@@ -2810,7 +2911,7 @@ class LumenDatabase {
            SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
                target_account_id = $6, card_id = $7, date = $8, status = $9,
                is_recurring = $10, installment_current = $11, installment_total = $12, notes = $13, updated_at = NOW()
-           WHERE id = $14 AND user_id = $15`,
+           WHERE id = $14 AND user_id = $15 AND deleted_at IS NULL`,
           [
             tx.title,
             tx.amountCents,
@@ -2867,6 +2968,7 @@ class LumenDatabase {
           .update(payload)
           .eq('id', tx.id)
           .eq('user_id', userId)
+          .is('deleted_at', null)
           .select('id');
         throwIfRestError(error, 'Erro ao atualizar transação');
         if (!data || data.length === 0) {
@@ -2881,9 +2983,9 @@ class LumenDatabase {
       return tx;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     if (isEdit) {
-      if (!data.transactions.some((t) => t.id === tx.id)) {
+      if (!data.transactions.some((t) => t.id === tx.id && !t.deletedAt)) {
         throw new DbHttpError(404, 'Transação não encontrada.');
       }
       data.transactions = data.transactions.map((t) => (t.id === tx.id ? tx : t));
@@ -2946,7 +3048,7 @@ class LumenDatabase {
       return txs;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     data.transactions = [...txs, ...data.transactions];
     this.saveLocal();
     await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
@@ -2958,7 +3060,7 @@ class LumenDatabase {
       const res = await this.pool.query(
         `UPDATE public.lumen_transactions
          SET status = CASE WHEN status = 'paid' THEN 'pending' ELSE 'paid' END, updated_at = NOW()
-         WHERE id = $1 AND user_id = $2`,
+         WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
         [txId, userId]
       );
       if ((res.rowCount ?? 0) === 0) {
@@ -2973,6 +3075,7 @@ class LumenDatabase {
         .select('status')
         .eq('id', txId)
         .eq('user_id', userId)
+        .is('deleted_at', null)
         .limit(1);
       throwIfRestError(error, 'Erro ao buscar transação');
       if (!data || data.length === 0) {
@@ -2984,14 +3087,15 @@ class LumenDatabase {
         .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq('id', txId)
         .eq('user_id', userId)
+        .is('deleted_at', null)
         .eq('status', data[0].status)
         .select('id');
       throwIfRestError(updateRes.error, 'Erro ao alternar status da transação');
       return;
     }
 
-    const data = await this.getUserData(userId);
-    if (!data.transactions.some((t) => t.id === txId)) {
+    const data = this.getLocalData(userId);
+    if (!data.transactions.some((t) => t.id === txId && !t.deletedAt)) {
       throw new DbHttpError(404, 'Transação não encontrada.');
     }
     data.transactions = data.transactions.map((t) =>
@@ -3003,33 +3107,108 @@ class LumenDatabase {
     await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
   }
 
+  /**
+   * Soft delete: marca deleted_at em vez de apagar, para o Desfazer
+   * restaurar o mesmo id. Idempotente — excluir de novo mantém o
+   * deleted_at original (não estende a retenção) e id inexistente ou de
+   * outro dono é no-op silencioso, como o DELETE antigo. O purge apaga
+   * de vez após 30 dias; limpar dados/excluir conta ou cartão apaga de
+   * verdade na hora, inclusive soft-deleted.
+   */
   async deleteTransaction(userId: string, txId: string): Promise<void> {
     if (this.isPostgresActive() && this.pool) {
       await this.pool.query(
-        `DELETE FROM public.lumen_transactions WHERE id = $1 AND user_id = $2`,
+        `UPDATE public.lumen_transactions
+         SET deleted_at = NOW(), updated_at = NOW()
+         WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
         [txId, userId]
       );
       return;
     }
 
     if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const nowIso = new Date().toISOString();
       const { error } = await this.supabaseAdmin
         .from('lumen_transactions')
-        .delete()
+        .update({ deleted_at: nowIso, updated_at: nowIso })
         .eq('id', txId)
-        .eq('user_id', userId);
+        .eq('user_id', userId)
+        .is('deleted_at', null);
       throwIfRestError(error, 'Erro ao excluir transação');
       return;
     }
 
-    const data = await this.getUserData(userId);
-    data.transactions = data.transactions.filter((t) => t.id !== txId);
+    const data = this.getLocalData(userId);
+    const { transactions, changed } = softDeleteInList(data.transactions, txId);
+    if (changed) {
+      data.transactions = transactions;
+      this.saveLocal();
+    }
+
+    const rls = await this.getUserRlsClient(userId);
+    if (rls) {
+      const nowIso = new Date().toISOString();
+      await rls
+        .from('lumen_transactions')
+        .update({ deleted_at: nowIso, updated_at: nowIso })
+        .eq('id', txId)
+        .eq('user_id', userId)
+        .is('deleted_at', null);
+    }
+  }
+
+  /**
+   * Desfaz o soft delete limpando deleted_at — mesmo id, mesmos
+   * vínculos. Só o dono restaura: id inexistente ou de outro usuário
+   * responde 404. Restaurar algo já visível é idempotente (devolve a
+   * transação como está).
+   */
+  async restoreTransaction(userId: string, txId: string): Promise<Transaction> {
+    if (this.isPostgresActive() && this.pool) {
+      const res = await this.pool.query(
+        `UPDATE public.lumen_transactions
+         SET deleted_at = NULL, updated_at = NOW()
+         WHERE id = $1 AND user_id = $2
+         RETURNING ${TRANSACTION_COLUMNS}`,
+        [txId, userId]
+      );
+      if (res.rows.length === 0) {
+        throw new DbHttpError(404, 'Transação não encontrada.');
+      }
+      return mapRowToTransaction(res.rows[0]);
+    }
+
+    if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+      const { data, error } = await this.supabaseAdmin
+        .from('lumen_transactions')
+        .update({ deleted_at: null, updated_at: new Date().toISOString() })
+        .eq('id', txId)
+        .eq('user_id', userId)
+        .select(TRANSACTION_COLUMNS);
+      throwIfRestError(error, 'Erro ao restaurar transação');
+      if (!data || data.length === 0) {
+        throw new DbHttpError(404, 'Transação não encontrada.');
+      }
+      return mapRowToTransaction(data[0] as Record<string, unknown>);
+    }
+
+    const data = this.getLocalData(userId);
+    const { transactions, restored } = restoreInList(data.transactions, txId);
+    if (!restored) {
+      throw new DbHttpError(404, 'Transação não encontrada.');
+    }
+    data.transactions = transactions;
     this.saveLocal();
 
     const rls = await this.getUserRlsClient(userId);
     if (rls) {
-      await rls.from('lumen_transactions').delete().eq('id', txId).eq('user_id', userId);
+      await rls
+        .from('lumen_transactions')
+        .update({ deleted_at: null, updated_at: new Date().toISOString() })
+        .eq('id', txId)
+        .eq('user_id', userId);
     }
+    return restored;
   }
 
   /* ---------------- SUBSCRIPTIONS ---------------- */
@@ -3117,7 +3296,7 @@ class LumenDatabase {
       return sub;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     if (isEdit) {
       if (!data.subscriptions.some((s) => s.id === sub.id)) {
         throw new DbHttpError(404, 'Assinatura não encontrada.');
@@ -3168,7 +3347,7 @@ class LumenDatabase {
       return;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     if (!data.subscriptions.some((s) => s.id === subId)) {
       throw new DbHttpError(404, 'Assinatura não encontrada.');
     }
@@ -3200,7 +3379,7 @@ class LumenDatabase {
       return;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     data.subscriptions = data.subscriptions.filter((s) => s.id !== subId);
     this.saveLocal();
 
@@ -3262,7 +3441,7 @@ class LumenDatabase {
       return budget;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     if (isEdit) {
       if (!data.budgets.some((b) => b.id === budget.id)) {
         throw new DbHttpError(404, 'Planejamento não encontrado.');
@@ -3295,7 +3474,7 @@ class LumenDatabase {
       return;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     data.budgets = data.budgets.filter((b) => b.id !== budgetId);
     this.saveLocal();
 
@@ -3375,7 +3554,7 @@ class LumenDatabase {
       return goal;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     if (isEdit) {
       if (!data.goals.some((g) => g.id === goal.id)) {
         throw new DbHttpError(404, 'Meta não encontrada.');
@@ -3454,7 +3633,7 @@ class LumenDatabase {
       return appliedCents;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     const goal = data.goals.find((g) => g.id === goalId);
     if (!goal) {
       throw new DbHttpError(404, 'Meta não encontrada.');
@@ -3490,7 +3669,7 @@ class LumenDatabase {
       return;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     data.goals = data.goals.filter((g) => g.id !== goalId);
     this.saveLocal();
 
@@ -3561,7 +3740,7 @@ class LumenDatabase {
       return category;
     }
 
-    const data = await this.getUserData(userId);
+    const data = this.getLocalData(userId);
     data.categories = [...(data.categories ?? []), category];
     this.saveLocal();
     await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
@@ -3695,13 +3874,20 @@ class LumenDatabase {
       return updated;
     }
 
+    // Local cru (inclui soft-deleted): renomear alcança também os
+    // excluídos, para um eventual restaurar voltar com a categoria nova
+    // — mesmo comportamento dos UPDATEs sem filtro de deleted_at no
+    // Postgres/REST acima.
+    const raw = this.getLocalData(userId);
     const renamedData = renamed
-      ? renameCategoryInRecords(data, current.name, updated.name)
-      : data;
-    data.transactions = renamedData.transactions;
-    data.subscriptions = renamedData.subscriptions;
-    data.budgets = renamedData.budgets;
-    data.categories = existing.map((c) => (c.id === categoryId ? updated : c));
+      ? renameCategoryInRecords(raw, current.name, updated.name)
+      : raw;
+    raw.transactions = renamedData.transactions;
+    raw.subscriptions = renamedData.subscriptions;
+    raw.budgets = renamedData.budgets;
+    raw.categories = (raw.categories ?? []).map((c) =>
+      c.id === categoryId ? updated : c
+    );
     this.saveLocal();
     await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
     return updated;
@@ -3798,16 +3984,22 @@ class LumenDatabase {
       return usage;
     }
 
-    const moved = moveCategoryRecordsToFallback(data, current.name);
-    data.transactions = moved.transactions;
-    data.subscriptions = moved.subscriptions;
-    data.budgets = moved.budgets;
-    data.categories = existing.filter((c) => c.id !== categoryId);
+    // Local cru: mover para a categoria reserva alcança também os
+    // soft-deleted (idem Postgres/REST), mas a contagem de uso acima é
+    // só dos visíveis.
+    const raw = this.getLocalData(userId);
+    const moved = moveCategoryRecordsToFallback(raw, current.name);
+    raw.transactions = moved.transactions;
+    raw.subscriptions = moved.subscriptions;
+    raw.budgets = moved.budgets;
+    raw.categories = (raw.categories ?? []).filter((c) => c.id !== categoryId);
     this.saveLocal();
     await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
     return usage;
   }
 
+  // "Limpar meus dados" apaga tudo de verdade, inclusive soft-deleted
+  // (DELETE sem filtro de deleted_at nos três modos).
   async clearUserData(userId: string): Promise<void> {
     if (this.isPostgresActive() && this.pool) {
       const client = await this.pool.connect();

@@ -54,6 +54,13 @@ export interface Transaction {
   installmentCurrent?: number;
   installmentTotal?: number;
   notes?: string;
+  /**
+   * Soft delete (só no servidor/armazenamento local): lançamento com
+   * deletedAt não aparece em nenhuma lista/saldo e é apagado de vez
+   * após a retenção. A API nunca devolve lançamentos excluídos, então
+   * no cliente este campo está sempre ausente.
+   */
+  deletedAt?: string;
 }
 
 export interface Subscription {
