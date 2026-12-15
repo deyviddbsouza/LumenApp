@@ -412,7 +412,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         <div className="relative flex-1">
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-numbers font-semibold text-[#475569]"
+                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#475569]"
                           >
                             R$
                           </span>
@@ -465,7 +465,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               type="button"
                               disabled={remainingCents === 0}
                               onClick={() => onContributeGoal(goal.id, cents)}
-                              className="min-h-[40px] rounded-full border border-[#E2E8F0] bg-white hover:border-amber-400 disabled:opacity-40 px-1 py-1.5 text-[11px] font-numbers font-semibold text-[#1E293B] cursor-pointer"
+                              className="min-h-[40px] rounded-full border border-[#E2E8F0] bg-white hover:border-amber-400 disabled:opacity-40 px-1 py-1.5 text-xs font-numbers font-semibold whitespace-nowrap text-[#1E293B] cursor-pointer"
                             >
                               +{formatBRL(cents)}
                             </button>

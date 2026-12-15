@@ -193,7 +193,7 @@ export const LumenOrb: React.FC<LumenOrbProps> = ({
           aria-label={`Núcleo Lumen: ${statusLabel}, autonomia de ${runwayMonths.toFixed(1)} meses`}
         />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-[11px] font-semibold tracking-wide text-[#0F172A] bg-white/85 px-2.5 py-0.5 rounded shadow-2xs">
+          <span className="text-xs font-semibold tracking-wide text-[#0F172A] bg-white/85 px-2.5 py-0.5 rounded shadow-2xs">
             <span className="font-numbers">{runwayMonths.toFixed(1)}</span> meses
           </span>
         </div>

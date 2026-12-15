@@ -347,7 +347,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                       <p className="text-sm font-medium text-[#0F172A] truncate">
                         {row.entry.title}
                         {row.duplicate && (
-                          <span className="ml-2 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold text-[#475569]">
+                          <span className="ml-2 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-xs font-semibold text-[#475569]">
                             já existe
                           </span>
                         )}

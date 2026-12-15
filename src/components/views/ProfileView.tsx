@@ -616,7 +616,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const menuGroup = (title: string, items: React.ReactNode) => (
     <div>
-      <h3 className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+      <h3 className="px-1 pb-1.5 text-xs font-bold uppercase tracking-wider text-[#475569]">
         {title}
       </h3>
       <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 divide-y divide-[#F1F5F9] overflow-hidden">
@@ -641,7 +641,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               {user.name}
             </h2>
             <p className="text-sm text-[#64748B] truncate">{user.email}</p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
               <UserCheck className="h-3 w-3" aria-hidden="true" />
               Conta privada ativa
             </span>
@@ -673,7 +673,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           {/* Cor do avatar */}
           <div className="flex flex-wrap justify-center items-center gap-2 pt-1">
-            <span className="text-[11px] text-[#475569] mr-1">Cor do perfil:</span>
+            <span className="text-xs text-[#475569] mr-1">Cor do perfil:</span>
             {AVATAR_SWATCHES.map((sw) => {
               const selected = user.avatarColor === sw.color;
               return (
@@ -706,19 +706,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <span className="font-numbers text-base font-bold text-[#0F172A] block">
                 {state.accounts.length}
               </span>
-              <span className="text-[10px] text-[#475569]">Contas</span>
+              <span className="text-xs text-[#475569]">Contas</span>
             </div>
             <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
               <span className="font-numbers text-base font-bold text-[#0F172A] block">
                 {state.cards.length}
               </span>
-              <span className="text-[10px] text-[#475569]">Cartões</span>
+              <span className="text-xs text-[#475569]">Cartões</span>
             </div>
             <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
               <span className="font-numbers text-base font-bold text-[#0F172A] block">
                 {state.transactions.length}
               </span>
-              <span className="text-[10px] text-[#475569]">Registros</span>
+              <span className="text-xs text-[#475569]">Registros</span>
             </div>
           </div>
 
@@ -941,7 +941,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               }`}
             />
             {!nameValidation.valid && nameValidation.error && (
-              <p className="mt-1 text-[11px] font-medium text-rose-700">
+              <p className="mt-1 text-xs font-medium text-rose-700">
                 {nameValidation.error}
               </p>
             )}
@@ -970,7 +970,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               }`}
             />
             {!emailValidation.valid && emailValidation.error && (
-              <p className="mt-1 text-[11px] font-medium text-rose-700">
+              <p className="mt-1 text-xs font-medium text-rose-700">
                 {emailValidation.error}
               </p>
             )}
@@ -988,7 +988,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('phone')}
-                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -1018,7 +1018,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('city')}
-                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -1047,7 +1047,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('occupation')}
-                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -1076,7 +1076,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('birthDate')}
-                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -1105,7 +1105,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleClearSingleField('monthlyIncomeCents')}
-                    className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                    className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                   >
                     Apagar ({formatBRL(user.monthlyIncomeCents)})
                   </button>
@@ -1144,7 +1144,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('bio')}
-                  className="text-[11px] font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -1198,7 +1198,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   formatCustomFieldValueLive(label, prev)
                 );
               }}
-              className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0F172A] hover:text-[#0F172A] px-2.5 py-1 text-[11px] font-medium text-[#475569] transition-colors cursor-pointer"
+              className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0F172A] hover:text-[#0F172A] px-2.5 py-1 text-xs font-medium text-[#475569] transition-colors cursor-pointer"
             >
               + {label}
             </button>
@@ -1249,7 +1249,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <p className="text-xs font-medium text-[#475569]">
               Nenhuma informação extra adicionada ainda.
             </p>
-            <p className="mt-1 text-[11px] text-[#475569]">
+            <p className="mt-1 text-xs text-[#475569]">
               Use os campos acima para registrar informações úteis do seu perfil.
             </p>
           </div>
@@ -1290,14 +1290,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingFieldId(null)}
-                          className="px-2.5 py-1 text-[11px] text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                          className="px-2.5 py-1 text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer"
                         >
                           Cancelar
                         </button>
                         <button
                           type="button"
                           onClick={() => handleSaveEditedCustomField(item.id)}
-                          className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3 py-1 text-xs font-semibold text-white cursor-pointer"
                         >
                           <Check className="h-3 w-3" aria-hidden="true" />
                           <span>Salvar</span>
@@ -1307,7 +1307,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   ) : (
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
                           {item.label}
                         </p>
                         <p className="text-sm font-medium text-[#0F172A] truncate">
@@ -1392,7 +1392,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewPassword((prev) => !prev)}
-                className="text-[11px] font-medium text-[#0F172A] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[#0F172A] hover:underline cursor-pointer"
               >
                 {showNewPassword ? 'Ocultar' : 'Mostrar'}
               </button>
@@ -1415,7 +1415,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
 
         {(newPassword.length > 0 || passwordSubmitted) && (
-          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-2.5 text-[11px]">
+          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-2.5 text-xs">
             {[
               { label: '8+ caracteres', ok: newPasswordChecks.minLength },
               { label: '1 maiúscula', ok: newPasswordChecks.hasUppercase },
@@ -1536,7 +1536,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               ))}
             </div>
             {editingCategory && (
-              <p className="mt-1.5 text-[11px] text-[#475569]">
+              <p className="mt-1.5 text-xs text-[#475569]">
                 O tipo não muda na edição, para não bagunçar os lançamentos
                 que já usam esta categoria.
               </p>
@@ -1605,7 +1605,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         ]
       ).map((group) => (
         <div key={group.kind} className="space-y-2">
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#475569]">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#475569]">
             {group.title}
           </h4>
           <ul className="divide-y divide-[#F1F5F9]">

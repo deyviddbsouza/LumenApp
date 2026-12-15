@@ -209,7 +209,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         {mask(formatBRL(balanceCents))}
                       </p>
                       {!acc.yieldLabel && (
-                        <p className="text-[11px] text-[#475569]">
+                        <p className="text-xs text-[#475569]">
                           Saldo inicial:{' '}
                           <span className="font-numbers">
                             {mask(formatBRL(acc.initialBalanceCents))}
@@ -226,7 +226,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         setTargetBalanceInput(formatCentsToInput(balanceCents));
                         setAdjustError(null);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] px-3 py-1.5 text-[11px] font-semibold text-[#334155] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#334155] cursor-pointer"
                     >
                       <Scale className="h-3 w-3" aria-hidden="true" />
                       Ajustar saldo
@@ -541,7 +541,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleSubscription(sub.id)}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
                           : 'bg-emerald-700 hover:bg-emerald-600 text-white'

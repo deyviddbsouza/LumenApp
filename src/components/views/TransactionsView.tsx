@@ -358,7 +358,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Mais filtros</span>
             {secondaryFilterCount > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1 font-numbers text-[11px] font-bold text-slate-950">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1 font-numbers text-xs font-bold text-slate-950">
                 {secondaryFilterCount}
               </span>
             )}
@@ -435,19 +435,19 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
         <dl className="grid grid-cols-3 gap-3 border-t border-[#F1F5F9] pt-3.5">
           <div className="min-w-0">
-            <dt className="text-[11px] sm:text-xs text-[#475569]">Receitas</dt>
+            <dt className="text-xs text-[#475569]">Receitas</dt>
             <dd className="mt-0.5 truncate font-numbers text-sm sm:text-base font-bold text-emerald-700">
               {mask(formatBRL(totals.income, true))}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-[11px] sm:text-xs text-[#475569]">Despesas</dt>
+            <dt className="text-xs text-[#475569]">Despesas</dt>
             <dd className="mt-0.5 truncate font-numbers text-sm sm:text-base font-bold text-rose-700">
               {mask(formatBRL(-totals.expense))}
             </dd>
           </div>
           <div className="min-w-0 text-right">
-            <dt className="text-[11px] sm:text-xs text-[#475569]">
+            <dt className="text-xs text-[#475569]">
               Saldo{' '}
               <span className="font-numbers">({filtered.length} {filtered.length === 1 ? 'item' : 'itens'})</span>
             </dt>
@@ -575,7 +575,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             onClick={() => onTogglePaid(tx.id)}
                             title="Clique para alternar situação"
                             aria-label={`Situação de ${tx.title}: ${statusLabel(tx)}. Alternar situação`}
-                            className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                            className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                               tx.status === 'paid'
                                 ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                 : 'bg-amber-50 text-amber-800 hover:bg-amber-100'

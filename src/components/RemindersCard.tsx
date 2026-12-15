@@ -93,7 +93,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
     <section aria-label="Avisos">
       <div className="flex items-center gap-2 px-1 mb-2.5">
         <h2 className="text-[15px] font-bold text-[#334155]">Avisos</h2>
-        <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 font-numbers text-[11px] font-bold text-slate-950">
+        <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 font-numbers text-xs font-bold text-slate-950">
           {reminders.length}
         </span>
       </div>
@@ -134,7 +134,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
             );
           })}
         </div>
-        <p className="flex items-center gap-1.5 px-2 pt-2.5 text-[11px] text-[#475569]">
+        <p className="flex items-center gap-1.5 px-2 pt-2.5 text-xs text-[#475569]">
           <Bell className="h-3.5 w-3.5 text-[#B45309]" aria-hidden="true" />
           Liga e desliga cada aviso em Mais → Lembretes.
         </p>

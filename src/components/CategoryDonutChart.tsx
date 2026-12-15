@@ -125,7 +125,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-              <span className="text-[11px] text-[#475569] truncate max-w-full">
+              <span className="text-xs text-[#475569] truncate max-w-full">
                 {activeSlice ? activeSlice.category : 'Total'}
               </span>
               <span className="font-numbers text-xs sm:text-sm font-bold text-[#0F172A]">

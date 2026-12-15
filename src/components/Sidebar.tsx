@@ -97,7 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="font-display text-xl font-bold tracking-tight text-slate-950 whitespace-nowrap block leading-none">
                 Lumen
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-slate-600">
+              <span className="text-xs uppercase tracking-wider whitespace-nowrap text-slate-600">
                 Finanças pessoais
               </span>
             </div>
@@ -137,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <p className="text-xs font-semibold text-slate-950 truncate">
                 {user.name}
               </p>
-              <p className="text-[11px] text-slate-600 truncate">{user.email}</p>
+              <p className="text-xs text-slate-600 truncate">{user.email}</p>
             </div>
           </div>
           <ChevronRight className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
@@ -252,7 +252,7 @@ export const MobileBottomNav: React.FC<{
         type="button"
         aria-current={isActive ? 'page' : undefined}
         onClick={() => onSelectSection(tab.id)}
-        className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[10px] transition-colors cursor-pointer ${
+        className={`min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-xs transition-colors cursor-pointer ${
           isActive
             ? 'text-[#B45309] font-bold bg-amber-50'
             : 'text-[#475569] font-medium hover:text-[#B45309]'
@@ -264,7 +264,7 @@ export const MobileBottomNav: React.FC<{
           }`}
           aria-hidden="true"
         />
-        <span className="truncate max-w-full">{tab.label}</span>
+        <span className="truncate max-w-full tracking-tight">{tab.label}</span>
       </button>
     );
   };

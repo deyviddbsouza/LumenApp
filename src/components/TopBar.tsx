@@ -115,7 +115,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] pl-1.5 pr-2.5 md:pr-3 py-1.5 text-xs font-medium text-[#0F172A] transition-colors cursor-pointer"
         >
           <span
-            className="h-6 w-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0"
+            className="h-7 w-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
             style={{ backgroundColor: user.avatarColor || '#0F172A' }}
           >
             {initials || 'U'}

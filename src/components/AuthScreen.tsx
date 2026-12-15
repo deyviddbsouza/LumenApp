@@ -207,7 +207,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const fieldError = (message: string | null) =>
     message ? (
-      <p className="mt-2 flex items-start gap-1.5 text-[11px] font-medium text-rose-600">
+      <p className="mt-2 flex items-start gap-1.5 text-xs font-medium text-rose-600">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{message}</span>
       </p>
@@ -260,11 +260,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </svg>
 
         <div className="animate-float absolute left-[6%] top-[16%] hidden sm:block rounded-2xl bg-white/80 backdrop-blur px-4 py-3 shadow-lg shadow-slate-900/5 [--tilt:-4deg]">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#475569]">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
             Saldo
           </p>
           <p className="font-numbers text-base font-bold text-[#0F172A]">R$ 2.130,78</p>
-          <p className="text-[11px] font-semibold text-emerald-700">
+          <p className="text-xs font-semibold text-emerald-700">
             ▲ <span className="font-numbers">12%</span> este mês
           </p>
         </div>
@@ -513,7 +513,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     return (
                       <li
                         key={rule.key}
-                        className={`flex items-center gap-2 text-[11px] ${
+                        className={`flex items-center gap-2 text-xs ${
                           rule.met
                             ? 'text-emerald-600'
                             : showFail
@@ -664,7 +664,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <PWAInstallButton variant="auth" />
         </div>
 
-        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-600">
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-slate-600">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
           Ambiente privado e isolado. Seus dados não são compartilhados.
         </p>
