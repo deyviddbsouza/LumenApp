@@ -197,7 +197,7 @@ export default function App() {
   const [txCategoryFilter, setTxCategoryFilter] = useState<string>('all');
   // Pedido para abrir Transações já filtrada (ex.: aviso de vencidos).
   const [txFilterRequest, setTxFilterRequest] = useState<{
-    mode: 'pending';
+    mode: 'pending' | 'income' | 'expense';
     nonce: number;
   } | null>(null);
   // Lembretes: liga/desliga por tipo, salvo por usuário neste aparelho.
@@ -528,6 +528,11 @@ export default function App() {
                   onReminderAction={handleReminderAction}
                   onFilterByCategory={(cat) => {
                     setTxCategoryFilter(cat);
+                    setActiveSection('transactions');
+                  }}
+                  onViewTransactionsByType={(type) => {
+                    setTxCategoryFilter('all');
+                    setTxFilterRequest({ mode: type, nonce: Date.now() });
                     setActiveSection('transactions');
                   }}
                   onOpenNewTransaction={openCreateTransaction}

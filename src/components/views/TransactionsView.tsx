@@ -25,7 +25,7 @@ interface TransactionsViewProps {
   selectedMonth: string;
   categoryFilter: string;
   /** Pedido externo para abrir já filtrada (aviso de pendentes vencidos). */
-  filterRequest?: { mode: 'pending'; nonce: number } | null;
+  filterRequest?: { mode: 'pending' | 'income' | 'expense'; nonce: number } | null;
   privacyHidden: boolean;
   onCategoryFilterChange: (cat: string) => void;
   onAddTransaction: () => void;
@@ -71,12 +71,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   );
   const [importOpen, setImportOpen] = useState(false);
 
-  // Aviso de vencidos: abre em Pendentes vendo todos os meses, senão um
-  // vencido de mês passado ficaria escondido pelo filtro do mês atual.
+  // Pedido externo de filtro: vencidos abre em Pendentes vendo todos os
+  // meses (senão um vencido de mês passado ficaria escondido); receitas/
+  // despesas do dashboard abrem filtradas no mês selecionado.
   useEffect(() => {
     if (!filterRequest) return;
     setFilterMode(filterRequest.mode);
-    setAllMonths(true);
+    setAllMonths(filterRequest.mode === 'pending');
     setQuery('');
   }, [filterRequest]);
 
