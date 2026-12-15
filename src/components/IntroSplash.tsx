@@ -1,14 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   INTRO_FADE_OUT_MS,
+  INTRO_LAST_SHOWN_KEY,
   introFadeOutAt,
+  parseIntroLastShownAt,
+  shouldShowFullIntro,
 } from '../utils/introTiming';
 import { isSessionResolved, onSessionResolved } from '../utils/sessionReady';
+
+/**
+ * Decide, já na primeira renderização (sem piscar a intro), se a animação
+ * completa roda nesta abertura: só na primeira do dia / recém-instalado.
+ * Sem acesso ao localStorage, mostra a completa (comportamento antigo).
+ */
+function decideFullIntro(): boolean {
+  try {
+    const lastShownAt = parseIntroLastShownAt(
+      window.localStorage.getItem(INTRO_LAST_SHOWN_KEY)
+    );
+    return shouldShowFullIntro(lastShownAt, Date.now());
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Tela de intro exibida ao abrir o app, na identidade do Lumen:
  * arco âmbar em C (geometria de public/icon.svg) se desenhando, círculo
  * slate crescendo no centro, "Lumen" e a frase surgindo em seguida.
+ *
+ * A animação completa roda só na primeira abertura do dia; nas demais
+ * aberturas não renderiza nada e o app aparece direto (o loading próprio
+ * do App cobre a restauração da sessão, se ainda estiver resolvendo).
  *
  * Renderizada fora do App (main.tsx) para não remontar quando o App troca
  * entre loading/login/principal. Some com fade-out quando a animação
@@ -16,11 +39,24 @@ import { isSessionResolved, onSessionResolved } from '../utils/sessionReady';
  * o uso em rede lenta (ver utils/introTiming.ts).
  */
 export function IntroSplash() {
+  const [fullIntro] = useState(decideFullIntro);
   const [leaving, setLeaving] = useState(false);
   const [done, setDone] = useState(false);
   const startedAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
+    if (!fullIntro) return;
+    // Registra a exibição completa. Ao pular, o registro NÃO é renovado:
+    // senão a janela de 12 h empurraria a primeira abertura do dia
+    // seguinte para depois do meio-dia.
+    try {
+      window.localStorage.setItem(
+        INTRO_LAST_SHOWN_KEY,
+        String(startedAtRef.current)
+      );
+    } catch {
+      // Sem persistência, a intro completa volta na próxima abertura.
+    }
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     ).matches;
@@ -57,9 +93,10 @@ export function IntroSplash() {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(removeTimer);
     };
-  }, []);
+  }, [fullIntro]);
 
-  if (done) return null;
+  // Abertura repetida no dia: sem splash, o app aparece direto.
+  if (!fullIntro || done) return null;
 
   return (
     <div
