@@ -394,7 +394,7 @@ export default function App() {
         >
           {toast.kind === 'success' ? '✓' : '!'}
         </span>
-        <span className="text-sm font-semibold text-white">
+        <span className="min-w-0 break-words text-sm font-semibold text-white">
           {toast.message}
         </span>
         {toast.action && (

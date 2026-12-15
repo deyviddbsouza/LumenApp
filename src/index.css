@@ -14,12 +14,28 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    /* iOS não infla o texto ao girar/ampliar (quebrava o layout e
+       obrigava a "pinçar" pra tela voltar ao lugar) */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     /* clip (não hidden): não quebra position: sticky da TopBar/Sidebar */
     overflow-x: clip;
   }
 
   body {
     overflow-x: clip;
+    /* Sem zoom de toque duplo acidental; a pinça manual continua livre */
+    touch-action: manipulation;
+    overflow-wrap: break-word;
+  }
+
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  img, svg, video, canvas {
+    max-width: 100%;
   }
 
   /* Foco visível consistente para navegação por teclado em todo o app */
@@ -36,19 +52,25 @@
     max-width: 100%;
   }
 
-  /* iOS dá zoom automático ao focar campo com fonte < 16px */
-  @media (pointer: coarse) {
-    input, select, textarea {
-      font-size: max(16px, 1em);
-    }
-  }
-
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
 
   .font-mono {
     font-family: var(--font-mono);
+  }
+}
+
+/* iOS dá zoom automático ao focar campo com fonte < 16px — e a página
+   CONTINUA ampliada depois que o teclado fecha, obrigando a pinçar pra
+   voltar. Os campos usam text-sm (14px); a regra antiga vivia em
+   @layer base e PERDIA para as utilities do Tailwind (camada utilities
+   vence base), então nunca fez efeito. Fora de layer, ela vence as
+   utilities. Nenhum campo do app passa de 16px, então fixar em 16px
+   no toque não encolhe nada. */
+@media (pointer: coarse) {
+  input, select, textarea {
+    font-size: 16px;
   }
 }
 
