@@ -22,6 +22,16 @@ export class PdfOfflineError extends Error {
   }
 }
 
+export const PDF_INVALID_MESSAGE =
+  'Esse PDF parece corrompido ou inválido e não pôde ser lido. Exporte o extrato de novo no app do banco, ou use OFX/CSV.';
+
+export class PdfInvalidError extends Error {
+  constructor() {
+    super(PDF_INVALID_MESSAGE);
+    this.name = 'PdfInvalidError';
+  }
+}
+
 type PdfJsModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 
 export interface PdfReader {
@@ -70,11 +80,50 @@ async function defaultLoader(): Promise<PdfReader> {
   return { pdfjs, workerUrl };
 }
 
-function looksLikeNetworkFailure(err: unknown): boolean {
+/**
+ * Só padrões específicos de falha de rede ao baixar o leitor/worker.
+ * Nada de substring solta ("worker", "chunk", "network"): um PDF
+ * corrompido pode gerar erro contendo essas palavras e não é falta
+ * de internet — mandar reconectar não resolveria.
+ */
+export function looksLikeNetworkFailure(err: unknown): boolean {
+  const name = err instanceof Error ? err.name : '';
   const message = err instanceof Error ? err.message : String(err);
-  return /fetch|network|chunk|dynamically imported|load failed|worker/i.test(
-    message
-  );
+
+  // Import dinâmico do leitor não baixou (Chrome/Firefox/Safari) ou
+  // chunk nomeado do bundler.
+  if (
+    /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|loading chunk [\w-]+ failed/i.test(
+      message
+    ) ||
+    name === 'ChunkLoadError'
+  ) {
+    return true;
+  }
+
+  // TypeError de fetch: Chrome "Failed to fetch", Firefox
+  // "NetworkError when attempting to fetch resource", Safari
+  // "Load failed".
+  if (
+    err instanceof TypeError &&
+    /^(failed to fetch|networkerror|load failed)\b/i.test(message.trim())
+  ) {
+    return true;
+  }
+
+  // Worker do pdfjs: ele embrulha a causa em
+  // 'Setting up fake worker failed: "<causa>".' — só é rede se a
+  // causa for uma das falhas de fetch/import acima.
+  if (
+    /setting up fake worker failed/i.test(message) &&
+    /(failed to fetch|networkerror|load failed|dynamically imported module|module script failed)/i.test(
+      message
+    )
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 /**
@@ -124,9 +173,14 @@ export function resetPdfReaderStateForTests(): void {
 }
 
 export async function parsePdfStatement(
-  bytes: ArrayBuffer
+  bytes: ArrayBuffer,
+  options: {
+    loader?: PdfReaderLoader;
+    online?: boolean;
+    storage?: FlagStorage | null;
+  } = {}
 ): Promise<ParsedStatement> {
-  const { pdfjs, workerUrl } = await loadPdfReader();
+  const { pdfjs, workerUrl } = await loadPdfReader(options.loader, options);
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(bytes) });
@@ -159,9 +213,13 @@ export async function parsePdfStatement(
     return parsePdfStatementText(pageTexts.join('\n'));
   } catch (err) {
     // O worker é baixado aqui: se a rede caiu no caminho, a mensagem
-    // é a de conexão, não o erro cru do pdfjs. PDF corrompido online
-    // segue como erro de leitura (tratado no modal).
+    // é a de conexão, não o erro cru do pdfjs. PDF corrompido
+    // (InvalidPDFException, ex.: "Invalid PDF structure.") ganha
+    // mensagem de arquivo inválido — nunca a de conexão.
     if (looksLikeNetworkFailure(err)) throw new PdfOfflineError();
+    if (err instanceof Error && err.name === 'InvalidPDFException') {
+      throw new PdfInvalidError();
+    }
     throw err;
   } finally {
     await loadingTask.destroy();

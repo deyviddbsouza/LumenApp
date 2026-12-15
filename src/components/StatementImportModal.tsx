@@ -145,7 +145,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       // PDF offline na primeira vez (leitor ainda não baixado) ou rede
       // caiu baixando o leitor: mensagem própria, nunca erro genérico.
       setError(
-        err instanceof Error && err.name === 'PdfOfflineError'
+        err instanceof Error &&
+          (err.name === 'PdfOfflineError' || err.name === 'PdfInvalidError')
           ? err.message
           : 'Não consegui ler esse arquivo. Tente exportar o extrato novamente.'
       );
