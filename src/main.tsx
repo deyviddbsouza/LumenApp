@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { IntroSplash } from './components/IntroSplash.tsx';
 import './index.css';
 
@@ -68,7 +69,14 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 // quando ele troca entre loading, login e tela principal.
 createRoot(document.getElementById('root')!).render(
   <>
-    <App />
-    <IntroSplash />
+    {/* Último recurso: um erro fora das telas protegidas mostra o
+        fallback em tela cheia em vez de deixar o app em branco. */}
+    <ErrorBoundary variant="fullscreen" label="app">
+      <App />
+    </ErrorBoundary>
+    {/* A intro é só enfeite: se ela falhar, some sem derrubar o app. */}
+    <ErrorBoundary label="intro" fallback={null}>
+      <IntroSplash />
+    </ErrorBoundary>
   </>
 );

@@ -14,6 +14,7 @@ import {
 import type { LumenState } from '../../data/lumenRepository';
 import type { Transaction, TransactionType } from '../../types/lumen';
 import { StatementImportModal } from '../StatementImportModal';
+import { ErrorBoundary } from '../ErrorBoundary';
 import { formatBRL, formatMonthLabel } from '../../utils/formatters';
 import { allCategoryNames } from '../../utils/categories';
 import { groupTransactionsByDay } from '../../utils/transactionGroups';
@@ -605,14 +606,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {importOpen && (
-        <StatementImportModal
-          accounts={state.accounts}
-          cards={state.cards}
-          customCategories={state.categories}
-          existingTransactions={state.transactions}
-          onClose={() => setImportOpen(false)}
-          onImport={onImportTransactions}
-        />
+        // Importação protegida: erro no modal não trava a tela de
+        // transações; "Fechar" sai e "Tentar novamente" reabre limpo.
+        <ErrorBoundary
+          variant="modal"
+          label="importação de extrato"
+          title="Algo deu errado na importação"
+          secondaryLabel="Fechar"
+          onSecondaryAction={() => setImportOpen(false)}
+        >
+          <StatementImportModal
+            accounts={state.accounts}
+            cards={state.cards}
+            customCategories={state.categories}
+            existingTransactions={state.transactions}
+            onClose={() => setImportOpen(false)}
+            onImport={onImportTransactions}
+          />
+        </ErrorBoundary>
       )}
     </div>
   );

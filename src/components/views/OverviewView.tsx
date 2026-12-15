@@ -32,6 +32,7 @@ import { QuickEntryBar } from '../QuickEntryBar';
 import { RemindersCard } from '../RemindersCard';
 import type { Reminder } from '../../utils/reminders';
 import { CategoryDonutChart } from '../CategoryDonutChart';
+import { ErrorBoundary } from '../ErrorBoundary';
 import { useCountUp } from '../useCountUp';
 
 interface OverviewViewProps {
@@ -430,12 +431,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Despesas por categoria */}
       <section className="lumen-card rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
-        <CategoryDonutChart
-          transactions={monthTransactions}
-          onAddExpense={() => onOpenNewTransaction('expense')}
-          onSelectCategory={onFilterByCategory}
-          privacyHidden={privacyHidden}
-        />
+        {/* Gráfico com boundary próprio: se ele falhar, o resto do
+            dashboard continua; trocar de mês tenta de novo sozinho. */}
+        <ErrorBoundary
+          variant="compact"
+          label="gráfico de categorias"
+          resetKeys={[selectedMonth]}
+        >
+          <CategoryDonutChart
+            transactions={monthTransactions}
+            onAddExpense={() => onOpenNewTransaction('expense')}
+            onSelectCategory={onFilterByCategory}
+            privacyHidden={privacyHidden}
+          />
+        </ErrorBoundary>
       </section>
 
       {/* Planejamento mensal */}

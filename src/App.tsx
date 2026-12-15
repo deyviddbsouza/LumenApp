@@ -56,6 +56,7 @@ import {
   type RecoveryFragment,
 } from './utils/passwordRecovery';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { markSessionResolved } from './utils/sessionReady';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -1244,6 +1245,13 @@ export default function App() {
               </div>
             </div>
           ) : (
+            // Um boundary por aba (key = seção): erro numa tela não
+            // derruba a navegação, e trocar de aba reseta o fallback.
+            <ErrorBoundary
+              key={activeSection}
+              label={`tela ${activeSection}`}
+              onSecondaryAction={() => setActiveSection('overview')}
+            >
             <Suspense fallback={<div className="h-44 rounded-3xl bg-white shadow-sm animate-pulse" />}>
             <div key={activeSection} className="animate-view-in">
               {activeSection === 'overview' && (
@@ -1377,11 +1385,26 @@ export default function App() {
               )}
             </div>
             </Suspense>
+            </ErrorBoundary>
           )}
         </main>
       </div>
 
-      {/* All CRUD Modals */}
+      {/* All CRUD Modals: erro num formulário não derruba o app;
+          "Fechar" fecha todos e "Tentar novamente" remonta o modal. */}
+      <ErrorBoundary
+        variant="modal"
+        label="modais"
+        secondaryLabel="Fechar"
+        onSecondaryAction={() => {
+          setTxModalOpen(false);
+          setAccountModalOpen(false);
+          setCardModalOpen(false);
+          setBudgetModalOpen(false);
+          setGoalModalOpen(false);
+          setSubModalOpen(false);
+        }}
+      >
       <Suspense fallback={null}>
       <TransactionModal
         open={txModalOpen}
@@ -1452,6 +1475,7 @@ export default function App() {
         onSave={handleSaveSubscription}
       />
       </Suspense>
+      </ErrorBoundary>
 
       <MobileBottomNav
         activeSection={activeSection}
