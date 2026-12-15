@@ -21,6 +21,7 @@ import {
 } from '../utils/authValidation';
 import { formatTitleCaseBR } from '../utils/formatters';
 import { PWAInstallButton } from './PWAInstallButton';
+import { EntryScreen, WelcomeScreen } from './WelcomeScreen';
 
 interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
@@ -41,6 +42,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 }) => {
   const [mode, setMode] = useState<AuthMode>(
     recoveryAccessToken || recoveryError ? 'reset' : 'login'
+  );
+  // Boas-vindas -> (Bem-vindo de volta) -> formulário. Link de
+  // recuperação pula direto pro formulário, como antes.
+  const [step, setStep] = useState<'welcome' | 'entry' | 'form'>(
+    recoveryAccessToken || recoveryError ? 'form' : 'welcome'
   );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -221,6 +227,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       />
 
       {/* Finance motion backdrop: animated chart, bars and floating cards */}
+      {step === 'form' && (
       <div
         className="pointer-events-none absolute inset-0 overflow-hidden"
         aria-hidden="true"
@@ -291,8 +298,40 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <span className="font-numbers text-lg font-black text-slate-950">R$</span>
         </div>
       </div>
+      )}
 
+      {step === 'welcome' ? (
+        <WelcomeScreen
+          onRegister={() => {
+            switchMode('register');
+            setStep('form');
+          }}
+          onLogin={() => setStep('entry')}
+        />
+      ) : step === 'entry' ? (
+        <EntryScreen
+          onEmail={() => {
+            switchMode('login');
+            setStep('form');
+          }}
+          onRegister={() => {
+            switchMode('register');
+            setStep('form');
+          }}
+          onBack={() => setStep('welcome')}
+        />
+      ) : (
       <section className="relative w-full max-w-[420px]">
+        {mode !== 'reset' && (
+        <button
+          type="button"
+          onClick={() => setStep('welcome')}
+          aria-label="Voltar para as boas-vindas"
+          className="absolute -top-2 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:text-slate-950"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        )}
         <div className="mb-10 flex flex-col items-center text-center">
           <svg
             viewBox="0 0 28 28"
@@ -669,6 +708,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           Ambiente privado e isolado. Seus dados não são compartilhados.
         </p>
       </section>
+      )}
     </main>
   );
 };
