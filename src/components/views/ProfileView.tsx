@@ -10,6 +10,7 @@ import {
   KeyRound,
   LogOut,
   MapPin,
+  Moon,
   Phone,
   Plus,
   Repeat,
@@ -28,6 +29,7 @@ import { InformacoesExtrasSection } from './profile/InformacoesExtrasSection';
 import { SegurancaSection } from './profile/SegurancaSection';
 import { CategoriasSection } from './profile/CategoriasSection';
 import { LembretesSection } from './profile/LembretesSection';
+import { TemaSection } from './profile/TemaSection';
 import { ControleContaSection } from './profile/ControleContaSection';
 
 const AVATAR_SWATCHES = [
@@ -54,6 +56,8 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
     onDeleteCategory,
     reminderPrefs,
     onReminderPrefsChange,
+    themePreference,
+    onThemePreferenceChange,
   } = props;
   const form = useProfileForm(props);
   const {
@@ -324,6 +328,17 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 openSection === 'lembretes'
               )}
               {menuItem(
+                <Moon className="h-5 w-5" aria-hidden="true" />,
+                'Tema',
+                themePreference === 'dark'
+                  ? 'Escuro'
+                  : themePreference === 'system'
+                    ? 'Segue o sistema'
+                    : 'Claro (padrão)',
+                () => openProfileSection('tema'),
+                openSection === 'tema'
+              )}
+              {menuItem(
                 <Tag className="h-5 w-5" aria-hidden="true" />,
                 'Categorias',
                 state.categories.length === 0
@@ -410,6 +425,12 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
               form={form}
               reminderPrefs={reminderPrefs}
               onReminderPrefsChange={onReminderPrefsChange}
+            />
+          )}
+          {openSection === 'tema' && (
+            <TemaSection
+              themePreference={themePreference}
+              onThemePreferenceChange={onThemePreferenceChange}
             />
           )}
           {openSection === 'controle' && (

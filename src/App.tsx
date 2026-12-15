@@ -38,6 +38,17 @@ import { useAuth } from './hooks/useAuth';
 import { useData } from './hooks/useData';
 import { useModals } from './hooks/useModals';
 import { usePageVisibility } from './hooks/usePageVisibility';
+import {
+  applyTheme,
+  DEFAULT_THEME_PREFERENCE,
+  loadThemePreference,
+  parseThemePreference,
+  THEME_BOOT_KEY,
+  resolveTheme,
+  saveThemePreference,
+  systemPrefersDark,
+  type ThemePreference,
+} from './utils/theme';
 
 // Code splitting: secondary screens and modals load on demand, keeping the
 // first paint (dashboard) light. AuthScreen também é lazy: quem já tem
@@ -255,9 +266,40 @@ export default function App() {
     },
   });
 
+  // Tema opcional (claro é o padrão): preferência por usuário, aplicada
+  // no <html>; 'system' acompanha o prefers-color-scheme ao vivo. O
+  // script inline do index.html já aplicou o último tema antes da
+  // pintura; aqui sincronizamos com a conta logada.
+  const [themePreference, setThemePreference] = useState<ThemePreference>(
+    () => {
+      try {
+        return parseThemePreference(
+          window.localStorage.getItem(THEME_BOOT_KEY)
+        );
+      } catch {
+        return DEFAULT_THEME_PREFERENCE;
+      }
+    }
+  );
   useEffect(() => {
-    document.documentElement.classList.remove('dark');
-  }, []);
+    if (user) setThemePreference(loadThemePreference(user.id));
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    applyTheme(resolveTheme(themePreference, systemPrefersDark()));
+    if (themePreference !== 'system') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () =>
+      applyTheme(resolveTheme('system', media.matches));
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [themePreference]);
+  const handleThemePreferenceChange = useCallback(
+    (preference: ThemePreference) => {
+      setThemePreference(preference);
+      if (user) saveThemePreference(user.id, preference);
+    },
+    [user]
+  );
 
   const [reminderPrefs, setReminderPrefs] = useState<ReminderPrefs>(
     DEFAULT_REMINDER_PREFS
@@ -597,6 +639,8 @@ export default function App() {
                   onDeleteCategory={confirmDeleteCategory}
                   reminderPrefs={reminderPrefs}
                   onReminderPrefsChange={handleReminderPrefsChange}
+                  themePreference={themePreference}
+                  onThemePreferenceChange={handleThemePreferenceChange}
                 />
               )}
             </div>

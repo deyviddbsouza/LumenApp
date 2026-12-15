@@ -2,6 +2,7 @@ import type { AuthUser } from '../../../data/apiClient';
 import type { LumenState } from '../../../data/lumenRepository';
 import type { CustomCategory, SectionId } from '../../../types/lumen';
 import type { ReminderPrefs } from '../../../utils/reminders';
+import type { ThemePreference } from '../../../utils/theme';
 
 export interface ProfileViewProps {
   user: AuthUser;
@@ -17,6 +18,8 @@ export interface ProfileViewProps {
   onDeleteCategory: (category: CustomCategory) => void;
   reminderPrefs: ReminderPrefs;
   onReminderPrefsChange: (prefs: ReminderPrefs) => void;
+  themePreference: ThemePreference;
+  onThemePreferenceChange: (preference: ThemePreference) => void;
 }
 
 export type ProfileSection =
@@ -25,4 +28,5 @@ export type ProfileSection =
   | 'seguranca'
   | 'controle'
   | 'categorias'
-  | 'lembretes';
+  | 'lembretes'
+  | 'tema';

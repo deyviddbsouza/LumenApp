@@ -6,6 +6,26 @@
     <title>Lumen — Clareza em cada centavo</title>
     <meta name="description" content="Plataforma de controle financeiro pessoal para gestão de contas, cartões, projeção de fluxo de caixa e metas." />
     <meta name="theme-color" content="#F7F7F4" />
+    <script>
+      // Tema antes da primeira pintura (sem piscar): lê a última escolha
+      // salva; padrão claro. A preferência por usuário é sincronizada
+      // pelo App depois do login (src/utils/theme.ts).
+      (function () {
+        try {
+          var pref = localStorage.getItem('lumen-theme');
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#0C1017');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
