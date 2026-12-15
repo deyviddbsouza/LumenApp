@@ -605,10 +605,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               {filtered.length}
             </span>{' '}
             {filtered.length === 1 ? 'transação' : 'transações'}
-            {hasAnyFilter ? ' neste recorte' : ''} · mostrando{' '}
-            <span className="font-numbers font-semibold text-[#1E293B]">
-              {visible.length}
-            </span>
+            {hasAnyFilter ? ' neste recorte' : ''}
+            {visible.length < filtered.length && (
+              <>
+                {' '}
+                · mostrando{' '}
+                <span className="font-numbers font-semibold text-[#1E293B]">
+                  {visible.length}
+                </span>
+              </>
+            )}
           </p>
         )}
         {filtered.length === 0 ? (
@@ -776,9 +782,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </section>
           ))
         )}
-        {filtered.length > 0 && (
+        {filtered.length > visible.length && (
           <div className="border-t border-[#F1F5F9] px-4 sm:px-5 py-4 text-center">
-            {filtered.length > visible.length && (
             <button
               type="button"
               onClick={() =>
@@ -788,7 +793,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             >
               Carregar mais
             </button>
-            )}
             <p className="mt-2 text-xs text-[#475569]" aria-live="polite">
               Mostrando{' '}
               <span className="font-numbers">{visible.length}</span> de{' '}

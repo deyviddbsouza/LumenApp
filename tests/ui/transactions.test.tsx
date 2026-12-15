@@ -44,6 +44,16 @@ function renderTransactions(
   return { ...render(<Harness />), handlers };
 }
 
+// O número do contador fica num <span> próprio (fonte de números), então
+// casa pelo texto completo do <p>, normalizando espaços.
+function getCounter(expected: string) {
+  return screen.getByText(
+    (_content, element) =>
+      element?.tagName === 'P' &&
+      element.textContent?.replace(/\s+/g, ' ').trim() === expected
+  );
+}
+
 describe('Transações (interface)', () => {
   test('menu ⋯ abre e editar/alternar situação/excluir chamam os handlers', async () => {
     const user = userEvent.setup({ delay: null });
@@ -158,6 +168,29 @@ describe('Transações (interface)', () => {
     expect(screen.queryByText('Aluguel')).toBeNull();
   });
 
+  test('poucos itens: contador só com o total, sem "mostrando" redundante', async () => {
+    const user = userEvent.setup({ delay: null });
+    const transactions = Array.from({ length: 12 }, (_, i) =>
+      makeTx({
+        id: `tx-${i}`,
+        title: `Lançamento ${i}`,
+        date: '2026-12-10',
+      })
+    );
+    renderTransactions(makeState({ transactions }));
+
+    expect(getCounter('12 transações')).toBeTruthy();
+    expect(screen.queryByText(/mostrando/i)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Carregar mais' })
+    ).toBeNull();
+
+    // Filtrado, mantém o "neste recorte" — ainda sem repetir o total.
+    await user.click(screen.getByRole('button', { name: 'Despesas' }));
+    expect(getCounter('12 transações neste recorte')).toBeTruthy();
+    expect(screen.queryByText(/mostrando/i)).toBeNull();
+  });
+
   test('Carregar mais pagina de 50 em 50 com "Mostrando X de Y"', async () => {
     const user = userEvent.setup({ delay: null });
     const transactions = Array.from({ length: 60 }, (_, i) =>
@@ -171,9 +204,7 @@ describe('Transações (interface)', () => {
 
     // Contador no topo da lista (sem precisar rolar até o rodapé) e
     // também no rodapé, junto do Carregar mais.
-    const topCounter = screen.getByText(/transações · mostrando/);
-    expect(topCounter.textContent).toContain('60');
-    expect(topCounter.textContent).toContain('50');
+    const topCounter = getCounter('60 transações · mostrando 50');
     expect(
       topCounter.compareDocumentPosition(
         screen.getByRole('button', { name: 'Carregar mais' })
@@ -184,9 +215,9 @@ describe('Transações (interface)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
     expect(screen.getByText('Lançamento 59')).toBeTruthy();
-    expect(
-      screen.getByText(/transações · mostrando/).textContent
-    ).toContain('60');
+    // Tudo visível: some o "mostrando" do topo e o contador do rodapé.
+    expect(getCounter('60 transações')).toBeTruthy();
+    expect(screen.queryByText(/mostrando/i)).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Carregar mais' })
     ).toBeNull();
