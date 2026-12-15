@@ -486,7 +486,7 @@ export default function App() {
         />
         )}
 
-        <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:py-6 pb-24 md:pb-8">
+        <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
           {(activeSection === 'transactions' ||
             activeSection === 'budgets') && (
             <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2 py-1.5 shadow-2xs">

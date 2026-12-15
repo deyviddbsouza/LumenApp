@@ -169,13 +169,24 @@ describe('Transações (interface)', () => {
     );
     renderTransactions(makeState({ transactions }));
 
+    // Contador no topo da lista (sem precisar rolar até o rodapé) e
+    // também no rodapé, junto do Carregar mais.
+    const topCounter = screen.getByText(/transações · mostrando/);
+    expect(topCounter.textContent).toContain('60');
+    expect(topCounter.textContent).toContain('50');
+    expect(
+      topCounter.compareDocumentPosition(
+        screen.getByRole('button', { name: 'Carregar mais' })
+      ) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(screen.getByText(/Mostrando/)).toBeTruthy();
-    expect(document.body.textContent).toContain('50');
-    expect(document.body.textContent).toContain('60');
     expect(screen.queryByText('Lançamento 59')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
     expect(screen.getByText('Lançamento 59')).toBeTruthy();
+    expect(
+      screen.getByText(/transações · mostrando/).textContent
+    ).toContain('60');
     expect(
       screen.queryByRole('button', { name: 'Carregar mais' })
     ).toBeNull();
@@ -198,5 +209,9 @@ describe('Transações (interface)', () => {
     await user.click(screen.getByRole('button', { name: 'Despesas' }));
     expect(screen.queryByText('Lançamento 59')).toBeNull();
     expect(screen.getByRole('button', { name: 'Carregar mais' })).toBeTruthy();
+    // Filtrado, o contador do topo deixa claro que é do recorte.
+    expect(
+      screen.getByText(/transações neste recorte · mostrando/).textContent
+    ).toContain('50');
   });
 });

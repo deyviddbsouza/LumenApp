@@ -599,6 +599,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
       {/* Lista agrupada por dia */}
       <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden">
+        {filtered.length > 0 && (
+          <p className="border-b border-[#F1F5F9] px-4 sm:px-5 py-2.5 text-xs text-[#475569]">
+            <span className="font-numbers font-semibold text-[#1E293B]">
+              {filtered.length}
+            </span>{' '}
+            {filtered.length === 1 ? 'transação' : 'transações'}
+            {hasAnyFilter ? ' neste recorte' : ''} · mostrando{' '}
+            <span className="font-numbers font-semibold text-[#1E293B]">
+              {visible.length}
+            </span>
+          </p>
+        )}
         {filtered.length === 0 ? (
           <div className="py-12 sm:py-14 px-6 text-center">
             <p className="text-sm font-semibold text-[#1E293B]">
