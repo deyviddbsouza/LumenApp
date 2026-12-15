@@ -29,6 +29,8 @@ import {
 } from '../../data/lumenRepository';
 import { formatBRL, formatMonthLabel } from '../../utils/formatters';
 import { QuickEntryBar } from '../QuickEntryBar';
+import { RemindersCard } from '../RemindersCard';
+import type { Reminder } from '../../utils/reminders';
 import { CategoryDonutChart } from '../CategoryDonutChart';
 import { useCountUp } from '../useCountUp';
 
@@ -41,6 +43,8 @@ interface OverviewViewProps {
   onShiftMonth: (delta: number) => void;
   onQuickCommit: (entry: ParsedQuickEntry) => void;
   onNavigate: (section: SectionId) => void;
+  reminders: Reminder[];
+  onReminderAction: (reminder: Reminder) => void;
   onFilterByCategory: (category: string) => void;
   onOpenNewTransaction: (mode?: 'expense' | 'income' | 'card' | 'transfer') => void;
   onOpenNewAccount: () => void;
@@ -56,6 +60,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onShiftMonth,
   onQuickCommit,
   onNavigate,
+  reminders,
+  onReminderAction,
   onFilterByCategory,
   onOpenNewTransaction,
   onOpenNewAccount,
@@ -233,6 +239,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Central de avisos (lembretes); some quando não há avisos */}
+      <RemindersCard
+        reminders={reminders}
+        privacyHidden={privacyHidden}
+        onAction={onReminderAction}
+      />
 
       {/* Accounts list */}
       <section>

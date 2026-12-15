@@ -60,6 +60,14 @@ import { markSessionResolved } from './utils/sessionReady';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/views/OverviewView';
+import {
+  buildReminders,
+  DEFAULT_REMINDER_PREFS,
+  loadReminderPrefs,
+  saveReminderPrefs,
+  type Reminder,
+  type ReminderPrefs,
+} from './utils/reminders';
 
 // Code splitting: secondary screens and modals load on demand, keeping the
 // first paint (login + dashboard) light.
@@ -175,6 +183,45 @@ export default function App() {
   );
   const [privacyHidden, setPrivacyHidden] = useState(false);
   const [txCategoryFilter, setTxCategoryFilter] = useState<string>('all');
+  // Pedido para abrir Transações já filtrada (ex.: aviso de vencidos).
+  const [txFilterRequest, setTxFilterRequest] = useState<{
+    mode: 'pending';
+    nonce: number;
+  } | null>(null);
+  // Lembretes: liga/desliga por tipo, salvo por usuário neste aparelho.
+  const [reminderPrefs, setReminderPrefs] = useState<ReminderPrefs>(
+    DEFAULT_REMINDER_PREFS
+  );
+  useEffect(() => {
+    if (user) setReminderPrefs(loadReminderPrefs(user.id));
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const handleReminderPrefsChange = useCallback(
+    (prefs: ReminderPrefs) => {
+      setReminderPrefs(prefs);
+      if (user) saveReminderPrefs(user.id, prefs);
+    },
+    [user]
+  );
+  const reminders = useMemo(
+    () =>
+      user
+        ? buildReminders({
+            cards: state.cards,
+            transactions: state.transactions,
+            budgets: state.budgets,
+            prefs: reminderPrefs,
+            today: getTodayISO(),
+          })
+        : [],
+    [user, state.cards, state.transactions, state.budgets, reminderPrefs]
+  );
+  const handleReminderAction = useCallback((reminder: Reminder) => {
+    if (reminder.kind === 'overdue-pending') {
+      setTxCategoryFilter('all');
+      setTxFilterRequest({ mode: 'pending', nonce: Date.now() });
+    }
+    setActiveSection(reminder.target);
+  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Modal States for Full CRUD
@@ -1211,6 +1258,8 @@ export default function App() {
                   }
                   onQuickCommit={handleQuickCommit}
                   onNavigate={setActiveSection}
+                  reminders={reminders}
+                  onReminderAction={handleReminderAction}
                   onFilterByCategory={(cat) => {
                     setTxCategoryFilter(cat);
                     setActiveSection('transactions');
@@ -1232,6 +1281,7 @@ export default function App() {
                   state={state}
                   selectedMonth={selectedMonth}
                   categoryFilter={txCategoryFilter}
+                  filterRequest={txFilterRequest}
                   privacyHidden={privacyHidden}
                   onCategoryFilterChange={setTxCategoryFilter}
                   onAddTransaction={() => openCreateTransaction('expense')}
@@ -1321,6 +1371,8 @@ export default function App() {
                   onNavigate={setActiveSection}
                   onSaveCategory={handleSaveCategory}
                   onDeleteCategory={confirmDeleteCategory}
+                  reminderPrefs={reminderPrefs}
+                  onReminderPrefsChange={handleReminderPrefsChange}
                 />
               )}
             </div>

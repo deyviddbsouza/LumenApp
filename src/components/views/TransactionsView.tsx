@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -23,6 +23,8 @@ interface TransactionsViewProps {
   state: LumenState;
   selectedMonth: string;
   categoryFilter: string;
+  /** Pedido externo para abrir já filtrada (aviso de pendentes vencidos). */
+  filterRequest?: { mode: 'pending'; nonce: number } | null;
   privacyHidden: boolean;
   onCategoryFilterChange: (cat: string) => void;
   onAddTransaction: () => void;
@@ -50,6 +52,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   state,
   selectedMonth,
   categoryFilter,
+  filterRequest,
   privacyHidden,
   onCategoryFilterChange,
   onAddTransaction,
@@ -66,6 +69,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     categoryFilter !== 'all'
   );
   const [importOpen, setImportOpen] = useState(false);
+
+  // Aviso de vencidos: abre em Pendentes vendo todos os meses, senão um
+  // vencido de mês passado ficaria escondido pelo filtro do mês atual.
+  useEffect(() => {
+    if (!filterRequest) return;
+    setFilterMode(filterRequest.mode);
+    setAllMonths(true);
+    setQuery('');
+  }, [filterRequest]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
