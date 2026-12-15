@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useModalA11y } from '../useModalA11y';
+import { ModalPortal } from '../ModalPortal';
 import { categoryIcon } from '../categoryIcons';
 import {
   getAccountBalanceCents,
@@ -580,6 +581,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       </section>
 
       {adjustingAccount && (
+        <ModalPortal>
         <div
           className="lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 p-3 sm:p-4"
           role="dialog"
@@ -659,6 +661,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

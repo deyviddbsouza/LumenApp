@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useModalA11y } from './useModalA11y';
+import { ModalPortal } from './ModalPortal';
 
 interface PWAInstallButtonProps {
   variant?: 'topbar' | 'sidebar' | 'auth';
@@ -91,6 +92,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       )}
 
       {showGuide && (
+        <ModalPortal>
         <div
           className="lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
           role="dialog"
@@ -211,6 +213,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </>
   );

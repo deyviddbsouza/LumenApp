@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from '../useModalA11y';
+import { ModalPortal } from '../ModalPortal';
 import { X } from 'lucide-react';
 import type { Account, AccountKind } from '../../types/lumen';
 import {
@@ -90,6 +91,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   };
 
   return (
+    <ModalPortal>
     <div
       className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
       role="dialog"
@@ -252,5 +254,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 };

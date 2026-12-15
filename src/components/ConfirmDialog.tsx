@@ -1,6 +1,7 @@
 import React from 'react';
 import { TriangleAlert, X } from 'lucide-react';
 import { useModalA11y } from './useModalA11y';
+import { ModalPortal } from './ModalPortal';
 
 export interface ConfirmRequest {
   title: string;
@@ -31,6 +32,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   if (!request) return null;
 
   return (
+    <ModalPortal>
     <div
       className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
       role="alertdialog"
@@ -97,5 +99,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 };

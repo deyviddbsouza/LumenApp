@@ -226,10 +226,13 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.animate-view-in { animation: lumen-view-in 0.28s ease-out both; }
-.animate-sheet-in { animation: lumen-sheet-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.animate-toast-in { animation: lumen-toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.animate-backdrop-in { animation: lumen-backdrop-in 0.2s ease-out both; }
+/* fill backwards (não both): o estado final é o natural, e reter o
+   transform do keyframe criaria containing block p/ descendentes
+   fixed (backdrop de modal preso à área da aba, atrás da navegação). */
+.animate-view-in { animation: lumen-view-in 0.28s ease-out backwards; }
+.animate-sheet-in { animation: lumen-sheet-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-toast-in { animation: lumen-toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-backdrop-in { animation: lumen-backdrop-in 0.2s ease-out backwards; }
 
 /* --- Login finance motion backdrop --- */
 @keyframes lumen-float {

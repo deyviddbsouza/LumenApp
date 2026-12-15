@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { ModalPortal } from './ModalPortal';
 
 /**
  * Rede de segurança contra tela em branco: se um componente lançar erro ao
@@ -222,9 +223,11 @@ export class ErrorBoundary extends Component<
 
     if (variant === 'modal') {
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3">
-          {card}
-        </div>
+        <ModalPortal>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3">
+            {card}
+          </div>
+        </ModalPortal>
       );
     }
 
