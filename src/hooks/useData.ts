@@ -21,10 +21,14 @@ import {
   moveCategoryRecordsToFallback,
   renameCategoryInRecords,
 } from '../utils/categories';
-import { getTodayISO } from '../utils/formatters';
+import { formatBRL, getTodayISO } from '../utils/formatters';
 
 interface UseDataParams {
-  showToast: (message: string, kind?: 'success' | 'error') => void;
+  showToast: (
+    message: string,
+    kind?: 'success' | 'error',
+    action?: { label: string; onClick: () => void }
+  ) => void;
   askConfirm: (request: ConfirmRequest) => void;
   txCategoryFilter: string;
   setTxCategoryFilter: (filter: string) => void;
@@ -549,26 +553,49 @@ export function useData({
     }
   };
 
-  const handleContributeGoal = async (goalId: string, amountCents: number) => {
-    if (guardTempItem(goalId) || !beginInFlight(`goal:${goalId}`)) return;
+  const contributeGoal = async (
+    goalId: string,
+    amountCents: number,
+    undoable: boolean
+  ): Promise<boolean> => {
+    if (guardTempItem(goalId) || !beginInFlight(`goal:${goalId}`)) return false;
     applyLocal((prev) => ({
       ...prev,
       goals: prev.goals.map((g) =>
         g.id === goalId
           ? {
               ...g,
-              currentCents: Math.min(g.targetCents, g.currentCents + amountCents),
+              currentCents: Math.max(
+                0,
+                Math.min(g.targetCents, g.currentCents + amountCents)
+              ),
             }
           : g
       ),
     }));
     try {
       await lumenApi.contributeGoal(goalId, amountCents);
+      if (undoable && amountCents > 0) {
+        showToast(`Aporte de ${formatBRL(amountCents)} registrado`, 'success', {
+          label: 'Desfazer',
+          onClick: () => {
+            void contributeGoal(goalId, -amountCents, false).then((ok) => {
+              if (ok) showToast('Aporte desfeito');
+            });
+          },
+        });
+      }
+      return true;
     } catch {
       void refreshData(true);
+      return false;
     } finally {
       endInFlight(`goal:${goalId}`);
     }
+  };
+
+  const handleContributeGoal = async (goalId: string, amountCents: number) => {
+    await contributeGoal(goalId, amountCents, true);
   };
 
   /* ---------------- CUSTOM CATEGORIES CRUD ---------------- */

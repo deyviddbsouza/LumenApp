@@ -503,6 +503,8 @@ html.dark .text-emerald-600,
 html.dark .text-emerald-700,
 html.dark .text-emerald-800 { color: #34d399; }
 html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.4); }
+html.dark .bg-orange-50 { background-color: rgba(234, 88, 12, 0.14); }
+html.dark .text-orange-700 { color: #fb923c; }
 
 /* SVG: ponto da logo, linhas de gráfico e separadores do donut */
 html.dark svg [fill="#0F172A"] { fill: #f8fafc; }

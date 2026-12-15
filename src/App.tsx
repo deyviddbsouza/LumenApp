@@ -146,13 +146,22 @@ export default function App() {
     id: number;
     message: string;
     kind: 'success' | 'error';
+    action?: { label: string; onClick: () => void };
   } | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
   const showToast = useCallback(
-    (message: string, kind: 'success' | 'error' = 'success') => {
+    (
+      message: string,
+      kind: 'success' | 'error' = 'success',
+      action?: { label: string; onClick: () => void }
+    ) => {
       window.clearTimeout(toastTimerRef.current);
-      setToast({ id: Date.now(), message, kind });
-      toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+      setToast({ id: Date.now(), message, kind, action });
+      // Com ação (ex.: Desfazer) o toast fica mais tempo na tela.
+      toastTimerRef.current = window.setTimeout(
+        () => setToast(null),
+        action ? 6000 : 3200
+      );
     },
     []
   );
@@ -374,7 +383,7 @@ export default function App() {
       aria-live="polite"
       className="animate-toast-in fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+6rem)] sm:bottom-8 z-[60] -translate-x-1/2 w-max max-w-[calc(100vw-2rem)]"
     >
-      <div className="flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 pr-5 py-2.5 shadow-xl shadow-slate-900/25">
+      <div className={`flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 py-2.5 shadow-xl shadow-slate-900/25 ${toast.action ? 'pr-2' : 'pr-5'}`}>
         <span
           className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
             toast.kind === 'success'
@@ -388,6 +397,19 @@ export default function App() {
         <span className="text-sm font-semibold text-white">
           {toast.message}
         </span>
+        {toast.action && (
+          <button
+            type="button"
+            onClick={() => {
+              const action = toast.action;
+              setToast(null);
+              action?.onClick();
+            }}
+            className="min-h-[40px] shrink-0 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+          >
+            {toast.action.label}
+          </button>
+        )}
       </div>
     </div>
   );

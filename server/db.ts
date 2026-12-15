@@ -3396,7 +3396,7 @@ class LumenDatabase {
     if (this.isPostgresActive() && this.pool) {
       const res = await this.pool.query(
         `UPDATE public.lumen_goals
-         SET current_cents = LEAST(target_cents, current_cents + $1), updated_at = NOW()
+         SET current_cents = GREATEST(0, LEAST(target_cents, current_cents + $1)), updated_at = NOW()
          WHERE id = $2 AND user_id = $3`,
         [amountCents, goalId, userId]
       );
@@ -3417,9 +3417,12 @@ class LumenDatabase {
       if (!data || data.length === 0) {
         throw new DbHttpError(404, 'Meta não encontrada.');
       }
-      const nextCurrent = Math.min(
-        Number(data[0].target_cents),
-        Number(data[0].current_cents) + amountCents
+      const nextCurrent = Math.max(
+        0,
+        Math.min(
+          Number(data[0].target_cents),
+          Number(data[0].current_cents) + amountCents
+        )
       );
       const updateRes = await this.supabaseAdmin
         .from('lumen_goals')
@@ -3437,7 +3440,7 @@ class LumenDatabase {
     }
     data.goals = data.goals.map((g) =>
       g.id === goalId
-        ? { ...g, currentCents: Math.min(g.targetCents, g.currentCents + amountCents) }
+        ? { ...g, currentCents: Math.max(0, Math.min(g.targetCents, g.currentCents + amountCents)) }
         : g
     );
     this.saveLocal();

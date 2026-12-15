@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import { AlertTriangle, Pencil, Plus, Target, Trash2, X } from 'lucide-react';
 import {
   getBudgetSpentCents,
   type LumenState,
@@ -13,6 +13,14 @@ import {
   parseBRLInputToCents,
 } from '../../utils/formatters';
 import { categoryIcon } from '../categoryIcons';
+import {
+  budgetPace,
+  goalProjection,
+  sortBudgetsByRisk,
+  suggestedContributions,
+  unbudgetedSpending,
+} from '../../utils/planningInsights';
+import { getTodayISO } from '../../utils/formatters';
 
 interface BudgetsAndGoalsViewProps {
   state: LumenState;
@@ -28,7 +36,7 @@ interface BudgetsAndGoalsViewProps {
 }
 
 const actionBtn =
-  'min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-[#64748B] cursor-pointer transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
+  'min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-md text-[#64748B] cursor-pointer';
 
 export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   state,
@@ -57,6 +65,30 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   const totalRemaining = totalLimit - totalSpent;
 
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
+  const todayISO = getTodayISO();
+  const sortedBudgets = sortBudgetsByRisk(
+    state.budgets.map((budget) => {
+      const spentCents = getBudgetSpentCents(
+        budget.category,
+        selectedMonth,
+        state.transactions
+      );
+      return {
+        budget,
+        spentCents,
+        pct:
+          budget.limitCents > 0
+            ? Math.round((spentCents / budget.limitCents) * 100)
+            : 0,
+        isOver: spentCents > budget.limitCents,
+      };
+    })
+  );
+  const unbudgeted = unbudgetedSpending(
+    state.transactions,
+    state.budgets,
+    selectedMonth
+  );
 
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
@@ -69,9 +101,6 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               Orçamento de {formatMonthLabel(selectedMonth)}
             </p>
           </div>
-          <span className="rounded-full bg-[#F1F5F9] px-3 py-1 text-xs font-semibold text-[#334155]">
-            {formatMonthLabel(selectedMonth)}
-          </span>
         </div>
 
         {state.budgets.length === 0 ? (
@@ -91,6 +120,17 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Criar primeiro orçamento</span>
             </button>
+            {unbudgeted.totalCents > 0 && (
+              <p className="mx-auto mt-4 flex max-w-md items-center justify-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-xs font-medium text-[#1E293B]">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-orange-700" aria-hidden="true" />
+                <span>
+                  <span className="font-numbers font-bold">
+                    {mask(formatBRL(unbudgeted.totalCents))}
+                  </span>{' '}
+                  em categorias sem orçamento neste mês
+                </span>
+              </p>
+            )}
           </div>
         ) : (
           <>
@@ -165,6 +205,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             <button
               type="button"
               onClick={onAddBudget}
+              aria-label="Novo orçamento"
               className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -172,18 +213,38 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             </button>
           </div>
 
+
+          {unbudgeted.totalCents > 0 && (
+            <button
+              type="button"
+              onClick={onAddBudget}
+              className="flex w-full items-center gap-2.5 rounded-2xl bg-orange-50 px-4 py-3 text-left cursor-pointer"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 text-orange-700" aria-hidden="true" />
+              <span className="text-xs font-medium text-[#1E293B]">
+                <span className="font-numbers font-bold">
+                  {mask(formatBRL(unbudgeted.totalCents))}
+                </span>{' '}
+                em categorias sem orçamento
+                {unbudgeted.byCategory.length > 0 && (
+                  <span className="text-[#475569]">
+                    {' '}({unbudgeted.byCategory.slice(0, 3).map((c) => c.category).join(', ')}
+                    {unbudgeted.byCategory.length > 3 ? '…' : ''})
+                  </span>
+                )}
+                <span className="font-semibold text-orange-700"> · Definir teto</span>
+              </span>
+            </button>
+          )}
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
-            {state.budgets.map((bud) => {
-              const spentCents = getBudgetSpentCents(
-                bud.category,
+            {sortedBudgets.map(({ budget: bud, spentCents, pct, isOver }) => {
+              const pace = budgetPace(
+                spentCents,
+                bud.limitCents,
                 selectedMonth,
-                state.transactions
+                todayISO
               );
-              const pct = Math.round(
-                (spentCents / Math.max(1, bud.limitCents)) * 100
-              );
-              const isOver = spentCents > bud.limitCents;
-              const isNear = !isOver && pct >= 85;
+              const isNear = pace.status === 'near';
               const remaining = bud.limitCents - spentCents;
               const CategoryIcon = categoryIcon(bud.category, state.categories);
 
@@ -208,20 +269,26 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 text-xs font-semibold ${
+                      className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold ${
                         isOver
                           ? 'text-rose-700'
                           : isNear
-                            ? 'text-amber-700'
+                            ? 'text-orange-700'
                             : 'text-[#475569]'
                       }`}
                     >
                       {isOver ? (
                         <>
-                          passou{' '}
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                          Estourou · passou{' '}
                           <span className="font-numbers">
                             {mask(formatBRL(-remaining))}
                           </span>
+                        </>
+                      ) : isNear ? (
+                        <>
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                          Atenção: <span className="font-numbers">{pct}%</span> usado
                         </>
                       ) : (
                         <>
@@ -251,26 +318,57 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       </button>
                     </span>
                   </div>
-                  <div
-                    className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
-                    role="progressbar"
-                    aria-label={`Orçamento de ${bud.category} usado`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.min(100, pct)}
-                    aria-valuetext={`${pct}% do orçamento de ${bud.category} usado`}
-                  >
+                  <div className="relative">
                     <div
-                      className={`lumen-progress-bar h-full rounded-full ${
-                        isOver
-                          ? 'bg-rose-600'
-                          : isNear
-                            ? 'bg-amber-600'
-                            : 'bg-amber-500'
+                      className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+                      role="progressbar"
+                      aria-label={`Orçamento de ${bud.category} usado`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.min(100, pct)}
+                      aria-valuetext={`${pct}% do orçamento de ${bud.category} usado${
+                        pace.expectedPct !== null
+                          ? `; esperado até hoje: ${pace.expectedPct}%`
+                          : ''
                       }`}
-                      style={{ width: `${Math.min(100, pct)}%` }}
-                    />
+                    >
+                      <div
+                        className={`lumen-progress-bar h-full rounded-full ${
+                          isOver
+                            ? 'bg-rose-600'
+                            : isNear
+                              ? 'bg-orange-600'
+                              : 'bg-amber-500'
+                        }`}
+                        style={{ width: `${Math.min(100, pct)}%` }}
+                      />
+                    </div>
+                    {pace.expectedPct !== null && (
+                      <span
+                        aria-hidden="true"
+                        title={`Esperado até hoje: ${pace.expectedPct}%`}
+                        className="absolute -top-0.5 h-3.5 w-[3px] -translate-x-1/2 rounded-full bg-[#0F172A]"
+                        style={{ left: `${Math.min(100, pace.expectedPct)}%` }}
+                      />
+                    )}
                   </div>
+                  {pace.paceLabel && (
+                    <p
+                      className={`text-xs font-medium ${
+                        pace.daysToExceed !== null
+                          ? 'text-orange-700'
+                          : 'text-[#475569]'
+                      }`}
+                    >
+                      {pace.paceLabel}
+                      {pace.expectedPct !== null && (
+                        <span className="text-[#64748B]">
+                          {' '}· esperado até hoje:{' '}
+                          <span className="font-numbers">{pace.expectedPct}%</span>
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -290,6 +388,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
           <button
             type="button"
             onClick={onAddGoal}
+            aria-label="Nova meta"
             className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -413,6 +512,32 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         </>
                       )}
                     </p>
+                    {(() => {
+                      const projection = goalProjection(goal, todayISO);
+                      if (projection.status === 'achieved') return null;
+                      return (
+                        <p
+                          className={`mt-1 text-xs font-medium ${
+                            projection.status === 'overdue' ||
+                            projection.status === 'late'
+                              ? 'text-orange-700'
+                              : 'text-[#475569]'
+                          }`}
+                        >
+                          {projection.label}
+                          {projection.requiredMonthlyCents !== null &&
+                            projection.status !== 'overdue' && (
+                              <>
+                                {' '}Necessário:{' '}
+                                <span className="font-numbers font-semibold">
+                                  {mask(formatBRL(projection.requiredMonthlyCents))}
+                                </span>
+                                /mês até o alvo.
+                              </>
+                            )}
+                        </p>
+                      );
+                    })()}
                   </div>
 
                   <div className="pt-3 border-t border-[#E2E8F0]">
@@ -444,14 +569,18 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                             type="text"
                             inputMode="decimal"
                             value={aporteInput}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               setAporteInput(
                                 formatCurrencyInputLive(e.target.value)
-                              )
-                            }
+                              );
+                              if (aporteError) setAporteError(null);
+                            }}
                             placeholder="0,00"
                             aria-label="Valor do aporte"
                             aria-invalid={aporteError ? true : undefined}
+                            aria-describedby={
+                              aporteError ? `aporte-erro-${goal.id}` : undefined
+                            }
                             autoFocus
                             className="w-full rounded-full border border-[#E2E8F0] bg-white pl-8 pr-2.5 py-2 text-xs font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
                           />
@@ -471,11 +600,15 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           }}
                           className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer shrink-0"
                         >
-                          X
+                          <X className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </form>
                       {aporteError && (
-                        <p role="alert" className="mt-1.5 text-xs font-medium text-rose-700">
+                        <p
+                          id={`aporte-erro-${goal.id}`}
+                          role="alert"
+                          className="mt-1.5 text-xs font-medium text-rose-700"
+                        >
                           {aporteError}
                         </p>
                       )}
@@ -483,7 +616,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                     ) : (
                       <div className="space-y-2">
                         <div className="grid grid-cols-3 gap-1.5">
-                          {[5000, 10000, 50000].map((cents) => (
+                          {suggestedContributions(goal).map((cents) => (
                             <button
                               key={cents}
                               type="button"
