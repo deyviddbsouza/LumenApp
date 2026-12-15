@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import {
   markDuplicates,
+  parsePdfStatementText,
   parseStatement,
+  reconcileStatementBalance,
 } from '../src/utils/statementImport';
 import type { Transaction } from '../src/types/lumen';
 
@@ -205,5 +208,152 @@ describe('valores e datas limites da importação', () => {
       false,
       false,
     ]);
+  });
+});
+
+describe('saldo final do extrato', () => {
+  test('OFX lê LEDGERBAL/BALAMT e DTASOF (não o AVAILBAL)', () => {
+    const ofx = `OFXHEADER:100
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>
+<STMTTRN><DTPOSTED>20261208<TRNAMT>-185.40<FITID>a1<NAME>Mercado</STMTTRN>
+</BANKTRANLIST><LEDGERBAL><BALAMT>2130.78<DTASOF>20261215120000[-3:BRT]</LEDGERBAL>
+<AVAILBAL><BALAMT>2000.00<DTASOF>20261215</AVAILBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+    const parsed = parseStatement(ofx);
+    expect(parsed.statementBalance).toEqual({
+      amountCents: 213_078,
+      date: '2026-12-15',
+      source: 'ofx-ledger',
+    });
+  });
+
+  test('OFX sem LEDGERBAL não inventa saldo', () => {
+    expect(parseStatement(OFX_SAMPLE).statementBalance).toBeUndefined();
+  });
+
+  test('CSV com coluna Saldo usa o saldo da data mais recente', () => {
+    // Inter (crescente): último saldo é o final.
+    expect(parseStatement(INTER_CSV).statementBalance).toEqual({
+      amountCents: 1_181_010,
+      date: '2026-12-09',
+      source: 'csv-balance-column',
+    });
+    // Decrescente: o saldo final está na primeira linha.
+    const descending = `Data;Descrição;Valor;Saldo
+09/12/2026;Uber;-28,50;11.810,10
+05/12/2026;Salário;5.400,00;12.480,90`;
+    expect(parseStatement(descending).statementBalance?.amountCents).toBe(
+      1_181_010
+    );
+  });
+
+  test('CSV sem saldo não traz statementBalance', () => {
+    expect(parseStatement(NUBANK_CSV).statementBalance).toBeUndefined();
+  });
+
+  test('PDF tabela Data/Histórico/Valor/Saldo com saldo atual', () => {
+    const parsed = parsePdfStatementText(`Extrato conta corrente
+Período 01/12/2026 a 15/12/2026
+Data Histórico Valor Saldo
+01/12/2026 Saldo anterior 1.000,00
+05/12/2026 Salário Empresa XYZ 5.400,00 6.400,00
+08/12/2026 Compra Mercado Livre -185,40 6.214,60
+09/12/2026 Pix enviado João 200,00 6.014,60
+Saldo atual 6.014,60`);
+    expect(parsed.format).toBe('pdf');
+    expect(parsed.entries).toHaveLength(3);
+    expect(parsed.entries[0].type).toBe('income');
+    expect(parsed.entries[1].type).toBe('expense');
+    // Sem sinal explícito: o sinal vem da diferença de saldo.
+    expect(parsed.entries[2].type).toBe('expense');
+    expect(parsed.entries[2].amountCents).toBe(20_000);
+    expect(parsed.statementBalance?.amountCents).toBe(601_460);
+    expect(parsed.statementBalance?.source).toBe('pdf-balance');
+  });
+
+  test('PDF com data como cabeçalho do dia e saldo atual no topo', () => {
+    const parsed = parsePdfStatementText(`Extrato da conta
+Saldo atual R$ 2.130,78
+05 DEZ 2026
+Transferência recebida pelo Pix Maria Silva 150,00
+Compra no débito Padaria 32,50`);
+    expect(parsed.entries).toHaveLength(2);
+    expect(parsed.entries[0].date).toBe('2026-12-05');
+    expect(parsed.entries[0].type).toBe('income');
+    expect(parsed.entries[1].type).toBe('expense');
+    expect(parsed.statementBalance?.amountCents).toBe(213_078);
+  });
+});
+
+describe('reconcileStatementBalance', () => {
+  const row = (
+    type: 'income' | 'expense',
+    amountCents: number,
+    selected = true,
+    duplicate = false
+  ) => ({ selected, duplicate, entry: { type, amountCents } });
+
+  test('bate: resultante igual ao saldo do banco', () => {
+    const result = reconcileStatementBalance({
+      currentBalanceCents: 100_000,
+      rows: [row('income', 540_000), row('expense', 18_540)],
+      statementBalanceCents: 621_460,
+    });
+    expect(result.netSelectedCents).toBe(521_460);
+    expect(result.resultingCents).toBe(621_460);
+    expect(result.differenceCents).toBe(0);
+    expect(result.matches).toBe(true);
+  });
+
+  test('não bate: diferença com sinal', () => {
+    const result = reconcileStatementBalance({
+      currentBalanceCents: 0,
+      rows: [row('income', 540_000), row('expense', 18_540)],
+      statementBalanceCents: 621_460,
+    });
+    expect(result.differenceCents).toBe(-100_000);
+    expect(result.matches).toBe(false);
+  });
+
+  test('duplicados desmarcados ficam fora do total', () => {
+    const result = reconcileStatementBalance({
+      currentBalanceCents: 100_000,
+      rows: [
+        row('income', 540_000),
+        row('expense', 18_540, false, true),
+        row('expense', 3_490, false),
+      ],
+      statementBalanceCents: 640_000,
+    });
+    expect(result.netSelectedCents).toBe(540_000);
+    expect(result.matches).toBe(true);
+  });
+
+  test('sem saldo do banco não há conferência (não bloqueia)', () => {
+    const result = reconcileStatementBalance({
+      currentBalanceCents: 100_000,
+      rows: [row('expense', 18_540)],
+      statementBalanceCents: null,
+    });
+    expect(result.resultingCents).toBe(81_460);
+    expect(result.differenceCents).toBeNull();
+    expect(result.matches).toBeNull();
+  });
+});
+
+describe('conferência só para conta (modal)', () => {
+  test('cartão mostra total a importar, sem painel de saldo', () => {
+    const src = readFileSync(
+      new URL('../src/components/StatementImportModal.tsx', import.meta.url),
+      'utf8'
+    );
+    // Reconciliação só é calculada com conta de destino.
+    expect(src).toContain('destinationAccount && rows.length > 0');
+    expect(src).toContain('A conferência de');
+    expect(src).toContain('saldo vale só para conta');
+    // Não bate: escolha explícita, sem ajuste silencioso.
+    expect(src).toContain("handleImport('adjust')");
+    expect(src).toContain("handleImport('without-adjust')");
+    // PDF é formato aceito e pdfjs é import dinâmico (fora do bundle inicial).
+    expect(src).toContain("await import('../utils/pdfStatement')");
   });
 });

@@ -302,7 +302,8 @@ export function useData({
   /* ---------------- ACCOUNTS CRUD ---------------- */
   const handleSaveAccount = async (
     accInput: Omit<Account, 'id'>,
-    existingId?: string
+    existingId?: string,
+    options?: { rethrow?: boolean }
   ) => {
     const tempId = existingId ?? makeTempId();
     const previous = existingId
@@ -333,21 +334,34 @@ export function useData({
       }));
       void refreshData(true);
       showToast('Não foi possível salvar. Tente de novo.', 'error');
+      if (options?.rethrow) {
+        throw new Error('Não foi possível salvar a conta.');
+      }
     }
   };
 
   const handleAdjustAccountBalance = async (
     acc: Account,
-    targetBalanceCents: number
+    targetBalanceCents: number,
+    // Saldo atual conhecido por quem chama (ex.: resultante da importação
+    // que acabou de acontecer, ainda não refletido em state.transactions
+    // desta closure). Sem isso, ajustar logo após importar contaria os
+    // lançamentos importados duas vezes.
+    knownCurrentBalanceCents?: number
   ) => {
-    if (guardTempItem(acc.id)) return;
-    const currentBalanceCents = getAccountBalanceCents(acc, state.transactions);
+    if (guardTempItem(acc.id)) {
+      throw new Error('Conta ainda está salvando. Tente de novo.');
+    }
+    const currentBalanceCents =
+      knownCurrentBalanceCents ??
+      getAccountBalanceCents(acc, state.transactions);
     const deltaCents = targetBalanceCents - currentBalanceCents;
     if (deltaCents === 0) return;
     const { id, ...rest } = acc;
     await handleSaveAccount(
       { ...rest, initialBalanceCents: acc.initialBalanceCents + deltaCents },
-      id
+      id,
+      { rethrow: true }
     );
   };
 

@@ -1,0 +1,4 @@
+[test]
+# DOM (happy-dom) para os testes de interface em tests/ui/.
+# Os testes de lógica pura não usam DOM e seguem iguais.
+preload = ["./tests/ui/setup.ts"]

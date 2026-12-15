@@ -62,6 +62,10 @@ export default defineConfig(() => {
             '**/*-cyrillic-*',
             '**/*-vietnamese-*',
             '**/*-italic-*',
+            // pdfjs (importação de PDF) é sob demanda: fora do precache
+            // para não pesar a instalação; baixa na primeira importação.
+            '**/pdf-*.js',
+            '**/pdf.worker*.js',
           ],
           navigateFallbackDenylist: [/^\/api\//],
         },

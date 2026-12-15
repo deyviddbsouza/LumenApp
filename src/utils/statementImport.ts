@@ -11,10 +11,20 @@ export interface StatementEntry {
   category: string;
 }
 
+export interface StatementBalance {
+  /** Saldo final informado pelo banco, em centavos (pode ser negativo). */
+  amountCents: number;
+  /** Data do saldo (YYYY-MM-DD), quando o arquivo informa. */
+  date?: string;
+  source: 'ofx-ledger' | 'csv-balance-column' | 'csv-balance-row' | 'pdf-balance';
+}
+
 export interface ParsedStatement {
-  format: 'ofx' | 'csv';
+  format: 'ofx' | 'csv' | 'pdf';
   entries: StatementEntry[];
   skipped: number;
+  /** Saldo final do extrato, quando identificável com segurança. */
+  statementBalance?: StatementBalance;
 }
 
 /** Decodes statement bytes, falling back to windows-1252 (common in BR OFX). */
@@ -87,6 +97,24 @@ function ofxTag(block: string, tag: string): string | undefined {
   return match?.[1]?.trim();
 }
 
+function parseOfxLedgerBalance(content: string): StatementBalance | undefined {
+  // <LEDGERBAL><BALAMT>1234.56<DTASOF>20261215...</LEDGERBAL>
+  const block = content.match(/<LEDGERBAL>([\s\S]*?)(?:<\/LEDGERBAL>|<AVAILBAL>|$)/i)?.[1];
+  if (!block) return undefined;
+  const amountCents = parseCsvAmountCents(ofxTag(block, 'BALAMT') ?? '');
+  if (amountCents === null) return undefined;
+  const asOf = ofxTag(block, 'DTASOF') ?? '';
+  const dateMatch = asOf.match(/^(\d{4})(\d{2})(\d{2})/);
+  const date = dateMatch
+    ? `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`
+    : undefined;
+  return {
+    amountCents,
+    date: date && isValidCalendarDate(date) ? date : undefined,
+    source: 'ofx-ledger',
+  };
+}
+
 export function parseOfx(content: string): ParsedStatement {
   const entries: StatementEntry[] = [];
   let skipped = 0;
@@ -119,7 +147,12 @@ export function parseOfx(content: string): ParsedStatement {
     else skipped++;
   }
 
-  return { format: 'ofx', entries, skipped };
+  return {
+    format: 'ofx',
+    entries,
+    skipped,
+    statementBalance: parseOfxLedgerBalance(content),
+  };
 }
 
 /* ------------------------------- CSV ------------------------------- */
@@ -223,6 +256,7 @@ export function parseCsv(content: string): ParsedStatement {
   let amountCol = 2;
   let creditCol = -1;
   let debitCol = -1;
+  let balanceCol = -1;
 
   outer: for (let i = 0; i < Math.min(lines.length, 15); i++) {
     for (const candidate of [';', ',', '\t', '|']) {
@@ -243,6 +277,7 @@ export function parseCsv(content: string): ParsedStatement {
           !h.includes('saldo') &&
           AMOUNT_HEADERS.some((k) => h === k || h.startsWith(k))
       );
+      const bal = headers.findIndex((h) => h.includes('saldo'));
       if (a < 0 && credit < 0 && debit < 0) continue;
 
       delimiter = candidate;
@@ -251,11 +286,12 @@ export function parseCsv(content: string): ParsedStatement {
       amountCol = a;
       creditCol = credit;
       debitCol = debit;
+      balanceCol = bal;
       let t = -1;
       for (const keyword of TITLE_HEADERS) {
         t = headers.findIndex(
           (h, idx) =>
-            idx !== d && idx !== a && idx !== credit && idx !== debit &&
+            idx !== d && idx !== a && idx !== credit && idx !== debit && idx !== bal &&
             h.includes(keyword)
         );
         if (t >= 0) break;
@@ -265,7 +301,8 @@ export function parseCsv(content: string): ParsedStatement {
           ? t
           : headers.findIndex(
               (_, idx) =>
-                idx !== d && idx !== a && idx !== credit && idx !== debit
+                idx !== d && idx !== a && idx !== credit && idx !== debit &&
+                idx !== bal
             );
       break outer;
     }
@@ -281,6 +318,16 @@ export function parseCsv(content: string): ParsedStatement {
 
   const entries: StatementEntry[] = [];
   let skipped = 0;
+  // Candidatos a saldo final: coluna de saldo (saldo após cada lançamento)
+  // e linhas explícitas de saldo final/atual. A escolha é pela data mais
+  // recente — extratos vêm em ordem crescente ou decrescente.
+  const balanceCandidates: Array<{
+    date: string;
+    index: number;
+    amountCents: number;
+    source: StatementBalance['source'];
+    explicitFinal: boolean;
+  }> = [];
   const start = headerIndex >= 0 ? headerIndex + 1 : 0;
   for (let i = start; i < lines.length; i++) {
     const cells = splitCsvLine(lines[i], delimiter);
@@ -308,6 +355,32 @@ export function parseCsv(content: string): ParsedStatement {
             idx !== dateCol && idx !== amountCol && /[a-zA-Z]/.test(cell)
         ) ?? '';
     }
+    const normalizedTitle = normalizeHeader(title);
+    const isBalanceRow = normalizedTitle.startsWith('saldo');
+    const explicitFinal =
+      /saldo (final|atual|disponivel|em conta)/.test(normalizedTitle);
+    const balanceCellCents =
+      balanceCol >= 0 ? parseCsvAmountCents(cells[balanceCol] ?? '') : null;
+    if (date && isValidCalendarDate(date)) {
+      if (balanceCellCents !== null && !normalizedTitle.includes('anterior')) {
+        balanceCandidates.push({
+          date,
+          index: i,
+          amountCents: balanceCellCents,
+          source: explicitFinal ? 'csv-balance-row' : 'csv-balance-column',
+          explicitFinal,
+        });
+      } else if (explicitFinal && cents !== null) {
+        // Linha "Saldo final" com o valor na coluna de valor.
+        balanceCandidates.push({
+          date,
+          index: i,
+          amountCents: cents,
+          source: 'csv-balance-row',
+          explicitFinal,
+        });
+      }
+    }
     if (!date || cents === null) {
       skipped++;
       continue;
@@ -317,7 +390,69 @@ export function parseCsv(content: string): ParsedStatement {
     else skipped++;
   }
 
-  return { format: 'csv', entries, skipped };
+  return {
+    format: 'csv',
+    entries,
+    skipped,
+    statementBalance: pickCsvStatementBalance(
+      balanceCandidates,
+      entries,
+      lines,
+      headerIndex,
+      delimiter
+    ),
+  };
+}
+
+function pickCsvStatementBalance(
+  candidates: Array<{
+    date: string;
+    index: number;
+    amountCents: number;
+    source: StatementBalance['source'];
+    explicitFinal: boolean;
+  }>,
+  entries: StatementEntry[],
+  lines: string[],
+  headerIndex: number,
+  delimiter: string
+): StatementBalance | undefined {
+  if (candidates.length > 0) {
+    const explicit = candidates.filter((c) => c.explicitFinal);
+    const pool = explicit.length > 0 ? explicit : candidates;
+    const latestDate = pool.reduce(
+      (max, c) => (c.date > max ? c.date : max),
+      pool[0].date
+    );
+    const sameDay = pool.filter((c) => c.date === latestDate);
+    // No mesmo dia, o saldo final é o da última linha em extrato crescente
+    // e o da primeira em extrato decrescente.
+    const descending =
+      entries.length > 1 && entries[0].date > entries[entries.length - 1].date;
+    const chosen = descending
+      ? sameDay.reduce((a, b) => (b.index < a.index ? b : a))
+      : sameDay.reduce((a, b) => (b.index > a.index ? b : a));
+    return {
+      amountCents: chosen.amountCents,
+      date: chosen.date,
+      source: chosen.source,
+    };
+  }
+
+  // Metadados antes do cabeçalho, ex.: "Saldo atual;2.130,78".
+  const metaEnd = headerIndex >= 0 ? headerIndex : Math.min(lines.length, 5);
+  for (let i = 0; i < metaEnd; i++) {
+    const normalized = normalizeHeader(lines[i]);
+    if (!/saldo (final|atual|disponivel|em conta)/.test(normalized)) continue;
+    const cells = splitCsvLine(lines[i], delimiter);
+    for (let c = cells.length - 1; c >= 0; c--) {
+      const cents = parseCsvAmountCents(cells[c]);
+      if (cents !== null && /\d/.test(cells[c])) {
+        return { amountCents: cents, source: 'csv-balance-row' };
+      }
+    }
+  }
+  return undefined;
 }
 
 /** Detects OFX vs CSV by content and parses accordingly. */
@@ -392,4 +527,231 @@ export function markDuplicates(
     seenKeys.add(key);
     return false;
   });
+}
+
+/* ------------------------- Conferência de saldo ------------------------- */
+
+export interface BalanceReconciliation {
+  /** Saldo atual da conta no app. */
+  currentCents: number;
+  /** Líquido dos lançamentos selecionados para importar. */
+  netSelectedCents: number;
+  /** Saldo da conta no app depois de importar os selecionados. */
+  resultingCents: number;
+  /** Saldo informado pelo banco/extrato, ou null sem conferência. */
+  statementCents: number | null;
+  /** resulting - statement; null sem conferência. */
+  differenceCents: number | null;
+  /** true/false quando há saldo do banco; null sem conferência. */
+  matches: boolean | null;
+}
+
+/**
+ * Confere se importar os selecionados faz o saldo do app bater com o
+ * saldo do banco. Duplicados desmarcados ficam fora do total (não serão
+ * importados); um duplicado marcado manualmente entra, porque ele de
+ * fato será lançado e mexe no saldo.
+ */
+export function reconcileStatementBalance(input: {
+  currentBalanceCents: number;
+  rows: Array<{
+    selected: boolean;
+    duplicate: boolean;
+    entry: Pick<StatementEntry, 'type' | 'amountCents'>;
+  }>;
+  statementBalanceCents: number | null;
+}): BalanceReconciliation {
+  let netSelectedCents = 0;
+  for (const row of input.rows) {
+    if (!row.selected) continue;
+    netSelectedCents +=
+      row.entry.type === 'income'
+        ? row.entry.amountCents
+        : -row.entry.amountCents;
+  }
+  const resultingCents = input.currentBalanceCents + netSelectedCents;
+  const statementCents = input.statementBalanceCents;
+  const differenceCents =
+    statementCents === null ? null : resultingCents - statementCents;
+  return {
+    currentCents: input.currentBalanceCents,
+    netSelectedCents,
+    resultingCents,
+    statementCents,
+    differenceCents,
+    matches: differenceCents === null ? null : differenceCents === 0,
+  };
+}
+
+/* -------------------------------- PDF -------------------------------- */
+/*
+ * Parser do TEXTO extraído de um PDF de extrato (a extração em si fica em
+ * pdfStatement.ts, com pdfjs sob demanda). Formatos brasileiros comuns:
+ * tabela Data/Histórico/Valor/Saldo, data como cabeçalho do dia e linhas
+ * "Saldo atual/final". O sinal vem, nesta ordem: sinal explícito (-, D/C),
+ * diferença para o saldo anterior da própria tabela, palavras-chave.
+ */
+
+const PT_MONTHS: Record<string, number> = {
+  jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6,
+  jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12,
+};
+
+const PDF_AMOUNT_RE =
+  /\(?-?\s*(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:-|D|C)?\)?/gi;
+
+function pdfLineDate(
+  line: string,
+  fallbackYear: number
+): { date: string; rest: string } | null {
+  let match = line.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (match) {
+    const date = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+    if (isValidCalendarDate(date)) {
+      return { date, rest: line.replace(match[0], ' ') };
+    }
+  }
+  match = line.match(
+    /(\d{1,2})\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?(?:\s+(?:de\s+)?(\d{4}))?/i
+  );
+  if (match) {
+    const month = PT_MONTHS[match[2].toLowerCase()];
+    const year = match[3] ? Number(match[3]) : fallbackYear;
+    const date = `${year}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+    if (isValidCalendarDate(date)) {
+      return { date, rest: line.replace(match[0], ' ') };
+    }
+  }
+  match = line.match(/(?:^|\s)(\d{1,2})\/(\d{1,2})(?!\d|\/)/);
+  if (match) {
+    const date = `${fallbackYear}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+    if (isValidCalendarDate(date)) {
+      return { date, rest: line.replace(match[0], ' ') };
+    }
+  }
+  return null;
+}
+
+const PDF_INCOME_WORDS =
+  /(credito|recebid|deposito|salario|entrada|estorno|reembolso|rendimento|transferencia recebida|pix recebido)/;
+const PDF_EXPENSE_WORDS =
+  /(debito|compra|pagamento|saque|tarifa|enviad|boleto|fatura|anuidade|juros|iof)/;
+
+export function parsePdfStatementText(text: string): ParsedStatement {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  // Ano de referência para datas sem ano: o ano mais citado no documento.
+  const years = [...text.matchAll(/\b(20\d{2})\b/g)].map((m) => Number(m[1]));
+  const fallbackYear = years.length
+    ? years.sort((a, b) => years.filter((y) => y === b).length - years.filter((y) => y === a).length)[0]
+    : new Date().getFullYear();
+
+  const entries: StatementEntry[] = [];
+  let skipped = 0;
+  let currentDate: string | null = null;
+  let previousBalanceCents: number | null = null;
+  let statementBalance: StatementBalance | undefined;
+
+  for (const line of lines) {
+    const normalized = normalizeHeader(line);
+    const amounts = [...line.matchAll(PDF_AMOUNT_RE)]
+      .map((m) => ({ raw: m[0], cents: parseCsvAmountCents(m[0]) }))
+      .filter((a): a is { raw: string; cents: number } => a.cents !== null);
+
+    // Linhas de saldo do banco.
+    if (normalized.startsWith('saldo') || /\bsaldo (atual|final|disponivel|em conta|anterior|do dia)\b/.test(normalized)) {
+      const cents = amounts.length ? amounts[amounts.length - 1].cents : null;
+      if (cents !== null) {
+        if (normalized.includes('anterior')) {
+          previousBalanceCents = cents;
+        } else {
+          const lineDate = pdfLineDate(line, fallbackYear);
+          statementBalance = {
+            amountCents: cents,
+            date: lineDate?.date,
+            source: 'pdf-balance',
+          };
+          previousBalanceCents = cents;
+        }
+      }
+      const lineDate = pdfLineDate(line, fallbackYear);
+      if (lineDate) currentDate = lineDate.date;
+      continue;
+    }
+
+    const lineDate = pdfLineDate(line, fallbackYear);
+    if (lineDate) currentDate = lineDate.date;
+
+    if (amounts.length === 0) continue;
+    // Cabeçalhos/rodapés comuns sem lançamento.
+    if (/^(data|historico|descricao|valor|saldo|extrato|periodo|agencia|conta|pagina|total)\b/.test(normalized) && !lineDate) {
+      continue;
+    }
+
+    const date = lineDate?.date ?? currentDate;
+    if (!date) {
+      skipped++;
+      continue;
+    }
+
+    // Com 2+ valores e data na linha: último é o saldo após o lançamento.
+    let amount = amounts[amounts.length - 1];
+    let balanceAfter: number | null = null;
+    if (amounts.length >= 2 && lineDate) {
+      balanceAfter = amounts[amounts.length - 1].cents;
+      amount = amounts[amounts.length - 2];
+    }
+
+    let rest = lineDate ? lineDate.rest : line;
+    for (const a of amounts) rest = rest.replace(a.raw, ' ');
+    const title = cleanTitle(rest.replace(/R\$/g, ' '));
+    if (!title || title.length < 2) {
+      skipped++;
+      continue;
+    }
+
+    // Sinal: explícito > diferença de saldo > palavra-chave > despesa.
+    let signedCents: number;
+    const rawAmount = amount.raw.trim();
+    const explicitNegative =
+      rawAmount.startsWith('-') || rawAmount.startsWith('(') ||
+      /-\s*$/.test(rawAmount) || /\d\s*D$/i.test(rawAmount);
+    const explicitPositive = /\d\s*C$/i.test(rawAmount);
+    if (explicitNegative) signedCents = -Math.abs(amount.cents);
+    else if (explicitPositive) signedCents = Math.abs(amount.cents);
+    else if (
+      balanceAfter !== null &&
+      previousBalanceCents !== null &&
+      Math.abs(balanceAfter - previousBalanceCents) === Math.abs(amount.cents)
+    ) {
+      signedCents = balanceAfter - previousBalanceCents;
+    } else if (PDF_INCOME_WORDS.test(normalizeHeader(title))) {
+      signedCents = Math.abs(amount.cents);
+    } else if (PDF_EXPENSE_WORDS.test(normalizeHeader(title))) {
+      signedCents = -Math.abs(amount.cents);
+    } else {
+      signedCents = amount.cents < 0 ? amount.cents : -Math.abs(amount.cents);
+    }
+
+    const entry = toEntry(date, title, signedCents);
+    if (entry) entries.push(entry);
+    else skipped++;
+
+    if (balanceAfter !== null) {
+      previousBalanceCents = balanceAfter;
+      // Último saldo da tabela é o saldo final, salvo linha explícita.
+      if (!statementBalance || statementBalance.source === 'pdf-balance') {
+        statementBalance = {
+          amountCents: balanceAfter,
+          date,
+          source: 'pdf-balance',
+        };
+      }
+    }
+  }
+
+  return { format: 'pdf', entries, skipped, statementBalance };
 }

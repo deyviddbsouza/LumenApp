@@ -582,6 +582,7 @@ export default function App() {
                   onTogglePaid={handleTogglePaid}
                   onDeleteTransaction={deleteTransactionWithUndo}
                   onImportTransactions={handleImportTransactions}
+                  onAdjustAccountBalance={handleAdjustAccountBalance}
                 />
               )}
 

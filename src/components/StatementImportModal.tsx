@@ -1,16 +1,24 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { FileUp, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileUp, X } from 'lucide-react';
 import type { Account, CreditCard, CustomCategory, Transaction } from '../types/lumen';
 import {
   EXTERNAL_ID_NOTE_PREFIX,
   decodeStatementBytes,
   markDuplicates,
   parseStatement,
+  reconcileStatementBalance,
+  type StatementBalance,
   type StatementEntry,
 } from '../utils/statementImport';
+import { getAccountBalanceCents } from '../data/lumenRepository';
 import { useModalA11y } from './useModalA11y';
 import { ModalPortal } from './ModalPortal';
-import { formatBRL, formatFullDateBR } from '../utils/formatters';
+import {
+  formatBRL,
+  formatCentsToInput,
+  formatFullDateBR,
+  parseBRLInputToCents,
+} from '../utils/formatters';
 import { categoryNamesForKind } from '../utils/categories';
 
 interface StatementImportModalProps {
@@ -20,6 +28,11 @@ interface StatementImportModalProps {
   existingTransactions: Transaction[];
   onClose: () => void;
   onImport: (inputs: Array<Omit<Transaction, 'id'>>) => Promise<number>;
+  onAdjustAccountBalance?: (
+    acc: Account,
+    targetBalanceCents: number,
+    knownCurrentBalanceCents?: number
+  ) => Promise<void>;
 }
 
 interface PreviewRow {
@@ -36,6 +49,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   existingTransactions,
   onClose,
   onImport,
+  onAdjustAccountBalance,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const importingRef = useRef(false);
@@ -52,6 +66,11 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importedCount, setImportedCount] = useState<number | null>(null);
+  const [adjustedToCents, setAdjustedToCents] = useState<number | null>(null);
+  // Saldo final lido do arquivo (OFX/CSV/PDF) e campo editável de
+  // conferência: pré-preenchido quando o arquivo traz, manual quando não.
+  const [fileBalance, setFileBalance] = useState<StatementBalance | null>(null);
+  const [bankBalanceInput, setBankBalanceInput] = useState('');
 
   const isCardDestination = destination.startsWith('card:');
 
@@ -78,13 +97,36 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
     const seq = ++fileSeqRef.current;
     setError(null);
     setImportedCount(null);
+    setAdjustedToCents(null);
     try {
-      const content = decodeStatementBytes(await file.arrayBuffer());
+      const bytes = await file.arrayBuffer();
       if (seq !== fileSeqRef.current) return;
-      const parsed = parseStatement(content);
+      const header = new TextDecoder('latin1').decode(bytes.slice(0, 8));
+      const isPdf =
+        file.type === 'application/pdf' ||
+        file.name.toLowerCase().endsWith('.pdf') ||
+        header.startsWith('%PDF');
+      let parsed;
+      if (isPdf) {
+        // pdfjs só é baixado quando um PDF é escolhido.
+        const { parsePdfStatement } = await import('../utils/pdfStatement');
+        if (seq !== fileSeqRef.current) return;
+        parsed = await parsePdfStatement(bytes);
+      } else {
+        parsed = parseStatement(decodeStatementBytes(bytes));
+      }
+      if (seq !== fileSeqRef.current) return;
+      setFileBalance(parsed.statementBalance ?? null);
+      setBankBalanceInput(
+        parsed.statementBalance
+          ? formatCentsToInput(parsed.statementBalance.amountCents)
+          : ''
+      );
       if (parsed.entries.length === 0) {
         setError(
-          'Não encontrei lançamentos nesse arquivo. Confira se é um extrato OFX ou CSV do seu banco.'
+          isPdf
+            ? 'Não encontrei lançamentos nesse PDF. Se ele for uma imagem/foto do extrato, exporte em OFX ou CSV no app do banco; se tiver texto, confira se é o extrato da conta.'
+            : 'Não encontrei lançamentos nesse arquivo. Confira se é um extrato OFX, CSV ou PDF do seu banco.'
         );
         setRows([]);
         setFileName(file.name);
@@ -141,7 +183,30 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
     return { income, expense };
   }, [selectedRows]);
 
-  const handleImport = async () => {
+  const destinationAccount = !isCardDestination
+    ? accounts.find((acc) => acc.id === destination.slice(8))
+    : undefined;
+  const bankBalanceCents =
+    bankBalanceInput.trim() === ''
+      ? null
+      : parseBRLInputToCents(bankBalanceInput);
+  const bankBalanceInvalid =
+    bankBalanceInput.trim() !== '' && bankBalanceCents === null;
+  // Conferência só para conta: no cartão o extrato é fatura, não saldo.
+  const reconciliation =
+    destinationAccount && rows.length > 0
+      ? reconcileStatementBalance({
+          currentBalanceCents: getAccountBalanceCents(
+            destinationAccount,
+            existingTransactions
+          ),
+          rows,
+          statementBalanceCents: bankBalanceInvalid ? null : bankBalanceCents,
+        })
+      : null;
+  const balanceMismatch = reconciliation?.matches === false;
+
+  const handleImport = async (mode: 'direct' | 'adjust' | 'without-adjust' = 'direct') => {
     if (selectedRows.length === 0 || !destination) return;
     importingRef.current = true;
     setImporting(true);
@@ -169,6 +234,30 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       setImportedCount(count);
       setRows([]);
       setFileName(null);
+      setFileBalance(null);
+      setBankBalanceInput('');
+      if (mode === 'adjust' && reconciliation && destinationAccount) {
+        if (count < selectedRows.length) {
+          // Importação parcial: não ajustar (o resultante real é outro)
+          // e não duplicar — reimportar detecta os já lançados.
+          setError(
+            `Só ${count} de ${selectedRows.length} lançamentos entraram, então o saldo NÃO foi ajustado. Importe o arquivo de novo para completar (os repetidos serão detectados) ou use Ajustar saldo em Contas.`
+          );
+        } else if (onAdjustAccountBalance && bankBalanceCents !== null) {
+          try {
+            await onAdjustAccountBalance(
+              destinationAccount,
+              bankBalanceCents,
+              reconciliation.resultingCents
+            );
+            setAdjustedToCents(bankBalanceCents);
+          } catch {
+            setError(
+              'Os lançamentos foram importados, mas o ajuste de saldo falhou. Não importe de novo (os repetidos seriam detectados); use Ajustar saldo em Contas para deixar o saldo igual ao do banco.'
+            );
+          }
+        }
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -218,10 +307,10 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
         <div className="lumen-modal-form min-w-0">
           <div className="lumen-modal-scroll space-y-4">
           <p className="text-sm text-[#64748B]">
-            Exporte o extrato no app do seu banco em <strong>OFX</strong> ou{' '}
-            <strong>CSV</strong> e selecione o arquivo. Você revisa tudo antes
-            de importar, e lançamentos repetidos são detectados
-            automaticamente.
+            Exporte o extrato no app do seu banco em <strong>OFX</strong>,{' '}
+            <strong>CSV</strong> ou <strong>PDF</strong> e selecione o
+            arquivo. Você revisa tudo antes de importar, lançamentos
+            repetidos são detectados e o saldo é conferido com o do banco.
           </p>
 
           <div>
@@ -264,7 +353,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".ofx,.csv,.txt"
+            accept=".ofx,.csv,.txt,.pdf,application/pdf"
             className="hidden"
             aria-label="Arquivo do extrato"
             onChange={(e) => {
@@ -280,7 +369,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#CBD5E1] hover:border-amber-400 hover:bg-amber-50 px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
           >
             <FileUp className="h-4 w-4 text-amber-500" aria-hidden="true" />
-            <span className="min-w-0 [overflow-wrap:anywhere] text-left">{fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX ou CSV'}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere] text-left">{fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX, CSV ou PDF'}</span>
           </button>
 
           {error && (
@@ -296,6 +385,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                 ? 'lançamento importado'
                 : 'lançamentos importados'}{' '}
               com sucesso. 🎉
+              {adjustedToCents !== null &&
+                ` Saldo ajustado para ${formatBRL(adjustedToCents)}, igual ao do banco.`}
             </p>
           )}
 
@@ -404,34 +495,185 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                   </li>
                 ))}
               </ul>
+
+              {isCardDestination ? (
+                <p className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 text-xs text-[#475569]">
+                  Total a importar no cartão:{' '}
+                  <strong className="font-numbers text-[#1E293B]">
+                    {formatBRL(selectedTotals.expense - selectedTotals.income)}
+                  </strong>{' '}
+                  (saídas menos entradas selecionadas). A conferência de
+                  saldo vale só para conta — no cartão, o extrato é a fatura.
+                </p>
+              ) : reconciliation ? (
+                <section
+                  aria-label="Conferência de saldo"
+                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 space-y-2"
+                >
+                  <h3 className="text-[13px] font-bold text-[#0F172A]">
+                    Conferência de saldo
+                  </h3>
+                  <dl className="space-y-1 text-sm text-[#334155]">
+                    <div className="flex flex-wrap justify-between gap-x-3">
+                      <dt>Saldo atual no Lumen</dt>
+                      <dd className="font-numbers font-semibold">
+                        {formatBRL(reconciliation.currentCents)}
+                      </dd>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-x-3">
+                      <dt>Selecionados (líquido)</dt>
+                      <dd className="font-numbers font-semibold">
+                        {formatBRL(reconciliation.netSelectedCents, true)}
+                      </dd>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-x-3">
+                      <dt>Saldo após importar</dt>
+                      <dd className="font-numbers font-semibold">
+                        {formatBRL(reconciliation.resultingCents)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div>
+                    <label
+                      htmlFor="import-bank-balance"
+                      className="block text-[13px] font-semibold text-[#334155] mb-1.5"
+                    >
+                      Saldo atual no banco{' '}
+                      <span className="font-normal text-[#64748B]">
+                        (opcional)
+                      </span>
+                    </label>
+                    <input
+                      id="import-bank-balance"
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      disabled={importing}
+                      value={bankBalanceInput}
+                      onChange={(e) => setBankBalanceInput(e.target.value)}
+                      placeholder="Ex.: 2.130,78"
+                      aria-describedby="import-bank-balance-hint"
+                      aria-invalid={bankBalanceInvalid}
+                      className="w-full rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+                    />
+                    <p
+                      id="import-bank-balance-hint"
+                      className="mt-1.5 text-xs text-[#475569]"
+                    >
+                      {fileBalance
+                        ? `Lido do extrato${fileBalance.date ? ` de ${formatFullDateBR(fileBalance.date)}` : ''}. Confira e ajuste se o saldo de hoje for outro.`
+                        : 'O extrato não trouxe o saldo final. Informe o saldo atual do banco para conferir antes de importar.'}
+                    </p>
+                    {bankBalanceInvalid && (
+                      <p role="alert" className="mt-1.5 text-xs font-medium text-rose-700">
+                        Informe um valor válido, ex.: 2.130,78 — ou apague o
+                        campo para importar sem conferir.
+                      </p>
+                    )}
+                  </div>
+                  {reconciliation.matches === true && (
+                    <p className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-700">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      Saldo confere com o extrato — pode importar direto.
+                    </p>
+                  )}
+                  {reconciliation.matches === false &&
+                    reconciliation.differenceCents !== null && (
+                      <p
+                        role="alert"
+                        className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-sm text-amber-800"
+                      >
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>
+                          <strong>
+                            Diferença de{' '}
+                            {formatBRL(
+                              Math.abs(reconciliation.differenceCents)
+                            )}
+                          </strong>{' '}
+                          — após importar, o Lumen ficaria{' '}
+                          {reconciliation.differenceCents > 0
+                            ? 'acima'
+                            : 'abaixo'}{' '}
+                          do banco. Pode ser saldo inicial, lançamento
+                          faltando ou duplicado. Escolha abaixo como seguir;
+                          nada é ajustado sem você pedir.
+                        </span>
+                      </p>
+                    )}
+                  {reconciliation.matches === null && !bankBalanceInvalid && (
+                    <p className="text-xs text-[#475569]">
+                      Extrato sem saldo final — conferência não feita.
+                    </p>
+                  )}
+                </section>
+              ) : null}
             </>
           )}
 
           </div>
 
-          <div className="lumen-modal-footer flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={importing}
-              className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
-            >
-              {importedCount !== null ? 'Fechar' : 'Cancelar'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleImport()}
-              disabled={
-                importing || selectedRows.length === 0 || accounts.length === 0
-              }
-              className="flex-1 min-h-[44px] rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
-            >
-              {importing
-                ? 'Importando...'
-                : `Importar ${selectedRows.length} ${
-                    selectedRows.length === 1 ? 'lançamento' : 'lançamentos'
-                  }`}
-            </button>
+          <div className="lumen-modal-footer pt-1">
+            {balanceMismatch && bankBalanceCents !== null ? (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleImport('adjust')}
+                  disabled={importing || selectedRows.length === 0 || accounts.length === 0}
+                  className="w-full min-h-[44px] rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {importing
+                    ? 'Importando...'
+                    : `Importar e ajustar saldo para ${formatBRL(bankBalanceCents)}`}
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    disabled={importing}
+                    className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleImport('without-adjust')}
+                    disabled={importing || selectedRows.length === 0 || accounts.length === 0}
+                    className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-40 px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Importar sem ajustar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={importing}
+                  className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+                >
+                  {importedCount !== null ? 'Fechar' : 'Cancelar'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleImport('direct')}
+                  disabled={
+                    importing ||
+                    selectedRows.length === 0 ||
+                    accounts.length === 0 ||
+                    bankBalanceInvalid
+                  }
+                  className="flex-1 min-h-[44px] rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {importing
+                    ? 'Importando...'
+                    : `Importar ${selectedRows.length} ${
+                        selectedRows.length === 1 ? 'lançamento' : 'lançamentos'
+                      }`}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

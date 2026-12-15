@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { LumenState } from '../../data/lumenRepository';
-import type { Transaction, TransactionType } from '../../types/lumen';
+import type { Account, Transaction, TransactionType } from '../../types/lumen';
 import { StatementImportModal } from '../StatementImportModal';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { formatBRL, getTodayISO } from '../../utils/formatters';
@@ -45,6 +45,11 @@ interface TransactionsViewProps {
   onImportTransactions: (
     inputs: Array<Omit<Transaction, 'id'>>
   ) => Promise<number>;
+  onAdjustAccountBalance: (
+    acc: Account,
+    targetBalanceCents: number,
+    knownCurrentBalanceCents?: number
+  ) => Promise<void>;
 }
 
 type FilterMode = 'all' | TransactionType | 'card' | 'pending';
@@ -71,6 +76,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onTogglePaid,
   onDeleteTransaction,
   onImportTransactions,
+  onAdjustAccountBalance,
 }) => {
   const [query, setQuery] = useState('');
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
@@ -798,6 +804,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             existingTransactions={state.transactions}
             onClose={() => setImportOpen(false)}
             onImport={onImportTransactions}
+            onAdjustAccountBalance={onAdjustAccountBalance}
           />
         </ErrorBoundary>
       )}
