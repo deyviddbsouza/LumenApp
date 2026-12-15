@@ -36,6 +36,7 @@ import {
   RESET_LINK_INVALID_MESSAGE,
   resolvePasswordResetRedirectUrl,
 } from './src/utils/passwordRecovery.ts';
+import { resolveEmailConfirmationRedirectUrl } from './src/utils/emailConfirmation.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -513,6 +514,11 @@ export async function createApiApp(): Promise<express.Express> {
           email: emailCheck.normalized,
           password: passwordStr,
           options: {
+            // Link de confirmação volta para a origem do app
+            // (allowlist), não para o site_url do Supabase.
+            emailRedirectTo: resolveEmailConfirmationRedirectUrl(
+              req.headers.origin
+            ),
             data: toUserMetadataPayload({ name: nameCheck.normalized }),
           },
         });
@@ -769,26 +775,35 @@ export async function createApiApp(): Promise<express.Express> {
           if (!signInErr && signInData.user) {
             authUser = signInData.user;
             authSession = signInData.session;
-          } else if (
-            !signInErr?.message?.toLowerCase().includes('email not confirmed')
-          ) {
+          } else {
+            // Sincroniza conta local no Supabase Auth. Se o e-mail
+            // ainda não foi confirmado, o signUp de um usuário não
+            // confirmado reenvia o e-mail de confirmação (com o
+            // rate limit do Supabase) — é o caminho de reenvio que
+            // a tela de link expirado orienta.
+            const emailNotConfirmed = signInErr?.message
+              ?.toLowerCase()
+              .includes('email not confirmed');
             const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
               email: normalizedEmail,
               password,
               options: {
+                emailRedirectTo: resolveEmailConfirmationRedirectUrl(
+                  req.headers.origin
+                ),
                 data: toUserMetadataPayload(user),
               },
             });
-            if (!signUpErr && signUpData.user) {
+            if (!signUpErr && signUpData.user && !emailNotConfirmed) {
               lumenDb.setLastAuthError(null);
               authUser = signUpData.user;
               authSession = signUpData.session;
             } else if (signUpErr) {
               lumenDb.setLastAuthError(signUpErr.message);
               console.log('[Lumen Auth] Supabase login signUp sync notice:', signUpErr.message);
+            } else if (emailNotConfirmed) {
+              lumenDb.setLastAuthError(signInErr?.message ?? null);
             }
-          } else if (signInErr) {
-            lumenDb.setLastAuthError(signInErr.message);
           }
 
           if (authUser?.id) {

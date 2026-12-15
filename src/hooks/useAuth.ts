@@ -9,6 +9,10 @@ import {
   parseRecoveryFragment,
   type RecoveryFragment,
 } from '../utils/passwordRecovery';
+import {
+  parseEmailConfirmationReturn,
+  type EmailConfirmationReturn,
+} from '../utils/emailConfirmation';
 import { markSessionResolved } from '../utils/sessionReady';
 
 interface UseAuthParams {
@@ -34,20 +38,60 @@ export function useAuth({
   resetUi,
   onAuthenticatedUi,
 }: UseAuthParams) {
-  // Retorno do link "esqueci minha senha": tokens vêm no fragmento.
-  // Captura uma vez e limpa a URL para o token não ficar no histórico.
-  const [recovery, setRecovery] = useState<RecoveryFragment | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const parsed = parseRecoveryFragment(window.location.hash);
-    if (parsed) {
+  // Retornos de link de e-mail (confirmação de cadastro e "esqueci
+  // minha senha"): tokens vêm no fragmento. Captura uma vez e limpa
+  // a URL para o token não ficar no histórico. A confirmação é
+  // checada primeiro: um link de confirmação expirado volta com
+  // ?confirmed=1#error=...&error_code=otp_expired, que o parser de
+  // recovery também reconheceria como erro dele.
+  const [initialEmailReturn] = useState<{
+    recovery: RecoveryFragment | null;
+    emailConfirmation: EmailConfirmationReturn | null;
+  }>(() => {
+    if (typeof window === 'undefined') {
+      return { recovery: null, emailConfirmation: null };
+    }
+    const { hash, search, pathname } = window.location;
+    const emailConfirmation = parseEmailConfirmationReturn(hash, search);
+    if (emailConfirmation) {
+      const params = new URLSearchParams(search);
+      params.delete('confirmed');
+      const rest = params.toString();
       window.history.replaceState(
         null,
         '',
-        `${window.location.pathname}${window.location.search}`
+        `${pathname}${rest ? `?${rest}` : ''}`
+      );
+      return { recovery: null, emailConfirmation };
+    }
+    // ?confirmed=1 forjado/sem token: sem tela, só limpa o marcador.
+    if (new URLSearchParams(search).get('confirmed') === '1') {
+      const params = new URLSearchParams(search);
+      params.delete('confirmed');
+      const rest = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${pathname}${rest ? `?${rest}` : ''}${hash}`
       );
     }
-    return parsed;
+    const recovery = parseRecoveryFragment(hash);
+    if (recovery) {
+      window.history.replaceState(
+        null,
+        '',
+        `${pathname}${window.location.search}`
+      );
+    }
+    return { recovery, emailConfirmation: null };
   });
+  const [recovery, setRecovery] = useState<RecoveryFragment | null>(
+    initialEmailReturn.recovery
+  );
+  const [emailConfirmation, setEmailConfirmation] =
+    useState<EmailConfirmationReturn | null>(
+      initialEmailReturn.emailConfirmation
+    );
   const [user, setUser] = useState<AuthUser | null>(null);
   const [restoringSession, setRestoringSession] = useState(true);
 
@@ -78,7 +122,9 @@ export function useAuth({
   }, [showToast]);
 
   // Restore the session from the httpOnly cookie so refreshing the app
-  // does not log the user out.
+  // does not log the user out. A tela de confirmação de e-mail NÃO
+  // bloqueia a restauração: quem já tem sessão local válida cai no
+  // app ao tocar em "Entrar no Lumen".
   useEffect(() => {
     if (recovery) {
       setRestoringSession(false);
@@ -130,8 +176,12 @@ export function useAuth({
     showToast('Senha redefinida. Entre com a nova senha.');
   };
 
+  const dismissEmailConfirmation = () => setEmailConfirmation(null);
+
   return {
     recovery,
+    emailConfirmation,
+    dismissEmailConfirmation,
     user,
     setUser,
     restoringSession,

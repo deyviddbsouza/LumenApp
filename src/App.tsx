@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { EmailConfirmedScreen } from './components/EmailConfirmedScreen';
 import type { SectionId, Transaction } from './types/lumen';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -257,6 +258,8 @@ export default function App() {
 
   const {
     recovery,
+    emailConfirmation,
+    dismissEmailConfirmation,
     user,
     setUser,
     restoringSession,
@@ -419,6 +422,23 @@ export default function App() {
     </div>
   );
 
+
+  // Retorno do link de confirmação de e-mail: tela própria por cima
+  // de tudo. Ao continuar, com sessão local válida cai no app; sem
+  // sessão (ou ainda restaurando), no login/carregamento abaixo.
+  if (emailConfirmation) {
+    return (
+      <>
+        <EmailConfirmedScreen
+          result={emailConfirmation}
+          hasSession={Boolean(user)}
+          onContinue={dismissEmailConfirmation}
+        />
+        {toastElement}
+        <OfflineIndicator />
+      </>
+    );
+  }
 
   if (!user || recovery) {
     if (!recovery && restoringSession) {
