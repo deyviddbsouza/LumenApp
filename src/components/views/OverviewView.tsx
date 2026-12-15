@@ -496,11 +496,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     ? Math.min(1, spent / budget.limitCents)
                     : 0;
                 const over = spent > budget.limitCents;
+                const pct =
+                  budget.limitCents > 0
+                    ? Math.round((spent / budget.limitCents) * 100)
+                    : 0;
                 return (
                   <button
                     key={budget.id}
                     type="button"
                     onClick={() => onNavigate('budgets')}
+                    aria-label={
+                      privacyHidden
+                        ? `${budget.category}: valores ocultos. Ver planejamento`
+                        : `${budget.category}: ${formatBRL(spent)} de ${formatBRL(budget.limitCents)}, ${pct}% do orçamento usado. Ver planejamento`
+                    }
                     className="lumen-press w-full text-left cursor-pointer"
                   >
                     <span className="flex items-center justify-between gap-3 text-sm">
@@ -523,7 +532,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         </span>
                       </span>
                     </span>
-                    <span className="mt-1.5 block h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
+                    <span
+                      className="mt-1.5 block h-2 rounded-full bg-[#F1F5F9] overflow-hidden"
+                      aria-hidden="true"
+                    >
                       <span
                         className={`lumen-progress-bar block h-full rounded-full ${
                           over ? 'bg-rose-500' : 'bg-amber-400'
@@ -599,7 +611,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         {mask(formatBRL(row.cents))}
                       </span>
                     </div>
-                    <div className="mt-1.5 h-2.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+                    <div
+                      className="mt-1.5 h-2.5 rounded-full bg-[#F1F5F9] overflow-hidden"
+                      aria-hidden="true"
+                    >
                       <div
                         className={`lumen-progress-bar h-full rounded-full ${row.bar}`}
                         style={{

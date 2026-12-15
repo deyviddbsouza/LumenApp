@@ -220,7 +220,15 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 {completeness}%
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+            <div
+              className="h-2 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+              role="progressbar"
+              aria-label="Completude do perfil"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={completeness}
+              aria-valuetext={`${completeness}% do perfil completo`}
+            >
               <div
                 className="lumen-progress-bar h-full rounded-full bg-amber-500"
                 style={{ width: `${completeness}%` }}

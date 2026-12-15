@@ -112,7 +112,15 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                 </span>
               </p>
             </div>
-            <div className="h-3 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+            <div
+              className="h-3 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+              role="progressbar"
+              aria-label="Orçamento do mês usado"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.min(100, totalPct)}
+              aria-valuetext={`${totalPct}% do orçamento usado`}
+            >
               <div
                 className={`lumen-progress-bar h-full rounded-full ${
                   totalOver ? 'bg-rose-600' : 'bg-amber-500'
@@ -243,7 +251,15 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       </button>
                     </span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+                  <div
+                    className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+                    role="progressbar"
+                    aria-label={`Orçamento de ${bud.category} usado`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.min(100, pct)}
+                    aria-valuetext={`${pct}% do orçamento de ${bud.category} usado`}
+                  >
                     <div
                       className={`lumen-progress-bar h-full rounded-full ${
                         isOver
@@ -369,7 +385,15 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+                    <div
+                      className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+                      role="progressbar"
+                      aria-label={`Progresso da meta ${goal.title}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pct}
+                      aria-valuetext={`${pct}% da meta ${goal.title}`}
+                    >
                       <div
                         className={`lumen-progress-bar h-full rounded-full ${
                           remainingCents === 0 ? 'bg-emerald-500' : 'bg-amber-500'

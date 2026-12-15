@@ -356,7 +356,15 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="h-3 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+                    <div
+                      className="h-3 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+                      role="progressbar"
+                      aria-label={`Uso do limite do cartão ${card.name}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={utilization}
+                      aria-valuetext={`${utilization}% do limite usado`}
+                    >
                       <div
                         className={`lumen-progress-bar h-full rounded-full ${
                           isNearLimit

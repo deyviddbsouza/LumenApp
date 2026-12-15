@@ -52,6 +52,13 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
 
   let cumulativeOffset = 0;
 
+  const largestSlice = slices[0];
+  const chartSummary = largestSlice
+    ? privacyHidden
+      ? `Gráfico de rosca das despesas por categoria. Valores ocultos. Maior categoria: ${largestSlice.category}, com ${Math.round(largestSlice.ratio * 100)}% do total.`
+      : `Gráfico de rosca das despesas por categoria. Total de ${formatBRL(totalCents)}. Maior categoria: ${largestSlice.category}, com ${formatBRL(largestSlice.amountCents)} (${Math.round(largestSlice.ratio * 100)}% do total).`
+    : 'Gráfico de rosca das despesas por categoria, sem despesas neste mês.';
+
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between gap-2 mb-4">
@@ -86,8 +93,38 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
         </div>
       ) : (
         <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 sm:gap-6 my-auto">
+          {/* Dados do gráfico para leitor de tela (o SVG é decorativo) */}
+          <table className="sr-only">
+            <caption>
+              Despesas por categoria
+              {privacyHidden ? ' (valores ocultos)' : `, total de ${formatBRL(totalCents)}`}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Categoria</th>
+                <th scope="col">Valor</th>
+                <th scope="col">Percentual do total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {slices.map((slice) => (
+                <tr key={slice.category}>
+                  <th scope="row">{slice.category}</th>
+                  <td>{privacyHidden ? 'Valor oculto' : formatBRL(slice.amountCents)}</td>
+                  <td>{Math.round(slice.ratio * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Total</th>
+                <td>{privacyHidden ? 'Valor oculto' : formatBRL(totalCents)}</td>
+                <td>100%</td>
+              </tr>
+            </tfoot>
+          </table>
           <div className="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center">
-            <svg viewBox="0 0 180 180" aria-hidden="true" className="w-36 h-36 sm:w-44 sm:h-44 -rotate-90">
+            <svg viewBox="0 0 180 180" role="img" aria-label={chartSummary} className="w-36 h-36 sm:w-44 sm:h-44 -rotate-90">
               <circle
                 cx="90"
                 cy="90"

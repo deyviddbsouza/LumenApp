@@ -83,6 +83,28 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
   const yForValue = (val: number) =>
     padTop + ((maxVal - val) / Math.max(1, maxVal - minVal)) * innerH;
 
+  // Resumo e amostragem semanal para leitor de tela (o SVG é decorativo).
+  const firstPoint = points[0];
+  const lastPoint = points[points.length - 1];
+  const minPoint = points.reduce<CashflowPoint | undefined>(
+    (acc, p) => (!acc || p.balanceCents < acc.balanceCents ? p : acc),
+    undefined
+  );
+  const maxPoint = points.reduce<CashflowPoint | undefined>(
+    (acc, p) => (!acc || p.balanceCents > acc.balanceCents ? p : acc),
+    undefined
+  );
+  const chartSummary =
+    firstPoint && lastPoint && minPoint && maxPoint
+      ? privacyHidden
+        ? `Gráfico de projeção de fluxo de caixa para ${horizonDays} dias, de ${firstPoint.label} a ${lastPoint.label}. Valores ocultos.`
+        : `Gráfico de projeção de fluxo de caixa para ${horizonDays} dias: saldo de ${formatBRL(firstPoint.balanceCents)} em ${firstPoint.label}, ${formatBRL(lastPoint.balanceCents)} em ${lastPoint.label}, mínimo de ${formatBRL(minPoint.balanceCents)} em ${minPoint.label} e máximo de ${formatBRL(maxPoint.balanceCents)} em ${maxPoint.label}.`
+      : `Gráfico de projeção de fluxo de caixa para ${horizonDays} dias, sem dados.`;
+  const sampledPoints = points.filter((p, i) => {
+    if (i === 0 || i === points.length - 1 || i % 7 === 0) return true;
+    return p === minPoint || p === maxPoint;
+  });
+
   const updateIndexFromClientX = (clientX: number, rect: DOMRect) => {
     const relX = ((clientX - rect.left) / Math.max(1, rect.width)) * width;
     const ratio = (relX - padLeft) / innerW;
@@ -112,6 +134,7 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
               key={days}
               type="button"
               onClick={() => onHorizonChange(days)}
+              aria-pressed={horizonDays === days}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 horizonDays === days
                   ? 'bg-[#0F172A] text-white shadow-xs'
@@ -158,6 +181,8 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
       <div className="relative w-full overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={chartSummary}
           className="w-full h-[185px] sm:h-[225px] lg:h-[240px] select-none overflow-visible touch-pan-y"
           onMouseLeave={() => setHoverIdx(null)}
           onMouseMove={(e) =>
@@ -296,6 +321,32 @@ export const CashflowChart: React.FC<CashflowChartProps> = ({
           )}
         </svg>
       </div>
+
+      {/* Dados do gráfico para leitor de tela (amostragem semanal + extremos) */}
+      {points.length > 0 && (
+        <table className="sr-only">
+          <caption>
+            Saldo projetado nos próximos {horizonDays} dias
+            {privacyHidden ? ' (valores ocultos)' : ''}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Saldo projetado</th>
+              <th scope="col">Eventos do dia</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sampledPoints.map((pt) => (
+              <tr key={pt.date}>
+                <th scope="row">{pt.label}</th>
+                <td>{privacyHidden ? 'Valor oculto' : formatBRL(pt.balanceCents)}</td>
+                <td>{pt.dayEvents.length > 0 ? pt.dayEvents.join('; ') : 'Sem eventos'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 };
