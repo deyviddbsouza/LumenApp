@@ -202,7 +202,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-[#0F172A] truncate">
+                      <span className="block text-sm font-semibold text-[#0F172A] break-words">
                         {category.name}
                       </span>
                       <span
@@ -219,7 +219,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                       type="button"
                       onClick={() => openEditCategory(category)}
                       aria-label={`Editar categoria ${category.name}`}
-                      className="min-h-[36px] inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] cursor-pointer"
+                      className="min-h-[40px] shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A] cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       Editar
@@ -228,7 +228,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                       type="button"
                       onClick={() => onDeleteCategory(category)}
                       aria-label={`Excluir categoria ${category.name}`}
-                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#64748B] hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                      className="min-h-[40px] min-w-[40px] shrink-0 inline-flex items-center justify-center rounded-full text-[#64748B] hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -243,7 +243,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-[#334155] truncate">
+                    <span className="block text-sm font-medium text-[#334155] break-words">
                       {name}
                     </span>
                     <span className="block text-xs text-[#475569]">padrão do app</span>

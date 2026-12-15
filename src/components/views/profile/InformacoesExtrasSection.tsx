@@ -173,11 +173,11 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-[#475569]">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[#475569] break-words">
                           {item.label}
                         </p>
-                        <p className="text-sm font-medium text-[#0F172A] truncate">
+                        <p className="text-sm font-medium text-[#0F172A] [overflow-wrap:anywhere]">
                           {item.value}
                         </p>
                       </div>

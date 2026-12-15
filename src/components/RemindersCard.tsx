@@ -107,7 +107,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
                 key={reminder.id}
                 type="button"
                 onClick={() => onAction(reminder)}
-                className="lumen-press w-full flex items-center gap-3 rounded-2xl px-2 py-3 text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                className="lumen-press w-full flex items-start gap-3 rounded-2xl px-2 py-3 text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
               >
                 <span
                   className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${
@@ -119,10 +119,10 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-semibold text-[#0F172A] truncate">
+                  <span className="block text-sm font-semibold text-[#0F172A] break-words">
                     {title(reminder)}
                   </span>
-                  <span className="block text-xs text-[#475569] truncate">
+                  <span className="block text-xs text-[#475569] break-words">
                     {detail(reminder)}
                   </span>
                 </span>

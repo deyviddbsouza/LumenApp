@@ -192,17 +192,15 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       {initial}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-[#0F172A] truncate">
+                      <p className="font-semibold text-[#0F172A] break-words">
                         {acc.name}
                       </p>
-                      <p className="text-xs text-[#64748B] truncate">
+                      <p className="text-xs text-[#64748B] break-words">
                         {acc.institution} · {KIND_LABELS[acc.kind]}
                         {acc.yieldLabel ? ` · ${acc.yieldLabel}` : ''}
                       </p>
-                    </div>
-                    <div className="shrink-0 text-right">
                       <p
-                        className={`font-numbers text-base sm:text-lg font-bold ${
+                        className={`mt-1 font-numbers text-base sm:text-lg font-bold whitespace-nowrap ${
                           balanceCents >= 0 ? 'text-[#0F172A]' : 'text-rose-700'
                         }`}
                       >
@@ -302,15 +300,15 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
               return (
                 <div key={card.id} className="group space-y-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-start gap-3">
                     <span className="h-11 w-11 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
                       <CardIcon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-[#0F172A] truncate">
+                      <p className="font-semibold text-[#0F172A] break-words">
                         {card.name}
                       </p>
-                      <p className="text-xs text-[#64748B] truncate">
+                      <p className="text-xs text-[#64748B] break-words">
                         {card.issuer} · {card.network} ·{' '}
                         <span className="font-numbers">•••• {card.lastFour}</span>
                       </p>
@@ -520,13 +518,13 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     </span>
                     <div className="min-w-0 flex-1">
                       <p
-                        className={`font-semibold truncate ${
+                        className={`font-semibold break-words ${
                           isActive ? 'text-[#0F172A]' : 'text-[#64748B] line-through'
                         }`}
                       >
                         {sub.name}
                       </p>
-                      <p className="text-xs text-[#64748B] truncate">
+                      <p className="text-xs text-[#64748B] break-words">
                         {sub.category} ·{' '}
                         {card
                           ? `${card.issuer} ${card.name}`
@@ -535,15 +533,15 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                           : 'Sem vínculo'}{' '}
                         · Renova em {formatFullDateBR(sub.nextBillingDate)}
                       </p>
+                      <p className="mt-1 text-sm font-semibold text-[#0F172A] whitespace-nowrap">
+                        <span className="font-numbers">
+                          {mask(formatBRL(sub.amountCents))}
+                        </span>
+                        <span className="text-xs text-[#64748B]">
+                          /{sub.billingCycle === 'yearly' ? 'ano' : 'mês'}
+                        </span>
+                      </p>
                     </div>
-                    <p className="shrink-0 text-sm font-semibold text-[#0F172A]">
-                      <span className="font-numbers">
-                        {mask(formatBRL(sub.amountCents))}
-                      </span>
-                      <span className="text-xs text-[#64748B]">
-                        /{sub.billingCycle === 'yearly' ? 'ano' : 'mês'}
-                      </span>
-                    </p>
                   </div>
                   <div className="flex items-center gap-1.5 pl-14">
                     <button

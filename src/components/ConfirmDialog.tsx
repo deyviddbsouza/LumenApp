@@ -44,13 +44,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       >
         <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
         <div className="lumen-modal-header flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
               <TriangleAlert className="h-5 w-5" aria-hidden="true" />
             </span>
             <h2
               id="confirm-dialog-title"
-              className="font-display text-base sm:text-lg font-bold text-[#0F172A]"
+              className="font-display text-base sm:text-lg font-bold text-[#0F172A] break-words"
             >
               {request.title}
             </h2>

@@ -385,7 +385,7 @@ export default function App() {
     >
       <div className={`flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 py-2.5 shadow-xl shadow-slate-900/25 ${toast.action ? 'pr-2' : 'pr-5'}`}>
         <span
-          className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
             toast.kind === 'success'
               ? 'bg-amber-400 text-slate-950'
               : 'bg-rose-500 text-white'

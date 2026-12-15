@@ -61,7 +61,7 @@ export const TemaSection: React.FC<TemaSectionProps> = ({
               role="radio"
               aria-checked={selected}
               onClick={() => onThemePreferenceChange(option.value)}
-              className={`min-h-[76px] rounded-2xl border px-3 py-3 text-left cursor-pointer transition-colors ${
+              className={`min-h-[76px] min-w-0 rounded-2xl border px-2.5 sm:px-3 py-3 text-left cursor-pointer transition-colors ${
                 selected
                   ? 'border-amber-700 bg-amber-50'
                   : 'border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9]'
@@ -79,7 +79,7 @@ export const TemaSection: React.FC<TemaSectionProps> = ({
               <span className="mt-2 block text-sm font-semibold text-[#0F172A]">
                 {option.label}
               </span>
-              <span className="block text-xs text-[#64748B]">
+              <span className="block text-xs text-[#64748B] break-words">
                 {option.subtitle}
               </span>
             </button>

@@ -49,7 +49,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     .join('');
 
   return (
-    <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-[#E2E8F0] bg-[#F7F7F4]/95 backdrop-blur-md px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2.5 sm:gap-4">
+    <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-[#E2E8F0] bg-[#F7F7F4]/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
@@ -60,7 +60,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <h1 className="font-display text-base sm:text-lg font-bold text-[#0F172A] truncate">
+        <h1 className="font-display text-sm min-[400px]:text-base sm:text-lg font-bold text-[#0F172A] whitespace-nowrap">
           {SECTION_TITLES[activeSection]}
         </h1>
 
@@ -112,6 +112,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenProfile}
+          title={user.name}
+          aria-label={`Meu perfil, ${user.name}`}
           className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] pl-1.5 pr-2.5 md:pr-3 py-1.5 text-xs font-medium text-[#0F172A] transition-colors cursor-pointer"
         >
           <span
@@ -128,7 +130,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenNewTransaction}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 min-h-[40px] px-3 sm:px-4 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 min-h-[40px] px-2.5 sm:px-4 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="sm:hidden">Lançar</span>

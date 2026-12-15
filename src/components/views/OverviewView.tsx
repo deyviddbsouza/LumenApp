@@ -177,10 +177,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {firstName.slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-[#0F172A] truncate">
+              <p className="text-sm font-bold text-[#0F172A] break-words">
                 Olá, {firstName}
               </p>
-              <p className="text-xs text-[#475569] truncate">
+              <p className="text-xs text-[#475569] break-words">
                 Suas finanças em um só lugar
               </p>
             </div>
@@ -219,7 +219,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         <div className="mt-3 text-center">
           <p className="text-sm text-[#475569]">Saldo atual em contas</p>
-          <p className="mt-1 font-numbers text-4xl sm:text-5xl font-bold tracking-tight text-[#0F172A]">
+          <p className="mt-1 font-numbers text-[clamp(1.75rem,9vw,2.25rem)] sm:text-5xl font-bold tracking-tight text-[#0F172A] whitespace-nowrap">
             <span className="sr-only">{mask(formatBRL(totalBalanceCents))}</span>
             <span aria-hidden="true">
               {mask(formatBRL(animatedBalanceCents))}
@@ -244,32 +244,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={() => onViewTransactionsByType('income')}
             aria-label="Ver receitas do mês em Transações"
-            className="lumen-press flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-emerald-50 transition-colors cursor-pointer"
+            className="lumen-press flex min-w-0 flex-col items-start gap-1.5 rounded-2xl px-3 py-2.5 text-left hover:bg-emerald-50 transition-colors cursor-pointer"
           >
-            <span className="h-11 w-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
-              <ArrowUp className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-xs text-[#475569]">Receitas</span>
-              <span className="block font-numbers text-base sm:text-lg font-bold text-emerald-700 truncate">
-                {mask(formatBRL(monthIncomeCents))}
+            <span className="flex items-center gap-2"><span className="h-8 w-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+              <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </span>
+              <span className="text-xs text-[#475569]">Receitas</span>
+            </span>
+            <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-emerald-700 whitespace-nowrap">
+              {mask(formatBRL(monthIncomeCents))}
             </span>
           </button>
           <button
             type="button"
             onClick={() => onViewTransactionsByType('expense')}
             aria-label="Ver despesas do mês em Transações"
-            className="lumen-press flex items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-rose-50 transition-colors cursor-pointer"
+            className="lumen-press flex min-w-0 flex-col items-start gap-1.5 rounded-2xl px-3 py-2.5 text-left hover:bg-rose-50 transition-colors cursor-pointer"
           >
-            <span className="h-11 w-11 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0">
-              <ArrowDown className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-xs text-[#475569]">Despesas</span>
-              <span className="block font-numbers text-base sm:text-lg font-bold text-rose-700 truncate">
-                {mask(formatBRL(monthExpenseCents))}
+            <span className="flex items-center gap-2"><span className="h-8 w-8 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0">
+              <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </span>
+              <span className="text-xs text-[#475569]">Despesas</span>
+            </span>
+            <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-rose-700 whitespace-nowrap">
+              {mask(formatBRL(monthExpenseCents))}
             </span>
           </button>
         </div>
@@ -413,11 +411,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     }
                     className="lumen-press w-full text-left cursor-pointer"
                   >
-                    <span className="flex items-center justify-between gap-3 text-sm">
-                      <span className="font-semibold text-[#0F172A] break-words min-w-0 flex-1">
+                    <span className="block text-sm">
+                      <span className="block font-semibold text-[#0F172A] break-words">
                         {budget.category}
                       </span>
-                      <span className="text-xs text-[#475569] shrink-0 whitespace-nowrap">
+                      <span className="mt-0.5 block text-xs text-[#475569] whitespace-nowrap">
                         <span
                           className={`font-numbers ${
                             over
@@ -639,7 +637,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <Wallet className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-semibold text-[#0F172A] truncate">
+                    <span className="block text-sm font-semibold text-[#0F172A] break-words">
                       {acc.name}
                     </span>
                     <span
@@ -711,7 +709,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <CardIcon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-semibold text-[#0F172A] truncate">
+                    <span className="block text-sm font-semibold text-[#0F172A] break-words">
                       {card.issuer} {card.name}
                     </span>
                     <span className="block text-xs text-[#475569]">

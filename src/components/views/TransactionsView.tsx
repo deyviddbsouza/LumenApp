@@ -488,10 +488,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               onClick={() => onCategoryFilterChange('all')}
               aria-label={`Remover filtro de categoria ${categoryFilter}`}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
             >
-              {categoryFilter}
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="min-w-0 break-words text-left">{categoryFilter}</span>
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </button>
           )}
           {accountFilterLabel && (
@@ -499,10 +499,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               onClick={() => setAccountFilter('all')}
               aria-label={`Remover filtro de conta ${accountFilterLabel}`}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
             >
-              {accountFilterLabel}
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="min-w-0 break-words text-left">{accountFilterLabel}</span>
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -558,26 +558,26 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         )}
 
-        <dl className="grid grid-cols-3 gap-3 border-t border-[#F1F5F9] pt-3.5">
+        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 border-t border-[#F1F5F9] pt-3.5">
           <div className="min-w-0">
             <dt className="text-xs text-[#475569]">Receitas</dt>
-            <dd className="mt-0.5 truncate font-numbers text-sm sm:text-base font-bold text-emerald-700">
+            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-emerald-700 whitespace-nowrap">
               {mask(formatBRL(totals.income, true))}
             </dd>
           </div>
           <div className="min-w-0">
             <dt className="text-xs text-[#475569]">Despesas</dt>
-            <dd className="mt-0.5 truncate font-numbers text-sm sm:text-base font-bold text-rose-700">
+            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-rose-700 whitespace-nowrap">
               {mask(formatBRL(-totals.expense))}
             </dd>
           </div>
-          <div className="min-w-0 text-right">
+          <div className="min-w-0 col-span-2 sm:col-span-1 flex items-baseline justify-between gap-3 sm:block sm:text-right">
             <dt className="text-xs text-[#475569]">
               Saldo{' '}
               <span className="font-numbers">({filtered.length} {filtered.length === 1 ? 'item' : 'itens'})</span>
             </dt>
             <dd
-              className={`mt-0.5 truncate font-numbers text-sm sm:text-base font-bold ${
+              className={`mt-0.5 font-numbers text-sm sm:text-base font-bold whitespace-nowrap ${
                 totals.net > 0
                   ? 'text-emerald-700'
                   : totals.net < 0
@@ -664,7 +664,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     >
                       <div className="flex items-start gap-3">
                         <span
-                          className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-100"
+                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-100"
                           aria-hidden="true"
                         >
                           <CategoryIcon className="h-5 w-5" />
@@ -675,7 +675,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             type="button"
                             onClick={() => onEditTransaction(tx)}
                             aria-label={`Editar ${tx.title}`}
-                            className="block max-w-full truncate text-left text-sm font-semibold text-[#0F172A] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 rounded"
+                            className="block max-w-full break-words text-left text-sm font-semibold text-[#0F172A] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 rounded"
                           >
                             {tx.title}
                             {tx.installmentTotal && (
@@ -684,7 +684,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                               </span>
                             )}
                           </button>
-                          <p className="mt-0.5 truncate text-xs text-[#475569]">
+                          <p className="mt-0.5 break-words text-xs text-[#475569]">
                             {tx.category} · {originLabel(tx)}
                           </p>
                           {dueBadge && (
@@ -705,7 +705,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           )}
                         </div>
 
-                        <div className="shrink-0 text-right">
+                        {renderRowMenu(
+                          tx,
+                          visibleIndex >= visible.length - 2 && visible.length > 4
+                        )}
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-[52px]">
                           <p
                             className={`font-numbers text-sm sm:text-[15px] font-bold whitespace-nowrap ${
                               tx.type === 'income'
@@ -732,7 +737,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                 ? 'Marcar como pendente'
                                 : 'Marcar como paga'
                             }`}
-                            className={`mt-1 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
                               tx.status === 'paid'
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                 : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
@@ -746,12 +751,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             {statusLabel(tx)}
                           </button>
                         </div>
-
-                        {renderRowMenu(
-                          tx,
-                          visibleIndex >= visible.length - 2 && visible.length > 4
-                        )}
-                      </div>
                     </li>
                   );
                 })}

@@ -278,7 +278,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#CBD5E1] hover:border-amber-400 hover:bg-amber-50 px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
           >
             <FileUp className="h-4 w-4 text-amber-500" aria-hidden="true" />
-            <span className="min-w-0 truncate">{fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX ou CSV'}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere] text-left">{fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX ou CSV'}</span>
           </button>
 
           {error && (
@@ -323,7 +323,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                 {rows.map((row, i) => (
                   <li
                     key={`${row.entry.date}-${row.entry.title}-${i}`}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 ${
+                    className={`flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5 ${
                       row.duplicate ? 'opacity-50' : ''
                     }`}
                   >
@@ -343,8 +343,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                       }
                       className="h-5 w-5 shrink-0 accent-amber-700 cursor-pointer"
                     />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-[#0F172A] truncate">
+                    <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-auto">
+                      <p className="text-sm font-medium text-[#0F172A] break-words">
                         {row.entry.title}
                         {row.duplicate && (
                           <span className="ml-2 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-xs font-semibold text-[#475569]">
@@ -369,7 +369,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="block w-[104px] sm:w-auto sm:max-w-[140px] shrink-0 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2 min-h-[40px] text-xs text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+                      className="block min-w-0 flex-1 sm:flex-none sm:w-auto sm:max-w-[160px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2 min-h-[40px] text-xs text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
                     >
                       {(categoryNamesForKind(
                         customCategories,

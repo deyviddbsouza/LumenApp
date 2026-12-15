@@ -90,11 +90,11 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[#0F172A] truncate">
+        <span className="block text-sm font-semibold text-[#0F172A] break-words">
           {label}
         </span>
         {subtitle && (
-          <span className="block text-xs text-[#64748B] truncate">{subtitle}</span>
+          <span className="block text-xs text-[#64748B] break-words">{subtitle}</span>
         )}
       </span>
       <ChevronRight
@@ -129,10 +129,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
             {initials || 'U'}
           </div>
           <div className="min-w-0 w-full max-w-full space-y-1">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A] truncate">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A] break-words">
               {user.name}
             </h2>
-            <p className="text-sm text-[#64748B] truncate">{user.email}</p>
+            <p className="text-sm text-[#64748B] [overflow-wrap:anywhere]">{user.email}</p>
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
               <UserCheck className="h-3 w-3" aria-hidden="true" />
               Conta privada ativa

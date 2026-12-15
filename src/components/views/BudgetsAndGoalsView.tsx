@@ -647,7 +647,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       </>
                     ) : (
                       <div className="space-y-2">
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(72px,1fr))] gap-1.5">
                           {suggestedContributions(goal).map((cents) => (
                             <button
                               key={cents}

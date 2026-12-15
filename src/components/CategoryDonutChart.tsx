@@ -162,7 +162,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-              <span className="text-xs text-[#475569] truncate max-w-full">
+              <span className="text-xs text-[#475569] break-words max-w-full leading-tight">
                 {activeSlice ? activeSlice.category : 'Total'}
               </span>
               <span className="font-numbers text-xs sm:text-sm font-bold text-[#0F172A]">
@@ -185,12 +185,12 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 onClick={() => onSelectCategory?.(slice.category)}
                 className="lumen-press w-full min-h-[40px] flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer text-left"
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <span
                     className="h-2.5 w-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: slice.color }}
                   />
-                  <span className="text-[#1E293B] font-medium truncate">
+                  <span className="text-[#1E293B] font-medium break-words">
                     {slice.category}
                   </span>
                 </div>

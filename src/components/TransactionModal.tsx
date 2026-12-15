@@ -568,13 +568,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[48px] px-5 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+              className="min-h-[48px] px-3 sm:px-5 py-3 rounded-full border border-[#E2E8F0] text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="min-h-[48px] px-6 py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+              className="min-h-[48px] px-3 sm:px-6 py-3 rounded-full bg-amber-400 hover:bg-amber-300 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
             >
               {editingTransaction ? 'Salvar alterações' : 'Confirmar'}
             </button>

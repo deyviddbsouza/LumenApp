@@ -169,7 +169,7 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-bold text-white">
             {account.initial}
           </span>
-          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-900">
+          <p className="min-w-0 flex-1 break-words text-xs font-semibold text-slate-900">
             {account.name}
           </p>
           <span className="font-numbers text-xs font-bold text-emerald-700">
