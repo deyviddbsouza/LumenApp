@@ -759,8 +759,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </section>
           ))
         )}
-        {filtered.length > visible.length && (
+        {filtered.length > 0 && (
           <div className="border-t border-[#F1F5F9] px-4 sm:px-5 py-4 text-center">
+            {filtered.length > visible.length && (
             <button
               type="button"
               onClick={() =>
@@ -770,7 +771,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             >
               Carregar mais
             </button>
-            <p className="mt-2 text-xs text-[#475569]">
+            )}
+            <p className="mt-2 text-xs text-[#475569]" aria-live="polite">
               Mostrando{' '}
               <span className="font-numbers">{visible.length}</span> de{' '}
               <span className="font-numbers">{filtered.length}</span>{' '}
