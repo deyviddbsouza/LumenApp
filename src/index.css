@@ -234,6 +234,19 @@
   animation: lumen-bar-grow 4.5s ease-in-out infinite;
 }
 
+/* Aba/app oculto (usePageVisibility marca <html>): pausa as animações
+   infinitas — fundo do login, skeleton e spinner — pra não gastar
+   bateria à toa. Retoma de onde parou ao voltar; animações finitas de
+   entrada e o prefers-reduced-motion ficam como estão. */
+html.lumen-page-hidden .animate-float,
+html.lumen-page-hidden .animate-float-slow,
+html.lumen-page-hidden .animate-chart-draw,
+html.lumen-page-hidden .animate-bar-grow,
+html.lumen-page-hidden .animate-pulse,
+html.lumen-page-hidden .animate-spin {
+  animation-play-state: paused;
+}
+
 /* --- Motion: animated cards --- */
 @keyframes lumen-card-in {
   from { opacity: 0; transform: translateY(10px); }

@@ -37,6 +37,7 @@ import {
 import { useAuth } from './hooks/useAuth';
 import { useData } from './hooks/useData';
 import { useModals } from './hooks/useModals';
+import { usePageVisibility } from './hooks/usePageVisibility';
 
 // Code splitting: secondary screens and modals load on demand, keeping the
 // first paint (dashboard) light. AuthScreen também é lazy: quem já tem
@@ -127,6 +128,9 @@ const authLoadingFallback = (
  * Sessão em useAuth, dados/CRUD em useData, modais em useModals.
  */
 export default function App() {
+  // Pausa as animações infinitas (login, skeleton, spinner) com a
+  // aba/app oculto; retoma ao voltar. Ver usePageVisibility + index.css.
+  usePageVisibility();
   const [toast, setToast] = useState<{
     id: number;
     message: string;
