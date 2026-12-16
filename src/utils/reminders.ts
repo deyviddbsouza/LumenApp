@@ -62,8 +62,9 @@ export interface ReminderInput {
 
 /** Diferença em dias civis entre duas datas YYYY-MM-DD (b - a). */
 export function diffDaysISO(a: string, b: string): number {
-  const [ay, am, ad] = a.split('-').map(Number);
-  const [by, bm, bd] = b.split('-').map(Number);
+  // Default NaN: data malformada segue retornando NaN, como com undefined.
+  const [ay = NaN, am = NaN, ad = NaN] = a.split('-').map(Number);
+  const [by = NaN, bm = NaN, bd = NaN] = b.split('-').map(Number);
   // UTC só como régua de dias civis: sem horário de verão no meio.
   const ms = Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad);
   return Math.round(ms / 86_400_000);
@@ -106,6 +107,9 @@ export function cardInvoiceCentsUntil(
 function cardDueReminders(input: ReminderInput): Reminder[] {
   const { cards, transactions, today } = input;
   const [year, month] = today.split('-').map(Number);
+  // today é YYYY-MM-DD (getTodayISO); sem ano/mês não há vencimento a calcular
+  // (antes geraria dueDate "undefined-...").
+  if (year === undefined || month === undefined) return [];
   const reminders: Reminder[] = [];
 
   for (const card of cards) {
@@ -173,12 +177,13 @@ function overduePendingReminder(input: ReminderInput): Reminder[] {
   const overdue = transactions.filter(
     (tx) => tx.status === 'pending' && !tx.cardId && tx.date < today
   );
-  if (overdue.length === 0) return [];
+  const firstOverdue = overdue[0];
+  if (!firstOverdue) return [];
 
   const totalCents = overdue.reduce((sum, tx) => sum + tx.amountCents, 0);
   const oldestDate = overdue.reduce(
     (min, tx) => (tx.date < min ? tx.date : min),
-    overdue[0].date
+    firstOverdue.date
   );
   return [
     {
@@ -188,7 +193,7 @@ function overduePendingReminder(input: ReminderInput): Reminder[] {
       target: 'transactions',
       amountCents: totalCents,
       count: overdue.length,
-      singleTitle: overdue.length === 1 ? overdue[0].title : undefined,
+      singleTitle: overdue.length === 1 ? firstOverdue.title : undefined,
       oldestDate,
     },
   ];

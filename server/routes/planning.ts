@@ -43,7 +43,7 @@ app.post(
 app.put(
   '/api/budgets/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const parsed = parseBudgetInput(req.body ?? {}, req.params.id);
     if (typeof parsed === 'string') {
       res.status(400).json({ error: parsed });
@@ -57,7 +57,7 @@ app.put(
 app.delete(
   '/api/budgets/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.deleteBudget(req.userId!, req.params.id);
     res.json({ ok: true });
   })

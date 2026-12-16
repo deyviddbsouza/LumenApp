@@ -126,16 +126,17 @@ export function withSubscriptions<TBase extends DbConstructor>(Base: TBase) {
           .eq('user_id', userId)
           .limit(1);
         throwIfRestError(error, 'Erro ao buscar assinatura');
-        if (!data || data.length === 0) {
+        const [row] = data ?? [];
+        if (!row) {
           throw new DbHttpError(404, 'Assinatura não encontrada.');
         }
-        const nextStatus = data[0].status === 'active' ? 'canceled' : 'active';
+        const nextStatus = row.status === 'active' ? 'canceled' : 'active';
         const updateRes = await this.supabaseAdmin
           .from('lumen_subscriptions')
           .update({ status: nextStatus, updated_at: new Date().toISOString() })
           .eq('id', subId)
           .eq('user_id', userId)
-          .eq('status', data[0].status)
+          .eq('status', row.status)
           .select('id');
         throwIfRestError(updateRes.error, 'Erro ao alternar status da assinatura');
         return;

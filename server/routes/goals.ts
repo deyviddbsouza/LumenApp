@@ -53,7 +53,7 @@ app.post(
 app.put(
   '/api/goals/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const parsed = parseGoalInput(req.body ?? {}, req.params.id);
     if (typeof parsed === 'string') {
       res.status(400).json({ error: parsed });
@@ -67,7 +67,7 @@ app.put(
 app.post(
   '/api/goals/:id/contribute',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const { amountCents } = req.body ?? {};
     // Negativo é o "Desfazer" de um aporte; o saldo da meta é
     // clampado entre 0 e o alvo na camada de dados, que devolve o
@@ -89,7 +89,7 @@ app.post(
 app.delete(
   '/api/goals/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.deleteGoal(req.userId!, req.params.id);
     res.json({ ok: true });
   })

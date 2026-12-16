@@ -251,7 +251,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     return () => window.clearInterval(timer);
   }, [paused]);
 
-  const slide = SLIDES[index];
+  const slide = SLIDES[index] ?? SLIDES[0];
+  if (!slide) return null;
 
   return (
     <section

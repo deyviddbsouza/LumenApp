@@ -62,7 +62,7 @@ app.post(
 app.put(
   '/api/cards/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const parsed = parseCardInput(req.body ?? {}, req.params.id);
     if (typeof parsed === 'string') {
       res.status(400).json({ error: parsed });
@@ -76,7 +76,7 @@ app.put(
 app.delete(
   '/api/cards/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.deleteCard(req.userId!, req.params.id);
     res.json({ ok: true });
   })
@@ -85,7 +85,7 @@ app.delete(
 app.post(
   '/api/cards/:id/pay',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const { accountId } = req.body ?? {};
     if (!isNonEmptyString(accountId)) {
       res.status(400).json({ error: 'Informe a conta pagadora.' });

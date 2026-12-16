@@ -167,13 +167,15 @@ export function formatCityUFOnBlur(raw: string): string {
 
   // Support "São Paulo, sp", "São Paulo / sp", "São Paulo - sp", or "São Paulo sp"
   const sepMatch = cleaned.match(/^(.+?)\s*[,/\-]\s*([a-zA-Z]{2})$/);
-  if (sepMatch) {
-    return `${formatTitleCaseBR(sepMatch[1])}, ${sepMatch[2].toUpperCase()}`;
+  const [, sepCity, sepUf] = sepMatch ?? [];
+  if (sepCity && sepUf) {
+    return `${formatTitleCaseBR(sepCity)}, ${sepUf.toUpperCase()}`;
   }
 
   const spaceUfMatch = cleaned.match(/^(.+?)\s+([a-zA-Z]{2})$/);
-  if (spaceUfMatch && spaceUfMatch[1].length >= 2) {
-    return `${formatTitleCaseBR(spaceUfMatch[1])}, ${spaceUfMatch[2].toUpperCase()}`;
+  const [, spaceCity, spaceUf] = spaceUfMatch ?? [];
+  if (spaceCity && spaceUf && spaceCity.length >= 2) {
+    return `${formatTitleCaseBR(spaceCity)}, ${spaceUf.toUpperCase()}`;
   }
 
   return formatTitleCaseBR(cleaned);
@@ -289,7 +291,8 @@ export function getCurrentMonthKey(): string {
 }
 
 export function shiftMonthKey(monthKey: string, deltaMonths: number): string {
-  const [y, m] = monthKey.split('-').map(Number);
+  // Default NaN: entrada malformada segue gerando "NaN-NaN", como com undefined.
+  const [y = NaN, m = NaN] = monthKey.split('-').map(Number);
   const dt = new Date(y, m - 1 + deltaMonths, 1);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
 }
@@ -306,7 +309,7 @@ export function formatMonthLabel(monthKey: string): string {
 }
 
 export function addDaysISO(baseIso: string, days: number): string {
-  const [y, m, d] = baseIso.split('-').map(Number);
+  const [y = NaN, m = NaN, d = NaN] = baseIso.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
   dt.setDate(dt.getDate() + days);
   const yyyy = dt.getFullYear();
@@ -384,9 +387,11 @@ export function parseNaturalEntry(
       ? explicit[explicit.length - 1]
       : candidates[candidates.length - 1];
 
-  const rawToken = amountMatch[0];
-  const integerPart = amountMatch[2].replace(/\./g, '');
-  const decimalPart = (amountMatch[3] ?? '00').padEnd(2, '0');
+  if (!amountMatch) return null;
+  const [rawToken, , integerRaw, decimalRaw] = amountMatch;
+  if (!rawToken || !integerRaw) return null;
+  const integerPart = integerRaw.replace(/\./g, '');
+  const decimalPart = (decimalRaw ?? '00').padEnd(2, '0');
   const amountCents = Number(integerPart) * 100 + Number(decimalPart);
   if (!Number.isFinite(amountCents) || amountCents <= 0) return null;
 
@@ -445,7 +450,7 @@ export function parseNaturalEntry(
   let title = (
     trimmed.slice(0, amountStart) +
     ' ' +
-    trimmed.slice(amountStart + amountMatch[0].length)
+    trimmed.slice(amountStart + rawToken.length)
   )
     .replace(/(?:em\s+)?\d{1,2}\s*x\b/gi, '')
     .replace(/\b(no|na|em|via|pelo|pela|dia\s+\d{1,2}|mensal|recorrente)\b/gi, ' ')

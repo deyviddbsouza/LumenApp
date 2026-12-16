@@ -189,6 +189,7 @@ export function useModalA11y<T extends HTMLElement>(
       if (focusables.length === 0) return;
       const firstEl = focusables[0];
       const lastEl = focusables[focusables.length - 1];
+      if (!firstEl || !lastEl) return;
       if (event.shiftKey && document.activeElement === firstEl) {
         event.preventDefault();
         lastEl.focus();

@@ -146,7 +146,8 @@ export function withUsers<TBase extends DbConstructor>(Base: TBase) {
       const normalizedEmail = input.email.trim().toLowerCase();
       const avatarColor =
         input.avatarColor ||
-        AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+        AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)] ||
+        '#0F172A';
       const nowIso = new Date().toISOString();
       const customFields = parseCustomFields(input.customFields ?? []);
 

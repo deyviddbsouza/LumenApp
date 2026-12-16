@@ -142,10 +142,11 @@ async function startStandaloneServer() {
   });
 }
 
+const entryPoint = process.argv[1];
 const isDirectExecution =
   !process.env.VERCEL &&
-  Boolean(process.argv[1]) &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+  entryPoint !== undefined &&
+  import.meta.url === pathToFileURL(path.resolve(entryPoint)).href;
 
 if (isDirectExecution) {
   startStandaloneServer().catch((err) => {

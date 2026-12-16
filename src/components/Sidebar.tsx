@@ -66,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
-    .map((p) => p[0].toUpperCase())
+    .map((p) => p.charAt(0).toUpperCase())
     .join('');
 
   const navContent = (

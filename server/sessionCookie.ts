@@ -15,6 +15,6 @@ export function shouldUseSecureCookie(input: {
     ? input.forwardedProto[0]
     : input.forwardedProto;
   return (
-    typeof proto === 'string' && proto.split(',')[0].trim() === 'https'
+    typeof proto === 'string' && proto.split(',')[0]?.trim() === 'https'
   );
 }

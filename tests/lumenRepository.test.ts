@@ -10,6 +10,15 @@ import {
 import { addDaysISO, getTodayISO } from '../src/utils/formatters';
 import type { Account, CreditCard, Transaction } from '../src/types/lumen';
 
+// noUncheckedIndexedAccess: acesso indexado pode ser undefined; must()
+// falha com mensagem clara em vez de deixar o teste quebrar adiante.
+function must<T>(value: T | undefined, label = 'elemento esperado'): T {
+  if (value === undefined) {
+    throw new Error(`Esperado ${label}, mas veio undefined`);
+  }
+  return value;
+}
+
 const account: Account = {
   id: 'acc-1',
   name: 'Conta principal',
@@ -222,10 +231,10 @@ describe('buildCashflowProjection', () => {
 
     const points = buildCashflowProjection(state, 30);
     expect(points).toHaveLength(31);
-    expect(points[0].balanceCents).toBe(100_000);
-    expect(points[1].date).toBe(tomorrow);
-    expect(points[1].balanceCents).toBe(100_000 - 11_990 - 3_490 - 40_000);
-    expect(points[1].dayEvents).toContain('Internet');
+    expect(must(points[0]).balanceCents).toBe(100_000);
+    expect(must(points[1]).date).toBe(tomorrow);
+    expect(must(points[1]).balanceCents).toBe(100_000 - 11_990 - 3_490 - 40_000);
+    expect(must(points[1]).dayEvents).toContain('Internet');
   });
 
   test('estado vazio projeta saldo zero em todo o horizonte', () => {

@@ -8,6 +8,15 @@ import { act, renderHook } from '@testing-library/react';
 import { makeState } from './fixtures';
 import type { LumenState } from '../../src/data/lumenRepository';
 
+// noUncheckedIndexedAccess: acesso indexado pode ser undefined; must()
+// falha com mensagem clara em vez de deixar o teste quebrar adiante.
+function must<T>(value: T | undefined, label = 'elemento esperado'): T {
+  if (value === undefined) {
+    throw new Error(`Esperado ${label}, mas veio undefined`);
+  }
+  return value;
+}
+
 const api = {
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async () => {}),
@@ -81,7 +90,7 @@ describe('Desfazer no toast (interface)', () => {
     ).toBe(false);
     expect(api.deleteTransaction).toHaveBeenCalledWith('tx-cafe');
 
-    const toast = toasts[toasts.length - 1];
+    const toast = must(toasts[toasts.length - 1], 'toast esperado');
     expect(toast.message).toBe('Transação excluída');
     expect(toast.action?.label).toBe('Desfazer');
 
@@ -125,8 +134,8 @@ describe('Desfazer no toast (interface)', () => {
       await hook.result.current.handleContributeGoal('goal-1', 50000);
     });
 
-    expect(hook.result.current.state.goals[0].currentCents).toBe(100000);
-    const toast = toasts[toasts.length - 1];
+    expect(must(hook.result.current.state.goals[0]).currentCents).toBe(100000);
+    const toast = must(toasts[toasts.length - 1], 'toast esperado');
     expect(toast.message.replace(/\u00a0/g, ' ')).toContain('Só faltavam R$ 100,00');
     expect(toast.action?.label).toBe('Desfazer');
 
@@ -140,6 +149,6 @@ describe('Desfazer no toast (interface)', () => {
     // Desfez R$ 100 (o aplicado), não os R$ 500 digitados:
     // a meta volta exatamente aos R$ 900 de antes.
     expect(api.contributeGoal).toHaveBeenCalledWith('goal-1', -10000);
-    expect(hook.result.current.state.goals[0].currentCents).toBe(90000);
+    expect(must(hook.result.current.state.goals[0]).currentCents).toBe(90000);
   });
 });

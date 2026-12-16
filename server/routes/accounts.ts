@@ -42,7 +42,7 @@ app.post(
 app.put(
   '/api/accounts/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const b = req.body ?? {};
     if (
       !isNonEmptyString(b.name) ||
@@ -68,7 +68,7 @@ app.put(
 app.delete(
   '/api/accounts/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.deleteAccount(req.userId!, req.params.id);
     res.json({ ok: true });
   })

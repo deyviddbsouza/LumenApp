@@ -253,17 +253,18 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
           .is('deleted_at', null)
           .limit(1);
         throwIfRestError(error, 'Erro ao buscar transação');
-        if (!data || data.length === 0) {
+        const [row] = data ?? [];
+        if (!row) {
           throw new DbHttpError(404, 'Transação não encontrada.');
         }
-        const nextStatus = data[0].status === 'paid' ? 'pending' : 'paid';
+        const nextStatus = row.status === 'paid' ? 'pending' : 'paid';
         const updateRes = await this.supabaseAdmin
           .from('lumen_transactions')
           .update({ status: nextStatus, updated_at: new Date().toISOString() })
           .eq('id', txId)
           .eq('user_id', userId)
           .is('deleted_at', null)
-          .eq('status', data[0].status)
+          .eq('status', row.status)
           .select('id');
         throwIfRestError(updateRes.error, 'Erro ao alternar status da transação');
         return;

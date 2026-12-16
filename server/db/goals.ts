@@ -135,13 +135,14 @@ export function withGoals<TBase extends DbConstructor>(Base: TBase) {
           .eq('user_id', userId)
           .limit(1);
         throwIfRestError(error, 'Erro ao buscar meta');
-        if (!data || data.length === 0) {
+        const [row] = data ?? [];
+        if (!row) {
           throw new DbHttpError(404, 'Meta não encontrada.');
         }
         const { nextCurrentCents, appliedCents } = applyGoalContribution(
           {
-            currentCents: Number(data[0].current_cents),
-            targetCents: Number(data[0].target_cents),
+            currentCents: Number(row.current_cents),
+            targetCents: Number(row.target_cents),
           },
           amountCents
         );

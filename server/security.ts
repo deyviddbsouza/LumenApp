@@ -59,7 +59,7 @@ function isHttpsRequest(req: Request): boolean {
   const proto = req.headers['x-forwarded-proto'];
   const first = Array.isArray(proto) ? proto[0] : proto;
   return (
-    typeof first === 'string' && first.split(',')[0].trim() === 'https'
+    typeof first === 'string' && first.split(',')[0]?.trim() === 'https'
   );
 }
 
@@ -96,7 +96,7 @@ function requestHost(req: Request): string | null {
     (Array.isArray(forwarded) ? forwarded[0] : forwarded) ??
     req.headers.host;
   if (typeof raw !== 'string' || !raw.trim()) return null;
-  return raw.split(',')[0].trim().toLowerCase();
+  return (raw.split(',')[0] ?? '').trim().toLowerCase();
 }
 
 /** true se a URL (Origin/Referer) é http(s) e do mesmo host da requisição. */

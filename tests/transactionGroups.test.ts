@@ -6,6 +6,15 @@ import {
 } from '../src/utils/transactionGroups';
 import type { Transaction } from '../src/types/lumen';
 
+// noUncheckedIndexedAccess: acesso indexado pode ser undefined; must()
+// falha com mensagem clara em vez de deixar o teste quebrar adiante.
+function must<T>(value: T | undefined, label = 'elemento esperado'): T {
+  if (value === undefined) {
+    throw new Error(`Esperado ${label}, mas veio undefined`);
+  }
+  return value;
+}
+
 function tx(partial: Partial<Transaction>): Transaction {
   return {
     id: partial.id ?? 'tx-1',
@@ -56,11 +65,11 @@ describe('groupTransactionsByDay', () => {
     );
 
     expect(groups.map((g) => g.date)).toEqual(['2026-12-13', '2026-12-12']);
-    expect(groups[0].label).toBe('Hoje · 13 de dezembro');
-    expect(groups[0].transactions.map((t) => t.id)).toEqual(['a', 'b']);
-    expect(groups[0].totalCents).toBe(-18_240);
-    expect(groups[1].label).toBe('Ontem · 12 de dezembro');
-    expect(groups[1].totalCents).toBe(521_800);
+    expect(must(groups[0]).label).toBe('Hoje · 13 de dezembro');
+    expect(must(groups[0]).transactions.map((t) => t.id)).toEqual(['a', 'b']);
+    expect(must(groups[0]).totalCents).toBe(-18_240);
+    expect(must(groups[1]).label).toBe('Ontem · 12 de dezembro');
+    expect(must(groups[1]).totalCents).toBe(521_800);
   });
 
   test('transferência não altera o total líquido do dia', () => {
@@ -68,7 +77,7 @@ describe('groupTransactionsByDay', () => {
       [tx({ type: 'transfer', amountCents: 50_000 })],
       '2026-12-13'
     );
-    expect(groups[0].totalCents).toBe(0);
+    expect(must(groups[0]).totalCents).toBe(0);
     expect(
       transactionNetCents({ type: 'transfer', amountCents: 50_000 })
     ).toBe(0);

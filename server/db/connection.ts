@@ -47,7 +47,8 @@ export function parsePostgresConnectionString(rawUrl: string): ParsedPgDiagnosti
   }
 
   const match = cleaned.match(/^postgres(?:ql)?:\/\/(.+)$/i);
-  if (!match) {
+  const rest = match?.[1];
+  if (!rest) {
     return {
       config: null,
       reason:
@@ -55,7 +56,6 @@ export function parsePostgresConnectionString(rawUrl: string): ParsedPgDiagnosti
     };
   }
 
-  const rest = match[1];
   const lastAtIdx = rest.lastIndexOf('@');
   if (lastAtIdx === -1) {
     return {

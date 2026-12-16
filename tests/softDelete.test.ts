@@ -11,6 +11,15 @@ import {
 } from '../src/utils/softDelete';
 import type { Transaction } from '../src/types/lumen';
 
+// noUncheckedIndexedAccess: acesso indexado pode ser undefined; must()
+// falha com mensagem clara em vez de deixar o teste quebrar adiante.
+function must<T>(value: T | undefined, label = 'elemento esperado'): T {
+  if (value === undefined) {
+    throw new Error(`Esperado ${label}, mas veio undefined`);
+  }
+  return value;
+}
+
 const tx = (overrides: Partial<Transaction> = {}): Transaction => ({
   id: 'tx-1',
   title: 'Parcela do celular',
@@ -37,7 +46,7 @@ describe('soft delete de transações', () => {
     expect(changed).toBe(true);
     expect(transactions).toHaveLength(2); // linha continua guardada
     expect(visibleTransactions(transactions).map((t) => t.id)).toEqual(['tx-2']);
-    expect(isVisibleTransaction(transactions[0])).toBe(false);
+    expect(isVisibleTransaction(must(transactions[0]))).toBe(false);
     const visibleTotal = visibleTransactions(transactions).reduce(
       (sum, t) => sum + t.amountCents,
       0
@@ -53,7 +62,7 @@ describe('soft delete de transações', () => {
       '2026-12-20T00:00:00.000Z'
     );
     expect(second.changed).toBe(false);
-    expect(second.transactions[0].deletedAt).toBe('2026-12-15T00:00:00.000Z');
+    expect(must(second.transactions[0]).deletedAt).toBe('2026-12-15T00:00:00.000Z');
   });
 
   test('restaurar volta com o MESMO id e os vínculos (parcelas)', () => {

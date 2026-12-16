@@ -15,14 +15,18 @@ const rgb = (hex: string): Rgb => {
 const composite = (fg: string, alpha: number, bg: string): Rgb => {
   const f = rgb(fg);
   const b = rgb(bg);
-  return f.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))) as Rgb;
+  const channel = (fv: number, bv: number) =>
+    Math.round(fv * alpha + bv * (1 - alpha));
+  return [channel(f[0], b[0]), channel(f[1], b[1]), channel(f[2], b[2])];
 };
 const luminance = (c: Rgb) => {
-  const [r, g, b] = c.map((v) => {
+  const channel = (v: number) => {
     const s = v / 255;
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  return (
+    0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2])
+  );
 };
 const ratio = (a: string | Rgb, b: string | Rgb) => {
   const la = luminance(typeof a === 'string' ? rgb(a) : a);

@@ -186,12 +186,14 @@ function parseCsvDate(raw: string): string | null {
   let match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (match) return `${match[1]}-${match[2]}-${match[3]}`;
   match = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
-  if (match) {
-    return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  const [, day, month, year] = match ?? [];
+  if (day && month && year) {
+    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
   }
   match = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2})$/);
-  if (match) {
-    return `20${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  const [, shortDay, shortMonth, shortYear] = match ?? [];
+  if (shortDay && shortMonth && shortYear) {
+    return `20${shortYear}-${shortMonth.padStart(2, '0')}-${shortDay.padStart(2, '0')}`;
   }
   return null;
 }
@@ -202,9 +204,10 @@ function parseCsvAmountCents(raw: string): number | null {
   let sign = 1;
   // Some banks mark debit/credit with a trailing D/C instead of a sign.
   const dcMatch = value.match(/^(.+?)([DC])$/i);
-  if (dcMatch && /\d/.test(dcMatch[1])) {
-    sign = dcMatch[2].toUpperCase() === 'D' ? -1 : 1;
-    value = dcMatch[1];
+  const [, dcValue, dcFlag] = dcMatch ?? [];
+  if (dcValue && dcFlag && /\d/.test(dcValue)) {
+    sign = dcFlag.toUpperCase() === 'D' ? -1 : 1;
+    value = dcValue;
   }
   if (value.startsWith('-') || value.endsWith('-')) sign = -1;
   if (value.startsWith('(') && value.endsWith(')')) sign = -1;
@@ -260,7 +263,7 @@ export function parseCsv(content: string): ParsedStatement {
 
   outer: for (let i = 0; i < Math.min(lines.length, 15); i++) {
     for (const candidate of [';', ',', '\t', '|']) {
-      const headers = splitCsvLine(lines[i], candidate).map(normalizeHeader);
+      const headers = splitCsvLine(lines[i] ?? '', candidate).map(normalizeHeader);
       if (headers.length < 3) continue;
       const d = headers.findIndex((h) =>
         DATE_HEADERS.some((k) => h.includes(k))
@@ -312,7 +315,7 @@ export function parseCsv(content: string): ParsedStatement {
     // No header: guess the delimiter from the first data line.
     delimiter =
       [';', '\t', '|', ','].find((candidate) =>
-        lines[0].includes(candidate)
+        (lines[0] ?? '').includes(candidate)
       ) ?? ',';
   }
 
@@ -330,7 +333,7 @@ export function parseCsv(content: string): ParsedStatement {
   }> = [];
   const start = headerIndex >= 0 ? headerIndex + 1 : 0;
   for (let i = start; i < lines.length; i++) {
-    const cells = splitCsvLine(lines[i], delimiter);
+    const cells = splitCsvLine(lines[i] ?? '', delimiter);
     const date = parseCsvDate(cells[dateCol] ?? '');
     let cents: number | null;
     if (amountCol >= 0) {
@@ -419,15 +422,22 @@ function pickCsvStatementBalance(
   if (candidates.length > 0) {
     const explicit = candidates.filter((c) => c.explicitFinal);
     const pool = explicit.length > 0 ? explicit : candidates;
+    // pool não é vazio aqui; '' é menor que qualquer data ISO, então o
+    // máximo é o mesmo de partir de pool[0].date.
     const latestDate = pool.reduce(
       (max, c) => (c.date > max ? c.date : max),
-      pool[0].date
+      pool[0]?.date ?? ''
     );
     const sameDay = pool.filter((c) => c.date === latestDate);
     // No mesmo dia, o saldo final é o da última linha em extrato crescente
     // e o da primeira em extrato decrescente.
+    const firstEntry = entries[0];
+    const lastEntry = entries[entries.length - 1];
     const descending =
-      entries.length > 1 && entries[0].date > entries[entries.length - 1].date;
+      entries.length > 1 &&
+      firstEntry !== undefined &&
+      lastEntry !== undefined &&
+      firstEntry.date > lastEntry.date;
     const chosen = descending
       ? sameDay.reduce((a, b) => (b.index < a.index ? b : a))
       : sameDay.reduce((a, b) => (b.index > a.index ? b : a));
@@ -441,12 +451,12 @@ function pickCsvStatementBalance(
   // Metadados antes do cabeçalho, ex.: "Saldo atual;2.130,78".
   const metaEnd = headerIndex >= 0 ? headerIndex : Math.min(lines.length, 5);
   for (let i = 0; i < metaEnd; i++) {
-    const normalized = normalizeHeader(lines[i]);
+    const normalized = normalizeHeader(lines[i] ?? '');
     if (!/saldo (final|atual|disponivel|em conta)/.test(normalized)) continue;
-    const cells = splitCsvLine(lines[i], delimiter);
+    const cells = splitCsvLine(lines[i] ?? '', delimiter);
     for (let c = cells.length - 1; c >= 0; c--) {
-      const cents = parseCsvAmountCents(cells[c]);
-      if (cents !== null && /\d/.test(cells[c])) {
+      const cents = parseCsvAmountCents(cells[c] ?? '');
+      if (cents !== null && /\d/.test(cells[c] ?? '')) {
         return { amountCents: cents, source: 'csv-balance-row' };
       }
     }
@@ -604,28 +614,33 @@ function pdfLineDate(
   fallbackYear: number
 ): { date: string; rest: string } | null {
   let match = line.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (match) {
-    const date = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  const [fullDate, day, month, year] = match ?? [];
+  if (fullDate && day && month && year) {
+    const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
     if (isValidCalendarDate(date)) {
-      return { date, rest: line.replace(match[0], ' ') };
+      return { date, rest: line.replace(fullDate, ' ') };
     }
   }
   match = line.match(
     /(\d{1,2})\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?(?:\s+(?:de\s+)?(\d{4}))?/i
   );
-  if (match) {
-    const month = PT_MONTHS[match[2].toLowerCase()];
-    const year = match[3] ? Number(match[3]) : fallbackYear;
-    const date = `${year}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  const [fullNamed, namedDay, monthName, namedYear] = match ?? [];
+  if (fullNamed && namedDay && monthName) {
+    const monthNumber = PT_MONTHS[monthName.toLowerCase()];
+    const yearNumber = namedYear ? Number(namedYear) : fallbackYear;
+    // String(monthNumber) preserva o "undefined" se o mês sair do mapa:
+    // a data reprova em isValidCalendarDate e cai pro próximo formato.
+    const date = `${yearNumber}-${String(monthNumber).padStart(2, '0')}-${namedDay.padStart(2, '0')}`;
     if (isValidCalendarDate(date)) {
-      return { date, rest: line.replace(match[0], ' ') };
+      return { date, rest: line.replace(fullNamed, ' ') };
     }
   }
   match = line.match(/(?:^|\s)(\d{1,2})\/(\d{1,2})(?!\d|\/)/);
-  if (match) {
-    const date = `${fallbackYear}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  const [fullShort, shortDay, shortMonth] = match ?? [];
+  if (fullShort && shortDay && shortMonth) {
+    const date = `${fallbackYear}-${shortMonth.padStart(2, '0')}-${shortDay.padStart(2, '0')}`;
     if (isValidCalendarDate(date)) {
-      return { date, rest: line.replace(match[0], ' ') };
+      return { date, rest: line.replace(fullShort, ' ') };
     }
   }
   return null;
@@ -644,9 +659,10 @@ export function parsePdfStatementText(text: string): ParsedStatement {
 
   // Ano de referência para datas sem ano: o ano mais citado no documento.
   const years = [...text.matchAll(/\b(20\d{2})\b/g)].map((m) => Number(m[1]));
-  const fallbackYear = years.length
-    ? years.sort((a, b) => years.filter((y) => y === b).length - years.filter((y) => y === a).length)[0]
-    : new Date().getFullYear();
+  const fallbackYear =
+    (years.length
+      ? years.sort((a, b) => years.filter((y) => y === b).length - years.filter((y) => y === a).length)[0]
+      : undefined) ?? new Date().getFullYear();
 
   const entries: StatementEntry[] = [];
   let skipped = 0;
@@ -662,7 +678,7 @@ export function parsePdfStatementText(text: string): ParsedStatement {
 
     // Linhas de saldo do banco.
     if (normalized.startsWith('saldo') || /\bsaldo (atual|final|disponivel|em conta|anterior|do dia)\b/.test(normalized)) {
-      const cents = amounts.length ? amounts[amounts.length - 1].cents : null;
+      const cents = amounts.at(-1)?.cents ?? null;
       if (cents !== null) {
         if (normalized.includes('anterior')) {
           previousBalanceCents = cents;
@@ -697,12 +713,14 @@ export function parsePdfStatementText(text: string): ParsedStatement {
     }
 
     // Com 2+ valores e data na linha: último é o saldo após o lançamento.
-    let amount = amounts[amounts.length - 1];
+    let amount = amounts.at(-1);
     let balanceAfter: number | null = null;
     if (amounts.length >= 2 && lineDate) {
-      balanceAfter = amounts[amounts.length - 1].cents;
-      amount = amounts[amounts.length - 2];
+      balanceAfter = amounts.at(-1)?.cents ?? null;
+      amount = amounts.at(-2);
     }
+    // amounts não é vazio (continue acima); guard só prova pro TS.
+    if (!amount) continue;
 
     let rest = lineDate ? lineDate.rest : line;
     for (const a of amounts) rest = rest.replace(a.raw, ' ');

@@ -121,10 +121,11 @@ export function decryptRefreshToken(
 /** exp do JWT (ms) ou null se não der para ler. */
 export function accessTokenExpiresAt(accessToken: string): number | null {
   const parts = accessToken.split('.');
-  if (parts.length !== 3) return null;
+  const payloadPart = parts[1];
+  if (parts.length !== 3 || payloadPart === undefined) return null;
   try {
     const payload = JSON.parse(
-      Buffer.from(parts[1], 'base64url').toString('utf8')
+      Buffer.from(payloadPart, 'base64url').toString('utf8')
     ) as { exp?: unknown };
     return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
   } catch {

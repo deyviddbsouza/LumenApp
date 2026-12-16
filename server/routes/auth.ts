@@ -224,7 +224,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
           const displayName =
             typeof meta.name === 'string' && meta.name.trim()
               ? meta.name.trim()
-              : existingById?.name || normalizedEmail.split('@')[0];
+              : existingById?.name || (normalizedEmail.split('@')[0] ?? '');
 
           let profile: UserProfile;
           if (existingById) {

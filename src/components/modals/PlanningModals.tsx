@@ -31,7 +31,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
+  const [category, setCategory] = useState(EXPENSE_CATEGORIES[0] ?? '');
   const [limitInput, setLimitInput] = useState('');
   const [error, setError] = useState('');
 
@@ -58,7 +58,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
       const available =
         categoryNamesForKind(customCategories, 'expense').find(
           (c) => !existingCategories.includes(c)
-        ) ?? EXPENSE_CATEGORIES[0];
+        ) ?? EXPENSE_CATEGORIES[0] ?? '';
       setCategory(available);
       setLimitInput('');
     }

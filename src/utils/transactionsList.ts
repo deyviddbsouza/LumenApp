@@ -55,8 +55,9 @@ export interface PendingDueBadge {
 }
 
 function daysBetweenISO(fromISO: string, toISO: string): number {
-  const [fy, fm, fd] = fromISO.split('-').map(Number);
-  const [ty, tm, td] = toISO.split('-').map(Number);
+  // Default NaN: data malformada segue retornando NaN, como com undefined.
+  const [fy = NaN, fm = NaN, fd = NaN] = fromISO.split('-').map(Number);
+  const [ty = NaN, tm = NaN, td = NaN] = toISO.split('-').map(Number);
   const from = Date.UTC(fy, fm - 1, fd);
   const to = Date.UTC(ty, tm - 1, td);
   return Math.round((to - from) / 86_400_000);

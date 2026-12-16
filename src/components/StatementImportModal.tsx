@@ -85,7 +85,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
     return entries.map((entry, i) => ({
       entry,
       category: entry.category,
-      duplicate: duplicates[i],
+      duplicate: duplicates[i] ?? false,
       // Duplicates and card credits/payments start unchecked.
       selected:
         !duplicates[i] &&
@@ -169,7 +169,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       setRows((prev) =>
         prev.map((row, i) => ({
           ...row,
-          duplicate: duplicates[i],
+          duplicate: duplicates[i] ?? false,
           // Newly-detected duplicates get unchecked; everything else keeps
           // the user's manual selection.
           selected: duplicates[i] ? false : row.selected,

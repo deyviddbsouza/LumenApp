@@ -53,6 +53,7 @@ export function verifyToken(token: string): TokenPayload | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
+  if (encoded === undefined || sig === undefined) return null;
   const expectedSig = crypto
     .createHmac('sha256', SESSION_SECRET)
     .update(encoded)
@@ -74,7 +75,14 @@ export function verifyToken(token: string): TokenPayload | null {
   }
 }
 
-export interface AuthenticatedRequest extends Request {
+/**
+ * Rotas com parâmetro declaram o formato (ex.: AuthenticatedRequest<{ id: string }>
+ * numa rota '/:id'): o Express só casa a rota com o segmento presente, então
+ * req.params.id é string garantida — sem assertion nem fallback inventado.
+ */
+export interface AuthenticatedRequest<
+  Params extends Record<string, string> = Record<string, string>,
+> extends Request<Params> {
   userId?: string;
 }
 
@@ -218,16 +226,20 @@ export function isValidISODate(val: unknown): val is string {
   );
 }
 
-type AsyncRouteHandler = (
-  req: AuthenticatedRequest,
+type AsyncRouteHandler<
+  Params extends Record<string, string> = Record<string, string>,
+> = (
+  req: AuthenticatedRequest<Params>,
   res: Response,
   next: NextFunction
 ) => Promise<void>;
 
 /** Express 4 não captura rejeições async: encaminha para o error handler. */
-export function asyncHandler(handler: AsyncRouteHandler) {
+export function asyncHandler<
+  Params extends Record<string, string> = Record<string, string>,
+>(handler: AsyncRouteHandler<Params>) {
   return (req: Request, res: Response, next: NextFunction) => {
-    handler(req as AuthenticatedRequest, res, next).catch(next);
+    handler(req as AuthenticatedRequest<Params>, res, next).catch(next);
   };
 }
 
@@ -245,7 +257,7 @@ const authRateLimiter = new SharedRateLimiter({ secret: SESSION_SECRET });
 function clientIp(req: Request): string {
   const forwarded = req.headers['x-forwarded-for'];
   if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0].trim();
+    return (forwarded.split(',')[0] ?? '').trim();
   }
   return req.socket?.remoteAddress ?? 'unknown';
 }

@@ -14,6 +14,15 @@ import type {
   Transaction,
 } from '../src/types/lumen';
 
+// noUncheckedIndexedAccess: acesso indexado pode ser undefined; must()
+// falha com mensagem clara em vez de deixar o teste quebrar adiante.
+function must<T>(value: T | undefined, label = 'elemento esperado'): T {
+  if (value === undefined) {
+    throw new Error(`Esperado ${label}, mas veio undefined`);
+  }
+  return value;
+}
+
 const pet: CustomCategory = {
   id: 'cat_1',
   name: 'Pet',
@@ -166,9 +175,9 @@ describe('renameCategoryInRecords', () => {
       'Pet',
       'Alimentação',
     ]);
-    expect(renamed.subscriptions[0].category).toBe('Animais');
-    expect(renamed.budgets[0].category).toBe('Animais');
-    expect(renamed.budgets[1].category).toBe('Alimentação');
+    expect(must(renamed.subscriptions[0]).category).toBe('Animais');
+    expect(must(renamed.budgets[0]).category).toBe('Animais');
+    expect(must(renamed.budgets[1]).category).toBe('Alimentação');
   });
 });
 
@@ -184,7 +193,7 @@ describe('moveCategoryRecordsToFallback', () => {
       'Pet',
       'Alimentação',
     ]);
-    expect(moved.subscriptions[0].category).toBe('Outros');
+    expect(must(moved.subscriptions[0]).category).toBe('Outros');
     expect(moved.budgets.map((b) => b.id)).toEqual(['bud-2']);
   });
 });

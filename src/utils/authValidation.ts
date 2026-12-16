@@ -22,10 +22,9 @@ export function validateFullName(rawName: string): {
 
   const parts = normalized.split(' ').filter(Boolean);
   const firstValid = parts[0] ? /\p{L}{2,}/u.test(parts[0]) : false;
+  const lastPart = parts[parts.length - 1];
   const lastValid =
-    parts.length >= 2 && parts[parts.length - 1]
-      ? /\p{L}{2,}/u.test(parts[parts.length - 1])
-      : false;
+    parts.length >= 2 && lastPart ? /\p{L}{2,}/u.test(lastPart) : false;
 
   if (parts.length < 2 || !firstValid || !lastValid) {
     return {

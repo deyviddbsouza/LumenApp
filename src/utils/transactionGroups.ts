@@ -30,7 +30,7 @@ function toISODate(date: Date): string {
 }
 
 function shiftISODate(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
+  const [year = NaN, month = NaN, day = NaN] = isoDate.split('-').map(Number);
   const date = new Date(year, month - 1, day);
   date.setDate(date.getDate() + days);
   return toISODate(date);

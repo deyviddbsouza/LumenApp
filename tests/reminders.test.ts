@@ -9,6 +9,15 @@ import {
 } from '../src/utils/reminders';
 import type { Budget, CreditCard, Transaction } from '../src/types/lumen';
 
+// noUncheckedIndexedAccess: acesso indexado pode ser undefined; must()
+// falha com mensagem clara em vez de deixar o teste quebrar adiante.
+function must<T>(value: T | undefined, label = 'elemento esperado'): T {
+  if (value === undefined) {
+    throw new Error(`Esperado ${label}, mas veio undefined`);
+  }
+  return value;
+}
+
 function card(partial: Partial<CreditCard>): CreditCard {
   return {
     id: 'card-1',
@@ -69,8 +78,11 @@ describe('fatura vencendo', () => {
   const purchase = tx({ id: 'p1', cardId: 'card-1', amountCents: 45_678 });
 
   test('avisa 3 dias antes com o valor da fatura aberta', () => {
-    const [r] = buildReminders(
-      input({ cards: [card({ dueDay: 17 })], transactions: [purchase] })
+    const r = must(
+      buildReminders(
+        input({ cards: [card({ dueDay: 17 })], transactions: [purchase] })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.kind).toBe('card-due');
     expect(r.daysUntilDue).toBe(3);
@@ -88,16 +100,22 @@ describe('fatura vencendo', () => {
   });
 
   test('no dia do vencimento é perigo', () => {
-    const [r] = buildReminders(
-      input({ cards: [card({ dueDay: 14 })], transactions: [purchase] })
+    const r = must(
+      buildReminders(
+        input({ cards: [card({ dueDay: 14 })], transactions: [purchase] })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.daysUntilDue).toBe(0);
     expect(r.severity).toBe('danger');
   });
 
   test('fatura vencida com saldo lançado até o vencimento', () => {
-    const [r] = buildReminders(
-      input({ cards: [card({ dueDay: 10 })], transactions: [purchase] })
+    const r = must(
+      buildReminders(
+        input({ cards: [card({ dueDay: 10 })], transactions: [purchase] })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.daysUntilDue).toBe(-4);
     expect(r.severity).toBe('danger');
@@ -126,22 +144,28 @@ describe('fatura vencendo', () => {
       type: 'income',
       amountCents: 5_678,
     });
-    const [r] = buildReminders(
-      input({
-        cards: [card({ dueDay: 15 })],
-        transactions: [purchase, refund],
-      })
+    const r = must(
+      buildReminders(
+        input({
+          cards: [card({ dueDay: 15 })],
+          transactions: [purchase, refund],
+        })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.amountCents).toBe(40_000);
   });
 
   test('vencimento no mês seguinte dentro de 3 dias (virada de mês)', () => {
-    const [r] = buildReminders(
-      input({
-        today: '2026-12-30',
-        cards: [card({ dueDay: 2 })],
-        transactions: [tx({ id: 'p4', cardId: 'card-1', date: '2026-12-20' })],
-      })
+    const r = must(
+      buildReminders(
+        input({
+          today: '2026-12-30',
+          cards: [card({ dueDay: 2 })],
+          transactions: [tx({ id: 'p4', cardId: 'card-1', date: '2026-12-20' })],
+        })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.dueDate).toBe('2027-01-02');
     expect(r.daysUntilDue).toBe(3);
@@ -159,13 +183,16 @@ describe('fatura vencendo', () => {
 
 describe('pendente vencido', () => {
   test('agrupa vencidos com contagem, total em centavos e mais antigo', () => {
-    const [r] = buildReminders(
-      input({
-        transactions: [
-          tx({ id: 'a', title: 'Aluguel', amountCents: 150_000, date: '2026-12-10' }),
-          tx({ id: 'b', title: 'Luz', amountCents: 12_345, date: '2026-12-01' }),
-        ],
-      })
+    const r = must(
+      buildReminders(
+        input({
+          transactions: [
+            tx({ id: 'a', title: 'Aluguel', amountCents: 150_000, date: '2026-12-10' }),
+            tx({ id: 'b', title: 'Luz', amountCents: 12_345, date: '2026-12-01' }),
+          ],
+        })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.kind).toBe('overdue-pending');
     expect(r.count).toBe(2);
@@ -175,8 +202,11 @@ describe('pendente vencido', () => {
   });
 
   test('um único vencido mostra o título', () => {
-    const [r] = buildReminders(
-      input({ transactions: [tx({ title: 'Aluguel', date: '2026-12-13' })] })
+    const r = must(
+      buildReminders(
+        input({ transactions: [tx({ title: 'Aluguel', date: '2026-12-13' })] })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.singleTitle).toBe('Aluguel');
   });
@@ -205,8 +235,11 @@ describe('orçamento no limite', () => {
     expect(
       buildReminders(input({ budgets: [budget({})], transactions: [spend(79_999)] }))
     ).toHaveLength(0);
-    const [r] = buildReminders(
-      input({ budgets: [budget({})], transactions: [spend(80_000)] })
+    const r = must(
+      buildReminders(
+        input({ budgets: [budget({})], transactions: [spend(80_000)] })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.kind).toBe('budget-limit');
     expect(r.percent).toBe(80);
@@ -215,8 +248,11 @@ describe('orçamento no limite', () => {
   });
 
   test('100% ou mais é perigo, com percentual acima de 100', () => {
-    const [r] = buildReminders(
-      input({ budgets: [budget({})], transactions: [spend(125_000)] })
+    const r = must(
+      buildReminders(
+        input({ budgets: [budget({})], transactions: [spend(125_000)] })
+      )[0],
+      'lembrete esperado'
     );
     expect(r.percent).toBe(125);
     expect(r.severity).toBe('danger');

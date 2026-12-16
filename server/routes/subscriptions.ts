@@ -62,7 +62,7 @@ app.post(
 app.put(
   '/api/subscriptions/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const parsed = await parseSubscriptionInput(
       req.userId!,
       req.body ?? {},
@@ -80,7 +80,7 @@ app.put(
 app.patch(
   '/api/subscriptions/:id/toggle',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.toggleSubscriptionStatus(req.userId!, req.params.id);
     res.json({ ok: true });
   })
@@ -89,7 +89,7 @@ app.patch(
 app.delete(
   '/api/subscriptions/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.deleteSubscription(req.userId!, req.params.id);
     res.json({ ok: true });
   })

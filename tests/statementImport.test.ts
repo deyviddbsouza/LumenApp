@@ -8,6 +8,15 @@ import {
 } from '../src/utils/statementImport';
 import type { Transaction } from '../src/types/lumen';
 
+// noUncheckedIndexedAccess: acesso indexado pode ser undefined; must()
+// falha com mensagem clara em vez de deixar o teste quebrar adiante.
+function must<T>(value: T | undefined, label = 'elemento esperado'): T {
+  if (value === undefined) {
+    throw new Error(`Esperado ${label}, mas veio undefined`);
+  }
+  return value;
+}
+
 const OFX_SAMPLE = `OFXHEADER:100
 DATA:OFXSGML
 <OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>
@@ -32,14 +41,14 @@ describe('parseStatement OFX', () => {
     expect(format).toBe('ofx');
     expect(entries).toHaveLength(3);
 
-    const mercado = entries[0];
+    const mercado = must(entries[0], 'lançamento do mercado');
     expect(mercado.date).toBe('2026-12-08');
     expect(mercado.amountCents).toBe(18_540);
     expect(mercado.type).toBe('expense');
     expect(mercado.category).toBe('Alimentação');
     expect(mercado.externalId).toBe('abc123');
 
-    const salario = entries[1];
+    const salario = must(entries[1], 'lançamento do salário');
     expect(salario.type).toBe('income');
     expect(salario.amountCents).toBe(540_000);
     expect(salario.category).toBe('Salário');
@@ -51,19 +60,19 @@ describe('parseStatement CSV', () => {
     const { format, entries } = parseStatement(NUBANK_CSV);
     expect(format).toBe('csv');
     expect(entries).toHaveLength(3);
-    expect(entries[0].type).toBe('income');
-    expect(entries[0].amountCents).toBe(540_000);
-    expect(entries[1].date).toBe('2026-12-08');
-    expect(entries[2].category).toBe('Assinaturas');
+    expect(must(entries[0]).type).toBe('income');
+    expect(must(entries[0]).amountCents).toBe(540_000);
+    expect(must(entries[1]).date).toBe('2026-12-08');
+    expect(must(entries[2]).category).toBe('Assinaturas');
   });
 
   test('lê CSV estilo Inter (ponto e vírgula, valor brasileiro, com saldo)', () => {
     const { entries } = parseStatement(INTER_CSV);
     expect(entries).toHaveLength(3);
-    expect(entries[0].amountCents).toBe(540_000);
-    expect(entries[1].amountCents).toBe(64_230);
-    expect(entries[1].type).toBe('expense');
-    expect(entries[2].category).toBe('Transporte');
+    expect(must(entries[0]).amountCents).toBe(540_000);
+    expect(must(entries[1]).amountCents).toBe(64_230);
+    expect(must(entries[1]).type).toBe('expense');
+    expect(must(entries[2]).category).toBe('Transporte');
   });
 
   test('ignora linhas inválidas e conta como puladas', () => {
@@ -85,10 +94,10 @@ describe('parseStatement CSV formatos de bancos brasileiros', () => {
 10/12/2026;Saldo do dia;;;6.214,60`;
     const { entries } = parseStatement(csv);
     expect(entries).toHaveLength(2);
-    expect(entries[0].type).toBe('income');
-    expect(entries[0].amountCents).toBe(540_000);
-    expect(entries[1].type).toBe('expense');
-    expect(entries[1].amountCents).toBe(18_540);
+    expect(must(entries[0]).type).toBe('income');
+    expect(must(entries[0]).amountCents).toBe(540_000);
+    expect(must(entries[1]).type).toBe('expense');
+    expect(must(entries[1]).amountCents).toBe(18_540);
   });
 
   test('valores com sufixo D/C e coluna de saldo ao lado do valor', () => {
@@ -98,10 +107,10 @@ describe('parseStatement CSV formatos de bancos brasileiros', () => {
 09/12/2026;Uber;28,50 D;6.186,10`;
     const { entries } = parseStatement(csv);
     expect(entries).toHaveLength(3);
-    expect(entries[0].type).toBe('income');
-    expect(entries[1].type).toBe('expense');
-    expect(entries[1].amountCents).toBe(18_540);
-    expect(entries[2].category).toBe('Transporte');
+    expect(must(entries[0]).type).toBe('income');
+    expect(must(entries[1]).type).toBe('expense');
+    expect(must(entries[1]).amountCents).toBe(18_540);
+    expect(must(entries[2]).category).toBe('Transporte');
   });
 
   test('metadados antes do cabeçalho e separador por tabulação', () => {
@@ -114,8 +123,8 @@ describe('parseStatement CSV formatos de bancos brasileiros', () => {
     ].join('\n');
     const { entries } = parseStatement(csv);
     expect(entries).toHaveLength(2);
-    expect(entries[1].type).toBe('expense');
-    expect(entries[1].amountCents).toBe(18_540);
+    expect(must(entries[1]).type).toBe('expense');
+    expect(must(entries[1]).amountCents).toBe(18_540);
   });
 });
 
@@ -143,7 +152,7 @@ describe('markDuplicates', () => {
 
   test('FITID já importado (gravado nas notas) é duplicado', () => {
     const withFitid: Transaction[] = [
-      { ...existing[0], notes: 'Importado do extrato bancário · FITID:abc123' },
+      { ...must(existing[0]), notes: 'Importado do extrato bancário · FITID:abc123' },
     ];
     const { entries } = parseStatement(OFX_SAMPLE);
     const flags = markDuplicates(entries, withFitid, { accountId: 'acc-1' });
@@ -177,16 +186,16 @@ describe('valores e datas limites da importação', () => {
       '<OFX><STMTTRN><DTPOSTED>20261208<TRNAMT>-1.250,90<FITID>x1<NAME>Mercado</STMTTRN></OFX>';
     const { entries, skipped } = parseStatement(ofx);
     expect(skipped).toBe(0);
-    expect(entries[0].amountCents).toBe(125_090);
-    expect(entries[0].type).toBe('expense');
+    expect(must(entries[0]).amountCents).toBe(125_090);
+    expect(must(entries[0]).type).toBe('expense');
   });
 
   test('CSV com milhar sem centavos importa o valor cheio', () => {
     const { entries } = parseStatement(
       'Data;Descrição;Valor\n05/12/2026;Salário;1.250'
     );
-    expect(entries[0].amountCents).toBe(125_000);
-    expect(entries[0].type).toBe('income');
+    expect(must(entries[0]).amountCents).toBe(125_000);
+    expect(must(entries[0]).type).toBe('income');
   });
 
   test('data inválida 31/02 é ignorada e contada como pulada', () => {
@@ -194,7 +203,7 @@ describe('valores e datas limites da importação', () => {
       'Data;Descrição;Valor\n31/02/2026;Mercado;-50,00\n28/02/2026;Mercado;-50,00'
     );
     expect(entries).toHaveLength(1);
-    expect(entries[0].date).toBe('2026-02-28');
+    expect(must(entries[0]).date).toBe('2026-02-28');
     expect(skipped).toBe(1);
   });
 
@@ -261,11 +270,11 @@ Data Histórico Valor Saldo
 Saldo atual 6.014,60`);
     expect(parsed.format).toBe('pdf');
     expect(parsed.entries).toHaveLength(3);
-    expect(parsed.entries[0].type).toBe('income');
-    expect(parsed.entries[1].type).toBe('expense');
+    expect(must(parsed.entries[0]).type).toBe('income');
+    expect(must(parsed.entries[1]).type).toBe('expense');
     // Sem sinal explícito: o sinal vem da diferença de saldo.
-    expect(parsed.entries[2].type).toBe('expense');
-    expect(parsed.entries[2].amountCents).toBe(20_000);
+    expect(must(parsed.entries[2]).type).toBe('expense');
+    expect(must(parsed.entries[2]).amountCents).toBe(20_000);
     expect(parsed.statementBalance?.amountCents).toBe(601_460);
     expect(parsed.statementBalance?.source).toBe('pdf-balance');
   });
@@ -277,9 +286,9 @@ Saldo atual R$ 2.130,78
 Transferência recebida pelo Pix Maria Silva 150,00
 Compra no débito Padaria 32,50`);
     expect(parsed.entries).toHaveLength(2);
-    expect(parsed.entries[0].date).toBe('2026-12-05');
-    expect(parsed.entries[0].type).toBe('income');
-    expect(parsed.entries[1].type).toBe('expense');
+    expect(must(parsed.entries[0]).date).toBe('2026-12-05');
+    expect(must(parsed.entries[0]).type).toBe('income');
+    expect(must(parsed.entries[1]).type).toBe('expense');
     expect(parsed.statementBalance?.amountCents).toBe(213_078);
   });
 });

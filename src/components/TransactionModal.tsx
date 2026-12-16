@@ -114,10 +114,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setAmountInput('');
     setCategory(
       defaultMode === 'income'
-        ? INCOME_CATEGORIES[0]
+        ? (INCOME_CATEGORIES[0] ?? '')
         : defaultMode === 'transfer'
         ? 'Transferência'
-        : EXPENSE_CATEGORIES[0]
+        : (EXPENSE_CATEGORIES[0] ?? '')
     );
     setAccountId(accounts[0]?.id ?? '');
     setTargetAccountId(accounts[1]?.id ?? accounts[0]?.id ?? '');
@@ -140,17 +140,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setMode(next);
     setError('');
     if (next === 'income') {
-      if (!incomeCategoryNames.includes(category)) setCategory(INCOME_CATEGORIES[0]);
+      if (!incomeCategoryNames.includes(category)) setCategory(INCOME_CATEGORIES[0] ?? '');
       setStatus('paid');
     } else if (next === 'transfer') {
       setCategory('Transferência');
       setStatus('paid');
     } else if (next === 'card') {
-      if (!expenseCategoryNames.includes(category)) setCategory(EXPENSE_CATEGORIES[0]);
+      if (!expenseCategoryNames.includes(category)) setCategory(EXPENSE_CATEGORIES[0] ?? '');
       if (!cardId && cards[0]) setCardId(cards[0].id);
       if (!editingTransaction) setStatus('pending');
     } else {
-      if (!expenseCategoryNames.includes(category)) setCategory(EXPENSE_CATEGORIES[0]);
+      if (!expenseCategoryNames.includes(category)) setCategory(EXPENSE_CATEGORIES[0] ?? '');
       if (!editingTransaction) setStatus('paid');
     }
   };

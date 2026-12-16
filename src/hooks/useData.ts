@@ -160,13 +160,14 @@ export function useData({
   };
 
   const handleQuickCommit = async (entry: ParsedQuickEntry) => {
-    if (state.accounts.length === 0) return;
+    const firstAccount = state.accounts[0];
+    if (!firstAccount) return;
     await handleSaveTransaction({
       title: entry.title,
       amountCents: entry.amountCents,
       type: entry.type,
       category: entry.category,
-      accountId: entry.accountId || state.accounts[0].id,
+      accountId: entry.accountId || firstAccount.id,
       cardId: entry.cardId,
       date: getTodayISO(),
       status: entry.cardId ? 'pending' : 'paid',

@@ -63,7 +63,7 @@ app.post(
 app.put(
   '/api/transactions/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const refs = await loadUserRefs(req.userId!);
     const parsed = parseTransactionInput(req.body ?? {}, refs);
     if (typeof parsed === 'string') {
@@ -79,7 +79,7 @@ app.put(
 app.patch(
   '/api/transactions/:id/toggle',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.toggleTransactionStatus(req.userId!, req.params.id);
     res.json({ ok: true });
   })
@@ -88,7 +88,7 @@ app.patch(
 app.delete(
   '/api/transactions/:id',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.deleteTransaction(req.userId!, req.params.id);
     res.json({ ok: true });
   })
@@ -99,7 +99,7 @@ app.delete(
 app.post(
   '/api/transactions/:id/restore',
   requireAuth,
-  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     const restored = await lumenDb.restoreTransaction(
       req.userId!,
       req.params.id
