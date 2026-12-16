@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   SESSION_EXPIRED_EVENT,
   lumenApi,
-  setAuthToken,
   type AuthUser,
 } from '../data/apiClient';
 import {
@@ -110,7 +109,6 @@ export function useAuth({
   useEffect(() => {
     const handleSessionExpired = () => {
       if (!userRef.current) return; // already logged out; avoid loops
-      setAuthToken(null);
       setUser(null);
       callbacksRef.current.resetData();
       callbacksRef.current.resetUi();
@@ -162,7 +160,6 @@ export function useAuth({
   const handleLogout = () => {
     void lumenApi.logout().catch(() => undefined);
     // Invalidate any in-flight refresh so it cannot repopulate state.
-    setAuthToken(null);
     setUser(null);
     callbacksRef.current.resetData();
     callbacksRef.current.resetUi();
@@ -170,7 +167,6 @@ export function useAuth({
 
   const handlePasswordReset = () => {
     setRecovery(null);
-    setAuthToken(null);
     setUser(null);
     callbacksRef.current.resetData();
     showToast('Senha redefinida. Entre com a nova senha.');

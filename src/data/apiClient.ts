@@ -39,16 +39,13 @@ export interface ProfileUpdatePayload {
   customFields?: ProfileCustomField[];
 }
 
-// Held strictly in JS memory per security best practices (never persisted in localStorage)
-let memoryBearerToken: string | null = null;
-
-export function setAuthToken(token: string | null): void {
-  memoryBearerToken = token;
-}
-
-export function getAuthToken(): string | null {
-  return memoryBearerToken;
-}
+/*
+ * Autenticação cookie-only: a sessão vive só no cookie httpOnly
+ * emitido pelo servidor. Nenhum token é devolvido no JSON, guardado
+ * em memória JS ou enviado em Authorization — um XSS não encontra
+ * credencial reutilizável para exfiltrar. As requisições usam
+ * credentials: 'same-origin' + header CSRF (X-Lumen-Client).
+ */
 
 export const SESSION_EXPIRED_EVENT = 'lumen:session-expired';
 
@@ -82,10 +79,6 @@ async function apiRequest<T>(
     ...((options.headers as Record<string, string>) ?? {}),
   };
 
-  if (memoryBearerToken) {
-    headers.Authorization = `Bearer ${memoryBearerToken}`;
-  }
-
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
@@ -111,9 +104,8 @@ async function apiRequest<T>(
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && !AUTH_PATHS.some((p) => path.startsWith(p))) {
-      // Session expired mid-use: drop the in-memory token and let the App
-      // return to the login screen instead of showing stale data forever.
-      setAuthToken(null);
+      // Session expired mid-use: let the App return to the login
+      // screen instead of showing stale data forever.
       window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
     }
     throw new ApiError(
@@ -131,31 +123,21 @@ export const lumenApi = {
     name: string,
     email: string,
     password: string
-  ): Promise<{ token: string; user: AuthUser }> {
-    const res = await apiRequest<{
-      token: string;
-      user: AuthUser;
-    }>('/api/auth/register', {
+  ): Promise<{ user: AuthUser }> {
+    return apiRequest<{ user: AuthUser }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });
-    setAuthToken(res.token);
-    return res;
   },
 
   async login(
     email: string,
     password: string
-  ): Promise<{ token: string; user: AuthUser }> {
-    const res = await apiRequest<{
-      token: string;
-      user: AuthUser;
-    }>('/api/auth/login', {
+  ): Promise<{ user: AuthUser }> {
+    return apiRequest<{ user: AuthUser }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    setAuthToken(res.token);
-    return res;
   },
 
   /** Always resolves with the generic message, account or not. */
@@ -177,7 +159,6 @@ export const lumenApi = {
       method: 'POST',
       body: JSON.stringify({ accessToken, newPassword }),
     });
-    setAuthToken(null);
   },
 
   /** Restores the session from the httpOnly cookie, if still valid. */
@@ -192,7 +173,6 @@ export const lumenApi = {
 
   async logout(): Promise<void> {
     await apiRequest('/api/auth/logout', { method: 'POST' });
-    setAuthToken(null);
   },
 
   async updateProfile(

@@ -133,8 +133,11 @@ fluxos de interface.
 
 ## Segurança (resumo)
 
-- Sessão em cookie `httpOnly` (7 dias), `Secure` forçado em
-  produção, `SameSite=Lax`; revogação por `session_version` no
+- Sessão **cookie-only**: cookie `httpOnly` (7 dias), `Secure`
+  forçado em produção, `SameSite=Lax`; nenhum token é devolvido no
+  JSON, guardado em memória JavaScript ou aceito via
+  `Authorization: Bearer` — um XSS não encontra credencial
+  reutilizável para exfiltrar. Revogação por `session_version` no
   logout/troca de senha.
 - Guarda cross-site em toda mutação `/api`: header do cliente +
   validação de Origin/Referer/Sec-Fetch-Site; CORS fechado (nenhum

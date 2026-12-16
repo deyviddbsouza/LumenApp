@@ -24,11 +24,16 @@ interface TokenPayload {
   ver?: number;
 }
 
-export async function issueToken(
+/**
+ * Emite a sessão SOMENTE no cookie httpOnly. O valor assinado nunca é
+ * devolvido no corpo JSON nem exposto ao JavaScript: um XSS não tem
+ * credencial reutilizável para ler/exfiltrar (cookie-only).
+ */
+export async function issueSessionCookie(
   req: Request,
   res: Response,
   user: { id: string; email: string }
-): Promise<string> {
+): Promise<void> {
   const ver = await lumenDb.getSessionVersion(user.id);
   const token = signToken({
     sub: user.id,
@@ -37,7 +42,6 @@ export async function issueToken(
     ver,
   });
   setSessionCookie(req, res, token);
-  return token;
 }
 
 function signToken(payload: TokenPayload): string {
@@ -141,13 +145,9 @@ export async function requireAuth(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const authHeader = req.headers.authorization;
-  const bearerToken =
-    authHeader && authHeader.startsWith('Bearer ')
-      ? authHeader.slice(7).trim()
-      : null;
-  const cookieToken = bearerToken ? null : readSessionCookie(req);
-  const token = bearerToken ?? cookieToken;
+  // Cookie-only: Authorization/Bearer NÃO é credencial aceita, mesmo
+  // com um valor de sessão válido — só o cookie httpOnly autentica.
+  const token = readSessionCookie(req);
   if (!token) {
     res.status(401).json({ error: 'Sessão não autenticada.' });
     return;
@@ -155,7 +155,6 @@ export async function requireAuth(
   // CSRF guard for cookie-authenticated mutations: the real client always
   // sends this header, which cross-site forms cannot.
   if (
-    cookieToken &&
     req.method !== 'GET' &&
     req.headers['x-lumen-client'] !== '1'
   ) {

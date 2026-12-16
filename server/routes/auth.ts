@@ -27,7 +27,7 @@ import {
   isAuthRateLimited,
   isNonEmptyString,
   isNonNegativeCents,
-  issueToken,
+  issueSessionCookie,
   readSessionCookie,
   requireAuth,
   sendRateLimited,
@@ -131,12 +131,9 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     // persistida); agora que ele existe, persiste de verdade.
     await lumenDb.persistUserSupabaseSession(user.id);
 
-    const token = await issueToken(req, res, user);
+    await issueSessionCookie(req, res, user);
 
-    res.status(201).json({
-      token,
-      user,
-    });
+    res.status(201).json({ user });
   } catch (err) {
     logError('Register error:', err);
     res.status(500).json({ error: 'Erro ao criar conta.' });
@@ -210,11 +207,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
                 data.session.refresh_token ?? ''
               );
             }
-            const token = await issueToken(req, res, syncedUser);
-            res.json({
-              token,
-              user: syncedUser,
-            });
+            await issueSessionCookie(req, res, syncedUser);
+            res.json({ user: syncedUser });
             return;
           }
 
@@ -267,11 +261,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
             );
           }
 
-          const token = await issueToken(req, res, profile);
-          res.json({
-            token,
-            user: profile,
-          });
+          await issueSessionCookie(req, res, profile);
+          res.json({ user: profile });
           return;
         }
 
@@ -401,12 +392,9 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       }
     }
 
-    const token = await issueToken(req, res, user);
+    await issueSessionCookie(req, res, user);
 
-    res.json({
-      token,
-      user,
-    });
+    res.json({ user });
   } catch (err) {
     logError('Login error:', err);
     res.status(500).json({ error: 'Erro ao autenticar.' });
@@ -416,12 +404,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 app.post(
   '/api/auth/logout',
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-    // Invalida todos os tokens emitidos (versão de sessão) e limpa o cookie.
-    const authHeader = req.headers.authorization;
-    const token =
-      authHeader && authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : readSessionCookie(req);
+    // Invalida todas as sessões emitidas (versão de sessão) e limpa o cookie.
+    const token = readSessionCookie(req);
     if (token) {
       const payload = verifyToken(token);
       if (payload) {
@@ -707,9 +691,9 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
       return;
     }
     if (emailChanged) {
-      // Invalida tokens antigos e reemite o cookie desta sessão.
+      // Invalida sessões antigas e reemite o cookie desta sessão.
       await lumenDb.bumpSessionVersion(req.userId!);
-      await issueToken(req, res, updated);
+      await issueSessionCookie(req, res, updated);
     }
     res.json({
       user: updated,
@@ -747,9 +731,9 @@ app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, re
       newPassword
     );
     await lumenDb.clearUserSupabaseSession(req.userId!);
-    // Invalida tokens antigos (outros aparelhos) e reemite esta sessão.
+    // Invalida sessões antigas (outros aparelhos) e reemite esta sessão.
     await lumenDb.bumpSessionVersion(req.userId!);
-    await issueToken(req, res, stored);
+    await issueSessionCookie(req, res, stored);
     res.json({ ok: true });
   } catch (err) {
     logError('Change password error:', err);
