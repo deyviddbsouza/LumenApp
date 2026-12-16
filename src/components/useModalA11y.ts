@@ -103,10 +103,14 @@ export function useModalA11y<T extends HTMLElement>(
       const fieldRect = field.getBoundingClientRect();
       const topLimit = scrollerRect.top + 8;
       const bottomLimit = scrollerRect.bottom - 8;
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)')
+        .matches
+        ? 'auto'
+        : 'smooth';
       if (fieldRect.top < topLimit) {
-        scroller.scrollBy({ top: fieldRect.top - topLimit, behavior: 'smooth' });
+        scroller.scrollBy({ top: fieldRect.top - topLimit, behavior });
       } else if (fieldRect.bottom > bottomLimit) {
-        scroller.scrollBy({ top: fieldRect.bottom - bottomLimit, behavior: 'smooth' });
+        scroller.scrollBy({ top: fieldRect.bottom - bottomLimit, behavior });
       }
     };
     const scheduleFieldScroll = (delays: number[], field?: HTMLElement) => {

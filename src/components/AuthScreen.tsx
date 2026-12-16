@@ -661,7 +661,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-accent px-5 py-3 text-sm font-bold text-on-accent transition-colors hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-accent px-5 py-3 text-sm font-bold text-on-accent transition hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>

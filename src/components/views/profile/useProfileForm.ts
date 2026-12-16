@@ -43,7 +43,13 @@ export function useProfileForm(props: ProfileViewProps) {
     if (opening) {
       requestAnimationFrame(() => {
         if (window.innerWidth < 1024) {
-          sectionContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          sectionContentRef.current?.scrollIntoView({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+              .matches
+              ? 'auto'
+              : 'smooth',
+            block: 'start',
+          });
         }
       });
     }

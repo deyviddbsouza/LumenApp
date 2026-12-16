@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Anima um valor (em centavos) até o alvo em ~600ms com easing suave.
+ * Anima um valor (em centavos) até o alvo em ~400ms com easing suave
+ * (exceção ao teto de 250ms das transições: contagem a partir do zero
+ * em 250ms pisca; 400ms lê como soma, sem arrastar).
  * - `enabled=false` (privacidade/reduced-motion): retorna o valor final sem animar.
  * - Mudança de `resetKey` (ex.: troca de mês) reinicia a contagem do zero.
  * - Mudança só do valor anima a partir do valor exibido anteriormente.
@@ -10,7 +12,7 @@ export function useCountUp(
   targetCents: number,
   options: { enabled: boolean; resetKey?: string; durationMs?: number }
 ): number {
-  const { enabled, resetKey, durationMs = 600 } = options;
+  const { enabled, resetKey, durationMs = 400 } = options;
   const [displayCents, setDisplayCents] = useState(enabled ? 0 : targetCents);
   const displayRef = useRef(displayCents);
   const lastResetKeyRef = useRef(resetKey);

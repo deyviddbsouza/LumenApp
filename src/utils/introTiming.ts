@@ -17,7 +17,7 @@
 export const INTRO_MIN_MS = 1250;
 export const INTRO_MAX_MS = 2500;
 export const INTRO_REDUCED_MOTION_MIN_MS = 400;
-export const INTRO_FADE_OUT_MS = 350;
+export const INTRO_FADE_OUT_MS = 250;
 
 /** Chave do localStorage com o timestamp da última intro completa. */
 export const INTRO_LAST_SHOWN_KEY = 'lumen-intro-last';

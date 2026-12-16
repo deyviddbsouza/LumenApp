@@ -319,7 +319,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center"
             >
               <span
-                className={`h-2 rounded-full transition-all duration-300 ${
+                className={`h-2 rounded-full transition-all duration-200 ${
                   i === index ? 'w-7 bg-accent-strong' : 'w-2 bg-track-strong'
                 }`}
               />
@@ -330,7 +330,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         <button
           type="button"
           onClick={onRegister}
-          className="mt-4 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-full bg-primary-max px-6 py-4 text-base font-bold text-on-solid shadow-float shadow-elevation/15 transition-colors hover:bg-primary-soft-hover active:scale-[0.99]"
+          className="mt-4 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-full bg-primary-max px-6 py-4 text-base font-bold text-on-solid shadow-float shadow-elevation/15 transition hover:bg-primary-soft-hover active:scale-[0.99]"
         >
           Cadastrar
         </button>
@@ -383,7 +383,7 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
     <button
       type="button"
       onClick={onEmail}
-      className="mt-10 flex min-h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-accent px-6 py-4 text-base font-bold text-on-accent shadow-float shadow-accent-strong/25 transition-colors hover:bg-accent-hover active:scale-[0.99]"
+      className="mt-10 flex min-h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-accent px-6 py-4 text-base font-bold text-on-accent shadow-float shadow-accent-strong/25 transition hover:bg-accent-hover active:scale-[0.99]"
     >
       <Mail className="h-5 w-5" aria-hidden="true" />
       Continuar com E-mail

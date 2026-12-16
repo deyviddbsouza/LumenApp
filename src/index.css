@@ -35,6 +35,13 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-numbers: 'Sora Variable', system-ui, sans-serif;
 
+  /* Movimento discreto: transições de interface entre 150–250ms,
+     um easing só. Vale também pras utilities transition-* do
+     Tailwind (duração/curva padrão). Exceções justificadas: splash
+     (1×/dia), count-up do saldo e fundo ambiente do login. */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+
   --spacing: 0.25rem;
   --spacing-card: 1rem;
   --spacing-card-md: 1.25rem;
@@ -318,8 +325,13 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  html {
+    scroll-behavior: auto;
   }
 }
 
@@ -432,10 +444,10 @@
 /* fill backwards (não both): o estado final é o natural, e reter o
    transform do keyframe criaria containing block p/ descendentes
    fixed (backdrop de modal preso à área da aba, atrás da navegação). */
-.animate-view-in { animation: lumen-view-in 0.28s ease-out backwards; }
-.animate-sheet-in { animation: lumen-sheet-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.animate-toast-in { animation: lumen-toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.animate-backdrop-in { animation: lumen-backdrop-in 0.2s ease-out backwards; }
+.animate-view-in { animation: lumen-view-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-sheet-in { animation: lumen-sheet-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-toast-in { animation: lumen-toast-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.animate-backdrop-in { animation: lumen-backdrop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
 /* --- Login finance motion backdrop --- */
 @keyframes lumen-float {
@@ -483,22 +495,22 @@ html.lumen-page-hidden .animate-spin {
 
 /* Entrada suave com stagger entre irmãos (fill backwards libera o hover depois) */
 .lumen-stagger > * {
-  animation: lumen-card-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: lumen-card-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.lumen-stagger > *:nth-child(2) { animation-delay: 50ms; }
-.lumen-stagger > *:nth-child(3) { animation-delay: 100ms; }
-.lumen-stagger > *:nth-child(4) { animation-delay: 150ms; }
-.lumen-stagger > *:nth-child(5) { animation-delay: 200ms; }
-.lumen-stagger > *:nth-child(6) { animation-delay: 250ms; }
-.lumen-stagger > *:nth-child(7) { animation-delay: 300ms; }
-.lumen-stagger > *:nth-child(8) { animation-delay: 350ms; }
-.lumen-stagger > *:nth-child(n + 9) { animation-delay: 400ms; }
+.lumen-stagger > *:nth-child(2) { animation-delay: 30ms; }
+.lumen-stagger > *:nth-child(3) { animation-delay: 60ms; }
+.lumen-stagger > *:nth-child(4) { animation-delay: 90ms; }
+.lumen-stagger > *:nth-child(5) { animation-delay: 120ms; }
+.lumen-stagger > *:nth-child(6) { animation-delay: 150ms; }
+.lumen-stagger > *:nth-child(7) { animation-delay: 180ms; }
+.lumen-stagger > *:nth-child(8) { animation-delay: 180ms; }
+.lumen-stagger > *:nth-child(n + 9) { animation-delay: 180ms; }
 
 /* Card principal: transição suave + elevação leve no hover (só mouse/trackpad) */
 .lumen-card {
   transition:
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.25s ease;
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (hover: hover) and (pointer: fine) {
   .lumen-card:hover {
@@ -511,7 +523,7 @@ html.lumen-page-hidden .animate-spin {
 
 /* Toque/clique em itens clicáveis dos cards */
 .lumen-press {
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .lumen-press:active {
   transform: scale(0.99);
@@ -522,8 +534,8 @@ html.lumen-page-hidden .animate-spin {
   from { width: 0; }
 }
 .lumen-progress-bar {
-  animation: lumen-progress-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: lumen-progress-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
   /* Borda interna escura: o preenchimento âmbar/laranja sozinho não
      atinge 3:1 contra o trilho claro (âmbar-500/#E2E8F0 = 1,74:1);
      a borda composta atinge ≥ 3,6:1 sem escurecer a cor da marca. */
@@ -564,7 +576,7 @@ html.lumen-page-hidden .animate-spin {
   to { opacity: 1; transform: translateY(0); }
 }
 .lumen-intro {
-  transition: opacity 0.35s ease-out;
+  transition: opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .lumen-intro-leaving {
   opacity: 0;
