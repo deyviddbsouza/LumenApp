@@ -112,7 +112,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         lumenDb.setLastAuthError(null);
         supabaseUserId = data.user.id;
         if (data.session?.access_token) {
-          lumenDb.setUserSupabaseSession(
+          await lumenDb.setUserSupabaseSession(
             data.user.id,
             data.session.access_token,
             data.session.refresh_token ?? ''
@@ -127,6 +127,9 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       email: emailCheck.normalized,
       passwordHash: await hashPassword(passwordStr),
     });
+    // A sessão foi guardada antes de o usuário existir (FK da linha
+    // persistida); agora que ele existe, persiste de verdade.
+    await lumenDb.persistUserSupabaseSession(user.id);
 
     const token = await issueToken(req, res, user);
 
@@ -201,7 +204,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
               if (rekeyed) syncedUser = rekeyed;
             }
             if (data.session?.access_token) {
-              lumenDb.setUserSupabaseSession(
+              await lumenDb.setUserSupabaseSession(
                 syncedUser.id,
                 data.session.access_token,
                 data.session.refresh_token ?? ''
@@ -257,7 +260,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
           }
 
           if (data.session?.access_token) {
-            lumenDb.setUserSupabaseSession(
+            await lumenDb.setUserSupabaseSession(
               profile.id,
               data.session.access_token,
               data.session.refresh_token ?? ''
@@ -382,7 +385,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
             }
           }
           if (authSession?.access_token) {
-            lumenDb.setUserSupabaseSession(
+            await lumenDb.setUserSupabaseSession(
               user.id,
               authSession.access_token,
               authSession.refresh_token ?? ''
@@ -423,7 +426,7 @@ app.post(
       const payload = verifyToken(token);
       if (payload) {
         await lumenDb.bumpSessionVersion(payload.sub).catch(() => {});
-        lumenDb.clearUserSupabaseSession(payload.sub);
+        await lumenDb.clearUserSupabaseSession(payload.sub);
       }
     }
     clearSessionCookie(req, res);
@@ -583,7 +586,7 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       newPassword
     );
     await lumenDb.bumpSessionVersion(localUser.id);
-    lumenDb.clearUserSupabaseSession(localUser.id);
+    await lumenDb.clearUserSupabaseSession(localUser.id);
     clearSessionCookie(req, res);
     res.json({ ok: true });
   } catch (err) {
@@ -743,6 +746,7 @@ app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, re
       await hashPassword(newPassword),
       newPassword
     );
+    await lumenDb.clearUserSupabaseSession(req.userId!);
     // Invalida tokens antigos (outros aparelhos) e reemite esta sessão.
     await lumenDb.bumpSessionVersion(req.userId!);
     await issueToken(req, res, stored);

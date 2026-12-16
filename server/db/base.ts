@@ -7,7 +7,6 @@ import type {
   SyncResult,
   UserFinancialData,
   UserProfile,
-  UserSupabaseSession,
 } from './shared.ts';
 
 /**
@@ -25,7 +24,6 @@ export class DbBase {
   protected supabaseAdmin: SupabaseClient | null = null;
   protected supabaseRestReady = false;
   protected localCache: LocalDatabaseFile | null = null;
-  protected userSessions = new Map<string, UserSupabaseSession>();
   protected sessionVersions = new Map<string, number>();
   /** Último purge de soft-deleted por usuário (oportunista, sem cron). */
   protected lastPurgeByUser = new Map<string, number>();
@@ -41,7 +39,11 @@ export interface DbBase {
   isStorageUnavailableInProduction(): boolean;
   getProvider(): DatabaseProvider;
   getProjectHost(): string | null;
-  clearUserSupabaseSession(userId: string): void;
+  setUserSupabaseSession(userId: string, accessToken: string, refreshToken: string): Promise<void>;
+  persistUserSupabaseSession(userId: string): Promise<void>;
+  clearUserSupabaseSession(userId: string): Promise<void>;
+  hasUserSupabaseSession(userId: string): boolean;
+  getUserSupabaseSession(userId: string): Promise<{ accessToken: string; refreshToken: string } | null>;
   checkSupabaseTablesReady(userId?: string): Promise<boolean>;
   getUserRlsClient(userId: string): Promise<SupabaseClient | null>;
   // sync.ts

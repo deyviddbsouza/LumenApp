@@ -7,6 +7,7 @@ import { createSupabaseAdminClient } from '../supabaseConfig.ts';
 import { createSupabaseAnonClient } from '../supabaseConfig.ts';
 import { createSupabaseUserClient } from '../supabaseConfig.ts';
 import { getSupabaseRuntimeConfig } from '../supabaseConfig.ts';
+import { supabaseSessionStore } from '../supabaseSessionStore.ts';
 import { type DatabaseProvider, isProductionRuntime, UUID_REGEX } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
@@ -386,25 +387,38 @@ export function withConnection<TBase extends DbConstructor>(Base: TBase) {
       return 'isolated_local';
     }
 
-    setUserSupabaseSession(
+    // Sessão Supabase: memória é cache; o refresh token persiste
+    // cifrado (migração 005) e é renovado entre instâncias. Ver
+    // server/supabaseSessionStore.ts. Nenhum método lança por falha
+    // da persistência — o fallback é o comportamento anterior.
+    async setUserSupabaseSession(
       userId: string,
       accessToken: string,
       refreshToken: string
-    ): void {
-      if (!accessToken) return;
-      this.userSessions.set(userId, { accessToken, refreshToken });
+    ): Promise<void> {
+      await supabaseSessionStore.remember(userId, accessToken, refreshToken);
     }
 
-    clearUserSupabaseSession(userId: string): void {
-      this.userSessions.delete(userId);
+    async persistUserSupabaseSession(userId: string): Promise<void> {
+      await supabaseSessionStore.persist(userId);
+    }
+
+    async clearUserSupabaseSession(userId: string): Promise<void> {
+      await supabaseSessionStore.clear(userId);
     }
 
     hasUserSupabaseSession(userId: string): boolean {
-      return this.userSessions.has(userId);
+      return supabaseSessionStore.has(userId);
+    }
+
+    async getUserSupabaseSession(
+      userId: string
+    ): Promise<{ accessToken: string; refreshToken: string } | null> {
+      return supabaseSessionStore.get(userId);
     }
 
     async getUserRlsClient(userId: string): Promise<SupabaseClient | null> {
-      const sess = this.userSessions.get(userId);
+      const sess = await supabaseSessionStore.get(userId);
       if (!sess) return null;
       return createSupabaseUserClient(sess.accessToken);
     }

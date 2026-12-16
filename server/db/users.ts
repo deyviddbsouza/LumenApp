@@ -520,7 +520,7 @@ export function withUsers<TBase extends DbConstructor>(Base: TBase) {
           client.release();
         }
         await this.deleteAuthAdminUser(userId);
-        this.clearUserSupabaseSession(userId);
+        await this.clearUserSupabaseSession(userId);
         return;
       }
 
@@ -546,14 +546,14 @@ export function withUsers<TBase extends DbConstructor>(Base: TBase) {
           .eq('id', userId);
         throwIfRestError(userDeleteErr, 'Erro ao excluir usuário');
         await this.deleteAuthAdminUser(userId);
-        this.clearUserSupabaseSession(userId);
+        await this.clearUserSupabaseSession(userId);
         return;
       }
 
       const db = this.loadLocal();
       delete db.users[userId];
       delete db.dataByUser[userId];
-      this.clearUserSupabaseSession(userId);
+      await this.clearUserSupabaseSession(userId);
       this.saveLocal();
     }
   };

@@ -119,11 +119,6 @@ export interface LocalDatabaseFile {
   dataByUser: Record<string, UserFinancialData>;
 }
 
-export interface UserSupabaseSession {
-  accessToken: string;
-  refreshToken: string;
-}
-
 export const LOCAL_DB_PATH = process.env.VERCEL
   ? '/tmp/.lumen_server_data.json'
   : path.resolve(process.cwd(), '.lumen_server_data.json');

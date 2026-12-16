@@ -4,6 +4,7 @@ import { ensureSupabaseSchema } from '../schema.ts';
 import { createSupabaseAnonClient } from '../supabaseConfig.ts';
 import { type UserProfile, type UserFinancialData, type SyncResult, type StoredUserRecord, throwIfRestError, type LocalDatabaseFile, LOCAL_DB_PATH, UUID_REGEX, toPublicProfile, toUserMetadataPayload, createEmptyUserData, parseCustomFields } from './shared.ts';
 import type { DbConstructor } from './base.ts';
+import { supabaseSessionStore } from '../supabaseSessionStore.ts';
 
 /** Bootstrap/schema, sincronização local↔Supabase e perfil Auth. */
 export function withSync<TBase extends DbConstructor>(Base: TBase) {
@@ -87,11 +88,7 @@ export function withSync<TBase extends DbConstructor>(Base: TBase) {
         this.saveLocal();
       }
 
-      const sess = this.userSessions.get(oldId);
-      if (sess) {
-        this.userSessions.set(newId, sess);
-        this.userSessions.delete(oldId);
-      }
+      await supabaseSessionStore.rekey(oldId, newId);
 
       return this.findUserById(newId);
     }
@@ -116,7 +113,7 @@ export function withSync<TBase extends DbConstructor>(Base: TBase) {
         }
       }
 
-      const sess = this.userSessions.get(profile.id);
+      const sess = await this.getUserSupabaseSession(profile.id);
       if (sess) {
         const anon = createSupabaseAnonClient();
         if (anon) {
@@ -650,7 +647,7 @@ export function withSync<TBase extends DbConstructor>(Base: TBase) {
           supabaseAuthSynced =
             UUID_REGEX.test(user.id) &&
             ((await this.syncAuthProfileForUser(user)) ||
-              this.userSessions.has(user.id) ||
+              this.hasUserSupabaseSession(user.id) ||
               this.isSupabaseAuthConfigured());
         }
       }
