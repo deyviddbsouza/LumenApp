@@ -22,8 +22,7 @@ const MONTH_ABBR_PT = [
   'jul', 'ago', 'set', 'out', 'nov', 'dez',
 ];
 
-/** "2026-12" -> "dez" (o ano vai no tooltip/tabela; "dez/26" apertava
- *  na coluna lateral estreita do desktop). */
+/** "2026-12" -> "dez" (o ano vai no tooltip/tabela). */
 function monthAbbrLabel(monthKey: string): string {
   const month = Number(monthKey.slice(5, 7));
   return MONTH_ABBR_PT[month - 1] ?? monthKey;
@@ -182,11 +181,14 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
             </tbody>
           </table>
 
+          {/* No lg o card vive na coluna principal larga: teto de
+              560px (centrado) para o gráfico não esticar nem alongar
+              a coluna em monitor largo; abaixo disso, largura cheia. */}
           <svg
             viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
             role="img"
             aria-label={chartSummary}
-            className="w-full h-auto"
+            className="block w-full h-auto lg:max-w-[560px] lg:mx-auto"
           >
             {/* Grade horizontal: topo, meio e base */}
             {[maxCents, maxCents / 2, 0].map((value) => {

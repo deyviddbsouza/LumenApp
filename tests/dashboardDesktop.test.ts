@@ -53,25 +53,32 @@ describe('Dashboard desktop (duas colunas)', () => {
     }
   });
 
-  test('coluna principal e lateral com os cards certos', () => {
+  test('coluna principal e lateral rebalanceadas (sem vazio sob a principal)', () => {
+    // Alturas típicas estimadas (2 contas, 1 cartão, 7 categorias com
+    // legenda rolável, 4 orçamentos exibidos, 3 avisos): a distribuição
+    // antiga terminava ~460px mais longa na lateral. Mover só a
+    // evolução inverteria o vazio; evolução na principal + contas na
+    // lateral (junto dos cartões) deixa as colunas a ~130px.
     const [main, side] = overview.split('contents lg:flex').slice(1);
     for (const marker of [
       'Saldo atual em contas',
       'QuickEntryBar',
       'Planejamento mensal',
-      '>Contas</h2>',
+      'MonthlyEvolutionChart',
     ]) {
       expect(main).toContain(marker);
     }
+    expect(main).not.toContain('>Contas</h2>');
     for (const marker of [
       'RemindersCard',
       'CategoryDonutChart',
       'Balanço mensal',
-      'MonthlyEvolutionChart',
+      '>Contas</h2>',
       'Cartões de crédito',
     ]) {
       expect(side).toContain(marker);
     }
+    expect(side).not.toContain('MonthlyEvolutionChart');
   });
 });
 
@@ -108,7 +115,14 @@ describe('Coluna lateral estreita (320–400px) sem sobreposição', () => {
   });
 
   test('botões da lateral não estouram a coluna de 320px (min-w-72 = 288px)', () => {
-    expect(overview.match(/sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0/g)?.length).toBe(2);
+    // Balanço vazio, Adicionar conta e Adicionar cartão.
+    expect(overview.match(/sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0/g)?.length).toBe(3);
+  });
+
+  test('evolução na principal: gráfico com teto de largura no lg', () => {
+    // Sem teto, em monitor largo o SVG esticaria com a coluna e
+    // alongaria a principal, recriando o desequilíbrio.
+    expect(evolution).toContain('block w-full h-auto lg:max-w-[560px] lg:mx-auto');
   });
 
   test('balanço e evolução: valor nunca quebra nem sobrepõe o rótulo', () => {

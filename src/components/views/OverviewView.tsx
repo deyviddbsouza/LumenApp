@@ -168,7 +168,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   return (
     // Mobile: coluna única na ordem de sempre (wrappers em
     // display:contents + order-* nos cards). A partir de lg: duas
-    // colunas — principal larga e lateral — sem mudar cor/raio/fonte.
+    // colunas rebalanceadas para terminarem parecidas (a lateral era
+    // bem mais longa e sobrava um vazio sob a principal): principal
+    // com saldo, lançamento rápido, planejamento e evolução (gráfico
+    // largo); lateral com avisos, categorias, balanço, contas e
+    // cartões. Sem mudar cor/raio/fonte.
     <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start">
       <div className="contents lg:flex lg:flex-col lg:gap-6 lg:min-w-0 lumen-stagger">
         {/* Balance hero, Mobills-inspired: month, big balance, income/expense */}
@@ -475,73 +479,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             )}
           </div>
         </section>
-        {/* Accounts list */}
-        <section className="order-9">
-          <div className="flex items-center justify-between px-1 mb-2.5">
-            <h2 className="text-[15px] font-bold text-ink-secondary">Contas</h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('accounts')}
-              className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-text hover:underline cursor-pointer"
-            >
-              Ver todas
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="lumen-card rounded-panel bg-card p-card-md shadow-card">
-            {state.accounts.length === 0 ? (
-              <p className="text-sm text-ink-muted text-center py-2">
-                Nenhuma conta cadastrada ainda.
-              </p>
-            ) : (
-              <div className="divide-y divide-border-subtle">
-                {state.accounts.map((acc) => (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    onClick={() => onNavigate('accounts')}
-                    className="lumen-press w-full flex items-center gap-3 py-3 text-left cursor-pointer"
-                  >
-                    <span className="h-10 w-10 rounded-control border border-accent-border-soft text-accent-text flex items-center justify-center shrink-0">
-                      <Wallet className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-semibold text-ink break-words">
-                        {acc.name}
-                      </span>
-                      <span
-                        className={`block font-numbers text-sm font-semibold ${
-                          (accountBalances.get(acc.id) ?? 0) < 0
-                            ? 'text-expense-text'
-                            : 'text-ink'
-                        }`}
-                      >
-                        {mask(
-                          formatBRL(accountBalances.get(acc.id) ?? 0)
-                        )}
-                      </span>
-                    </span>
-                    <ChevronRight className="h-5 w-5 text-accent-text shrink-0" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            )}
-            <Button
-              variant={state.accounts.length > 0 ? 'secondary' : 'primary'}
-              size="md"
-              type="button"
-              onClick={onOpenNewAccount}
-              className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex"
-            >
-              Adicionar conta
-            </Button>
-            <div className="mt-4 pt-4 border-t border-border-subtle flex items-center justify-between">
-              <span className="text-sm font-semibold text-ink">Total</span>
-              <span className="font-numbers text-sm font-bold text-ink">
-                {mask(formatBRL(totalBalanceCents))}
-              </span>
-            </div>
-          </div>
+        {/* Evolução histórica de 6 meses (realizado, sem projeção) */}
+        <section className="order-8 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
+          <ErrorBoundary
+            variant="compact"
+            label="gráfico de evolução mensal"
+            resetKeys={[selectedMonth]}
+          >
+            <MonthlyEvolutionChart
+              transactions={state.transactions}
+              endMonthKey={selectedMonth}
+              onAddExpense={() => onOpenNewTransaction('expense')}
+              privacyHidden={privacyHidden}
+            />
+          </ErrorBoundary>
         </section>
       </div>
       <div className="contents lg:flex lg:flex-col lg:gap-6 lg:min-w-0 lumen-stagger">
@@ -679,20 +630,73 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             )}
           </div>
         </section>
-        {/* Evolução histórica de 6 meses (realizado, sem projeção) */}
-        <section className="order-8 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
-          <ErrorBoundary
-            variant="compact"
-            label="gráfico de evolução mensal"
-            resetKeys={[selectedMonth]}
-          >
-            <MonthlyEvolutionChart
-              transactions={state.transactions}
-              endMonthKey={selectedMonth}
-              onAddExpense={() => onOpenNewTransaction('expense')}
-              privacyHidden={privacyHidden}
-            />
-          </ErrorBoundary>
+        {/* Accounts list */}
+        <section className="order-9">
+          <div className="flex items-center justify-between px-1 mb-2.5">
+            <h2 className="text-[15px] font-bold text-ink-secondary">Contas</h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('accounts')}
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-text hover:underline cursor-pointer"
+            >
+              Ver todas
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="lumen-card rounded-panel bg-card p-card-md shadow-card">
+            {state.accounts.length === 0 ? (
+              <p className="text-sm text-ink-muted text-center py-2">
+                Nenhuma conta cadastrada ainda.
+              </p>
+            ) : (
+              <div className="divide-y divide-border-subtle">
+                {state.accounts.map((acc) => (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    onClick={() => onNavigate('accounts')}
+                    className="lumen-press w-full flex items-center gap-3 py-3 text-left cursor-pointer"
+                  >
+                    <span className="h-10 w-10 rounded-control border border-accent-border-soft text-accent-text flex items-center justify-center shrink-0">
+                      <Wallet className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-semibold text-ink break-words">
+                        {acc.name}
+                      </span>
+                      <span
+                        className={`block font-numbers text-sm font-semibold ${
+                          (accountBalances.get(acc.id) ?? 0) < 0
+                            ? 'text-expense-text'
+                            : 'text-ink'
+                        }`}
+                      >
+                        {mask(
+                          formatBRL(accountBalances.get(acc.id) ?? 0)
+                        )}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-5 w-5 text-accent-text shrink-0" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+            <Button
+              variant={state.accounts.length > 0 ? 'secondary' : 'primary'}
+              size="md"
+              type="button"
+              onClick={onOpenNewAccount}
+              className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0"
+            >
+              Adicionar conta
+            </Button>
+            <div className="mt-4 pt-4 border-t border-border-subtle flex items-center justify-between">
+              <span className="text-sm font-semibold text-ink">Total</span>
+              <span className="font-numbers text-sm font-bold text-ink">
+                {mask(formatBRL(totalBalanceCents))}
+              </span>
+            </div>
+          </div>
         </section>
         {/* Credit cards list */}
         <section className="order-10">
