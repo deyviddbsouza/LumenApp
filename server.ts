@@ -6,6 +6,7 @@ import { pathToFileURL } from 'url';
 import { DbHttpError, lumenDb } from './server/db.ts';
 import { logError } from './server/logError.ts';
 import { ensureDbInitialized, isSensitivePublicRequest } from './server/http.ts';
+import { crossSiteGuard, securityHeaders } from './server/security.ts';
 import { registerAuthRoutes } from './server/routes/auth.ts';
 import { registerDataRoutes } from './server/routes/data.ts';
 import { registerAccountRoutes } from './server/routes/accounts.ts';
@@ -23,9 +24,9 @@ export async function createApiApp(): Promise<express.Express> {
 
   const app = express();
   app.disable('x-powered-by');
+  app.use(securityHeaders);
+  app.use('/api', crossSiteGuard);
   app.use((req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (isSensitivePublicRequest(req.path)) {
       res.status(404).end();
       return;

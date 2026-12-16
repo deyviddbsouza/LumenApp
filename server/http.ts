@@ -89,23 +89,31 @@ function isSecureCookieRequest(req: Request): boolean {
   });
 }
 
-function setSessionCookie(req: Request, res: Response, token: string): void {
-  res.cookie(SESSION_COOKIE, token, {
+/*
+ * Flags do cookie de sessão: httpOnly (JS não lê), SameSite=Lax
+ * (não viaja em POST cross-site, mas viaja no clique do link de
+ * confirmação/recuperação — Strict quebraria esse retorno logado),
+ * Secure forçado em produção. Sem __Host-: ele exige Secure sempre,
+ * o que quebraria o dev local em http.
+ */
+export function sessionCookieOptions(req: Request) {
+  return {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: 'lax' as const,
     secure: isSecureCookieRequest(req),
     path: '/',
+  };
+}
+
+function setSessionCookie(req: Request, res: Response, token: string): void {
+  res.cookie(SESSION_COOKIE, token, {
+    ...sessionCookieOptions(req),
     maxAge: SESSION_MAX_AGE_MS,
   });
 }
 
 export function clearSessionCookie(req: Request, res: Response): void {
-  res.clearCookie(SESSION_COOKIE, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isSecureCookieRequest(req),
-    path: '/',
-  });
+  res.clearCookie(SESSION_COOKIE, sessionCookieOptions(req));
 }
 
 export function readSessionCookie(req: Request): string | null {
