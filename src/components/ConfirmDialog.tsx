@@ -47,7 +47,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-surface-strong" aria-hidden="true" />
         <div className="lumen-modal-header flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-expense-tint text-expense-text-bright">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-tint text-danger-text-bright">
               <TriangleAlert className="h-5 w-5" aria-hidden="true" />
             </span>
             <h2
@@ -92,7 +92,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               onClose();
               void action();
             }}
-            className="flex-1 min-h-[44px] rounded-full bg-expense hover:bg-expense-bright px-4 py-2.5 text-sm font-bold text-on-solid transition-colors cursor-pointer"
+            className="flex-1 min-h-[44px] rounded-full bg-danger hover:bg-danger-bright px-4 py-2.5 text-sm font-bold text-on-solid transition-colors cursor-pointer"
           >
             {request.confirmLabel}
           </button>

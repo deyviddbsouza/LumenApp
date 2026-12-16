@@ -68,4 +68,32 @@ describe('tokens de design', () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  test('verde/vermelho financeiro só significa entrada/saída', () => {
+    // income/expense só em contexto financeiro; sucesso/erro/excluir
+    // usam success/danger (mesmos valores, papel separado).
+    const financial = new Set([
+      'components/views/OverviewView.tsx',
+      'components/views/TransactionsView.tsx',
+      'components/views/AccountsAndCardsView.tsx',
+      'components/views/BudgetsAndGoalsView.tsx',
+      'components/views/profile/CategoriasSection.tsx',
+      'components/QuickEntryBar.tsx',
+      'components/RemindersCard.tsx',
+      'components/StatementImportModal.tsx',
+      'components/WelcomeScreen.tsx',
+    ]);
+    const offenders: string[] = [];
+    for (const file of sourceFiles(root)) {
+      const rel = file.slice(root.length);
+      if (financial.has(rel)) continue;
+      const hits = readFileSync(file, 'utf8').match(
+        /\b(?:bg|text|border|ring|divide|hover:bg|hover:text|hover:border|focus:border|focus:ring)-(?:income|expense)(?:-[a-z-]+)?\b/g
+      );
+      if (hits) offenders.push(`${rel}: ${[...new Set(hits)].join(', ')}`);
+    }
+    expect(offenders).toEqual([]);
+    expect(css).toContain('--color-success: var(--color-income);');
+    expect(css).toContain('--color-danger: var(--color-expense);');
+  });
 });

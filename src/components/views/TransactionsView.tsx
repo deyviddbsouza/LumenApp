@@ -330,7 +330,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 {tx.status === 'paid' ? (
                   <Clock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                 ) : (
-                  <Check className="h-4 w-4 text-income-text" aria-hidden="true" />
+                  <Check className="h-4 w-4 text-success-text" aria-hidden="true" />
                 )}
                 {tx.status === 'paid'
                   ? 'Marcar como pendente'
@@ -343,7 +343,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setOpenMenuId(null);
                   onDeleteTransaction(tx.id);
                 }}
-                className={`${itemClass} text-expense-text hover:bg-expense-tint-hover focus-visible:bg-expense-tint-hover`}
+                className={`${itemClass} text-danger-text hover:bg-danger-tint-hover focus-visible:bg-danger-tint-hover`}
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Excluir
@@ -715,7 +715,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             <span
                               className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
                                 dueBadge.kind === 'overdue'
-                                  ? 'border-expense-border bg-expense-tint text-expense-text'
+                                  ? 'border-danger-border bg-danger-tint text-danger-text'
                                   : 'border-accent-border-softer bg-accent-tint text-accent-text-deep'
                               }`}
                             >
@@ -763,7 +763,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             }`}
                             className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring ${
                               tx.status === 'paid'
-                                ? 'border-income-border bg-income-tint text-income-text hover:bg-income-tint-strong-hover'
+                                ? 'border-success-border bg-success-tint text-success-text hover:bg-success-tint-strong-hover'
                                 : 'border-accent-border-softer bg-accent-tint text-accent-text-deep hover:bg-accent-tint-strong'
                             }`}
                           >

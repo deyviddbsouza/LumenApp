@@ -352,7 +352,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               ))}
             </select>
             {accounts.length === 0 && (
-              <p className="mt-1.5 text-xs text-expense-text-bright">
+              <p className="mt-1.5 text-xs text-danger-text-bright">
                 Cadastre uma conta antes de importar o extrato.
               </p>
             )}
@@ -385,13 +385,13 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           </p>
 
           {error && (
-            <p role="alert" className="rounded-chip bg-expense-tint border border-expense-border px-3 py-2 text-sm text-expense-text">
+            <p role="alert" className="rounded-chip bg-danger-tint border border-danger-border px-3 py-2 text-sm text-danger-text">
               {error}
             </p>
           )}
 
           {importedCount !== null && (
-            <p className="rounded-chip bg-income-tint border border-income-border px-3 py-2 text-sm text-income-text">
+            <p className="rounded-chip bg-success-tint border border-success-border px-3 py-2 text-sm text-success-text">
               {importedCount}{' '}
               {importedCount === 1
                 ? 'lançamento importado'
@@ -415,11 +415,11 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                 <span>
                   Selecionados: {selectedRows.length} · Entradas{' '}
                   <strong className="font-numbers text-income-text-bright">
-                    {formatBRL(selectedTotals.income)}
+                    {formatBRL(selectedTotals.income, true)}
                   </strong>{' '}
                   · Saídas{' '}
                   <strong className="font-numbers text-expense-text-bright">
-                    {formatBRL(selectedTotals.expense)}
+                    {formatBRL(-selectedTotals.expense)}
                   </strong>
                 </span>
               </div>
@@ -577,14 +577,14 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                         : 'O extrato não trouxe o saldo final. Informe o saldo atual do banco para conferir antes de importar.'}
                     </p>
                     {bankBalanceInvalid && (
-                      <p role="alert" className="mt-1.5 text-xs font-medium text-expense-text">
+                      <p role="alert" className="mt-1.5 text-xs font-medium text-danger-text">
                         Informe um valor válido, ex.: 2.130,78 — ou apague o
                         campo para importar sem conferir.
                       </p>
                     )}
                   </div>
                   {reconciliation.matches === true && (
-                    <p className="flex items-start gap-2 rounded-chip bg-income-tint border border-income-border px-3 py-2 text-sm font-semibold text-income-text">
+                    <p className="flex items-start gap-2 rounded-chip bg-success-tint border border-success-border px-3 py-2 text-sm font-semibold text-success-text">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                       Saldo confere com o extrato — pode importar direto.
                     </p>

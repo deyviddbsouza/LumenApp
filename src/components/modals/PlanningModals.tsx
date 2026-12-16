@@ -182,7 +182,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
             </div>
           </div>
 
-          {error && <p role="alert" className="text-xs font-medium text-expense-text">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 
           </div>
 
@@ -449,7 +449,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             </div>
           </div>
 
-          {error && <p role="alert" className="text-xs font-medium text-expense-text">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 
           </div>
 
@@ -759,7 +759,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             </div>
           )}
 
-          {error && <p role="alert" className="text-xs font-medium text-expense-text">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 
           </div>
 

@@ -183,7 +183,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           onClick={onClearAllData}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-chip text-xs font-medium text-ink-faint-soft hover:bg-surface-soft-muted-hover hover:text-expense-text-hover transition-colors cursor-pointer"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-chip text-xs font-medium text-ink-faint-soft hover:bg-surface-soft-muted-hover hover:text-danger-text-hover transition-colors cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Limpar meus dados</span>

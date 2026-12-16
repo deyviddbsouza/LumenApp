@@ -232,7 +232,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             />
           </div>
 
-          {error && <p role="alert" className="text-xs font-medium text-expense-text">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 
           </div>
 

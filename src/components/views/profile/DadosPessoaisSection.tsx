@@ -59,7 +59,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
           type="button"
           onClick={handleClearAllOptionalFields}
           disabled={savingProfile}
-          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-chip border border-border hover:border-expense-border-strong-hover hover:bg-expense-tint-hover px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-expense-text-hover transition-colors cursor-pointer"
+          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-chip border border-border hover:border-danger-border-strong-hover hover:bg-danger-tint-hover px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-danger-text-hover transition-colors cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Apagar opcionais</span>
@@ -85,12 +85,12 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               placeholder="Ex: Maria Silva"
               className={`w-full rounded-chip border px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 ${
                 !nameValidation.valid
-                  ? 'border-expense-border-bright bg-expense-tint-soft focus:ring-expense-bright/20 focus:border-expense-bright'
+                  ? 'border-danger-border-bright bg-danger-tint-soft focus:ring-danger-bright/20 focus:border-danger-bright'
                   : 'border-border bg-surface-subtle focus:ring-ring-soft focus:border-border-focus'
               }`}
             />
             {!nameValidation.valid && nameValidation.error && (
-              <p className="mt-1 text-xs font-medium text-expense-text">
+              <p className="mt-1 text-xs font-medium text-danger-text">
                 {nameValidation.error}
               </p>
             )}
@@ -114,12 +114,12 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               placeholder="voce@exemplo.com"
               className={`w-full rounded-chip border px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 ${
                 !emailValidation.valid
-                  ? 'border-expense-border-bright bg-expense-tint-soft focus:ring-expense-bright/20 focus:border-expense-bright'
+                  ? 'border-danger-border-bright bg-danger-tint-soft focus:ring-danger-bright/20 focus:border-danger-bright'
                   : 'border-border bg-surface-subtle focus:ring-ring-soft focus:border-border-focus'
               }`}
             />
             {!emailValidation.valid && emailValidation.error && (
-              <p className="mt-1 text-xs font-medium text-expense-text">
+              <p className="mt-1 text-xs font-medium text-danger-text">
                 {emailValidation.error}
               </p>
             )}
@@ -137,7 +137,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('phone')}
-                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
+                  className="text-xs font-medium text-danger-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -167,7 +167,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('city')}
-                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
+                  className="text-xs font-medium text-danger-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -196,7 +196,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('occupation')}
-                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
+                  className="text-xs font-medium text-danger-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -225,7 +225,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('birthDate')}
-                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
+                  className="text-xs font-medium text-danger-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -254,7 +254,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                   <button
                     type="button"
                     onClick={() => handleClearSingleField('monthlyIncomeCents')}
-                    className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
+                    className="text-xs font-medium text-danger-text hover:underline cursor-pointer"
                   >
                     Apagar ({formatBRL(user.monthlyIncomeCents)})
                   </button>
@@ -293,7 +293,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('bio')}
-                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
+                  className="text-xs font-medium text-danger-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>

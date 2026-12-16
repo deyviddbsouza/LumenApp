@@ -207,13 +207,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const inputClassName = (hasError: string | null) =>
     `w-full rounded-control border py-3 pl-11 pr-4 text-sm text-ink-deep outline-none transition-colors placeholder:text-ink-placeholder-soft focus:ring-2 ${
       hasError
-        ? 'border-expense-border-strong bg-expense-tint focus:border-expense-border-bright focus:ring-expense-bright/10'
+        ? 'border-danger-border-strong bg-danger-tint focus:border-danger-border-bright focus:ring-danger-bright/10'
         : 'border-border-soft bg-card hover:border-border-strong-soft-hover focus:border-accent-border focus:ring-accent-ring-soft'
     }`;
 
   const fieldError = (message: string | null) =>
     message ? (
-      <p className="mt-2 flex items-start gap-1.5 text-xs font-medium text-expense-text-bright">
+      <p className="mt-2 flex items-start gap-1.5 text-xs font-medium text-danger-text-bright">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{message}</span>
       </p>
@@ -271,7 +271,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             Saldo
           </p>
           <p className="font-numbers text-base font-bold text-ink">R$ 2.130,78</p>
-          <p className="text-xs font-semibold text-income-text">
+          <p className="text-xs font-semibold text-success-text">
             ▲ <span className="font-numbers">12%</span> este mês
           </p>
         </div>
@@ -430,7 +430,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div className="group relative">
                   <User
                     className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                      showNameError ? 'text-expense-text-bright' : 'text-ink-faint-soft group-focus-within:text-accent-text'
+                      showNameError ? 'text-danger-text-bright' : 'text-ink-faint-soft group-focus-within:text-accent-text'
                     }`}
                     aria-hidden="true"
                   />
@@ -467,7 +467,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="group relative">
                 <Mail
                   className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                    showEmailError ? 'text-expense-text-bright' : 'text-ink-faint-soft group-focus-within:text-accent-text'
+                    showEmailError ? 'text-danger-text-bright' : 'text-ink-faint-soft group-focus-within:text-accent-text'
                   }`}
                   aria-hidden="true"
                 />
@@ -504,7 +504,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div className="group relative">
                 <Lock
                   className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                    showPasswordError ? 'text-expense-text-bright' : 'text-ink-faint-soft group-focus-within:text-accent-text'
+                    showPasswordError ? 'text-danger-text-bright' : 'text-ink-faint-soft group-focus-within:text-accent-text'
                   }`}
                   aria-hidden="true"
                 />
@@ -554,18 +554,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         key={rule.key}
                         className={`flex items-center gap-2 text-xs ${
                           rule.met
-                            ? 'text-income-text-bright'
+                            ? 'text-success-text-bright'
                             : showFail
-                            ? 'text-expense-text-bright'
+                            ? 'text-danger-text-bright'
                              : 'text-ink-muted-soft'
                         }`}
                       >
                         <span
                           className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
                             rule.met
-                              ? 'border-income-bright/50 bg-income-tint'
+                              ? 'border-success-bright/50 bg-success-tint'
                               : showFail
-                              ? 'border-expense-border-bright/60'
+                              ? 'border-danger-border-bright/60'
                               : 'border-border-strong-soft'
                           }`}
                         >
@@ -604,7 +604,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   <Lock
                     className={`pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
                       showConfirmPasswordError
-                        ? 'text-expense-text-bright'
+                        ? 'text-danger-text-bright'
                         : 'text-ink-faint-soft group-focus-within:text-accent-text'
                     }`}
                     aria-hidden="true"
@@ -630,7 +630,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {mode === 'reset' && recoveryError && !recoveryAccessToken && (
               <p
                 role="alert"
-                className="flex items-start gap-2 rounded-control border border-expense-border bg-expense-tint px-4 py-3 text-xs font-medium text-expense-text"
+                className="flex items-start gap-2 rounded-control border border-danger-border bg-danger-tint px-4 py-3 text-xs font-medium text-danger-text"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{recoveryError}</span>
@@ -640,7 +640,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {mode === 'forgot' && forgotSentMessage && (
               <p
                 role="status"
-                className="flex items-start gap-2 rounded-control border border-income-border bg-income-tint px-4 py-3 text-xs font-medium text-income-text-strong"
+                className="flex items-start gap-2 rounded-control border border-success-border bg-success-tint px-4 py-3 text-xs font-medium text-success-text-strong"
               >
                 <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{forgotSentMessage}</span>
@@ -650,7 +650,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {serverError && (
               <p
                 role="alert"
-                className="flex items-start gap-2 rounded-control border border-expense-border bg-expense-tint px-4 py-3 text-xs font-medium text-expense-text"
+                className="flex items-start gap-2 rounded-control border border-danger-border bg-danger-tint px-4 py-3 text-xs font-medium text-danger-text"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{serverError}</span>

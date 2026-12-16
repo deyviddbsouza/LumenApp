@@ -174,6 +174,35 @@
   --color-income-text-strong: oklch(43.2% 0.095 166.913); /* emerald-800 */
   --color-income-border: oklch(90.5% 0.093 164.15); /* emerald-200 */
 
+  /* Sucesso/perigo (UI, não financeiro): mesmos valores de
+     receita/despesa, papéis separados — verde/vermelho financeiro
+     só significa entrada/saída. */
+  --color-success: var(--color-income);
+  --color-success-bright: var(--color-income-bright);
+  --color-success-strong: var(--color-income-strong);
+  --color-success-tint: var(--color-income-tint);
+  --color-success-tint-strong-hover: var(--color-income-tint-strong-hover);
+  --color-success-text: var(--color-income-text);
+  --color-success-text-bright: var(--color-income-text-bright);
+  --color-success-text-strong: var(--color-income-text-strong);
+  --color-success-border: var(--color-income-border);
+  --color-danger: var(--color-expense);
+  --color-danger-strong: var(--color-expense-strong);
+  --color-danger-bright: var(--color-expense-bright);
+  --color-danger-tint: var(--color-expense-tint);
+  --color-danger-tint-hover: var(--color-expense-tint-hover);
+  --color-danger-tint-soft: var(--color-expense-tint-soft);
+  --color-danger-tint-strong: var(--color-expense-tint-strong);
+  --color-danger-text: var(--color-expense-text);
+  --color-danger-text-bright: var(--color-expense-text-bright);
+  --color-danger-text-strong: var(--color-expense-text-strong);
+  --color-danger-text-deep: var(--color-expense-text-deep);
+  --color-danger-text-hover: var(--color-expense-text-hover);
+  --color-danger-border: var(--color-expense-border);
+  --color-danger-border-strong: var(--color-expense-border-strong);
+  --color-danger-border-strong-hover: var(--color-expense-border-strong-hover);
+  --color-danger-border-bright: var(--color-expense-border-bright);
+
   /* Atenção (orange forte, sempre com ícone+texto/listras) */
   --color-attention: oklch(64.6% 0.222 41.116); /* orange-600 */
   --color-attention-text: oklch(55.3% 0.195 38.402); /* orange-700 */

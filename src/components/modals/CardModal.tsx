@@ -293,7 +293,7 @@ export const CardModal: React.FC<CardModalProps> = ({
             </div>
           </div>
 
-          {error && <p role="alert" className="text-xs font-medium text-expense-text">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 
           </div>
 

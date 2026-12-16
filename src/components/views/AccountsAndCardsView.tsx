@@ -141,7 +141,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           >
             Faturas em aberto{' '}
             <span className="font-numbers font-semibold">
-              {mask(formatBRL(totalInvoicesCents))}
+              {mask(formatBRL(-totalInvoicesCents))}
             </span>
           </p>
         </div>
@@ -242,7 +242,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       type="button"
                       onClick={() => onDeleteAccount(acc.id)}
                       aria-label={`Excluir ${acc.name}`}
-                      className={`${actionBtn} hover:text-expense-text-hover hover:bg-expense-tint-hover`}
+                      className={`${actionBtn} hover:text-danger-text-hover hover:bg-danger-tint-hover`}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -331,7 +331,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteCard(card.id)}
                         aria-label={`Excluir cartão ${card.name}`}
-                        className={`${actionBtn} hover:text-expense-text-hover hover:bg-expense-tint-hover`}
+                        className={`${actionBtn} hover:text-danger-text-hover hover:bg-danger-tint-hover`}
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -367,7 +367,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       <div
                         className={`lumen-progress-bar h-full rounded-full ${
                           isNearLimit
-                            ? 'bg-expense'
+                            ? 'bg-danger'
                             : isHighUse
                               ? 'bg-accent-deep'
                               : 'bg-accent-strong'
@@ -377,11 +377,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     </div>
                     <p
                       className={`mt-1.5 text-xs font-medium ${
-                        isNearLimit ? 'text-expense-text' : 'text-ink-muted'
+                        isNearLimit ? 'text-danger-text' : 'text-ink-muted'
                       }`}
                     >
                       Disponível{' '}
-                      <span className="font-numbers font-semibold text-income-text">
+                      <span className="font-numbers font-semibold text-ink">
                         {mask(formatBRL(availableCents))}
                       </span>{' '}
                       · <span className="font-numbers">{utilization}%</span> do
@@ -418,7 +418,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                               setPayingInvoice(false);
                             }
                           }}
-                          className="rounded-full bg-income-strong hover:bg-income disabled:opacity-50 px-4 py-2 text-xs font-semibold text-on-solid cursor-pointer disabled:cursor-not-allowed"
+                          className="rounded-full bg-success-strong hover:bg-success disabled:opacity-50 px-4 py-2 text-xs font-semibold text-on-solid cursor-pointer disabled:cursor-not-allowed"
                         >
                           {payingInvoice ? 'Pagando...' : 'Confirmar'}
                         </button>
@@ -551,7 +551,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'bg-surface-muted text-ink-muted hover:bg-surface-strong-hover'
-                          : 'bg-income-strong hover:bg-income text-on-solid'
+                          : 'bg-success-strong hover:bg-success text-on-solid'
                       }`}
                     >
                       {isActive ? 'Pausar' : 'Reativar'}
@@ -568,7 +568,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       type="button"
                       onClick={() => onDeleteSubscription(sub.id)}
                       aria-label={`Excluir ${sub.name}`}
-                      className={`${actionBtn} hover:text-expense-text-hover hover:bg-expense-tint-hover`}
+                      className={`${actionBtn} hover:text-danger-text-hover hover:bg-danger-tint-hover`}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -621,7 +621,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               />
             </label>
             {adjustError && (
-              <p role="alert" className="mt-2 text-xs font-medium text-expense-text">{adjustError}</p>
+              <p role="alert" className="mt-2 text-xs font-medium text-danger-text">{adjustError}</p>
             )}
             </div>
             <div className="lumen-modal-footer flex gap-2">

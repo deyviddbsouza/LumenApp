@@ -247,8 +247,8 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
           role={profileFeedback.type === 'err' ? 'alert' : 'status'}
           className={`rounded-card border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 ${
             profileFeedback.type === 'ok'
-              ? 'bg-income-tint border-income-border text-income-text-strong'
-              : 'bg-expense-tint border-expense-border text-expense-text-strong'
+              ? 'bg-success-tint border-success-border text-success-text-strong'
+              : 'bg-danger-tint border-danger-border text-danger-text-strong'
           }`}
         >
           <span>{profileFeedback.text}</span>
@@ -381,12 +381,12 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
             <button
               type="button"
               onClick={onLogout}
-              className="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-expense-tint-hover"
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-danger-tint-hover"
             >
-              <span className="h-10 w-10 shrink-0 rounded-full bg-expense-tint text-expense-text-bright flex items-center justify-center">
+              <span className="h-10 w-10 shrink-0 rounded-full bg-danger-tint text-danger-text-bright flex items-center justify-center">
                 <LogOut className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold text-expense-text">
+              <span className="text-sm font-semibold text-danger-text">
                 Sair da conta
               </span>
             </button>

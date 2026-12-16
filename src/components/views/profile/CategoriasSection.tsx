@@ -154,7 +154,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
             </div>
           </div>
           {categoryError && (
-            <p className="text-xs font-medium text-expense-text" role="alert">
+            <p className="text-xs font-medium text-danger-text" role="alert">
               {categoryError}
             </p>
           )}
@@ -228,7 +228,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                       type="button"
                       onClick={() => onDeleteCategory(category)}
                       aria-label={`Excluir categoria ${category.name}`}
-                      className="min-h-[40px] min-w-[40px] shrink-0 inline-flex items-center justify-center rounded-full text-ink-faint hover:bg-expense-tint-hover hover:text-expense-text-hover cursor-pointer"
+                      className="min-h-[40px] min-w-[40px] shrink-0 inline-flex items-center justify-center rounded-full text-ink-faint hover:bg-danger-tint-hover hover:text-danger-text-hover cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>

@@ -47,7 +47,7 @@ export function EmailConfirmedScreen({
           className={`mx-auto mt-7 flex h-16 w-16 items-center justify-center rounded-full ${
             confirmed
               ? 'bg-accent text-on-accent'
-              : 'bg-expense-tint-strong text-expense-text'
+              : 'bg-danger-tint-strong text-danger-text'
           }`}
           aria-hidden="true"
         >

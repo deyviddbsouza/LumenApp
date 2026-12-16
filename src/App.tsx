@@ -396,7 +396,7 @@ export default function App() {
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
             toast.kind === 'success'
               ? 'bg-accent text-on-accent'
-              : 'bg-expense-bright text-on-solid'
+              : 'bg-danger-bright text-on-solid'
           }`}
           aria-hidden="true"
         >

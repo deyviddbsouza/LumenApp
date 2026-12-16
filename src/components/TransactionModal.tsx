@@ -276,7 +276,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               onClick={() => handleModeSwitch('expense')}
               className={`min-w-0 min-h-[40px] px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'expense'
-                  ? 'bg-expense text-on-solid shadow-sm'
+                  ? 'bg-danger text-on-solid shadow-sm'
                   : 'text-ink-muted hover:text-ink-hover'
               }`}
             >
@@ -288,7 +288,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               onClick={() => handleModeSwitch('income')}
               className={`min-w-0 min-h-[40px] px-1 py-2.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                 mode === 'income'
-                  ? 'bg-income text-on-solid shadow-sm'
+                  ? 'bg-success text-on-solid shadow-sm'
                   : 'text-ink-muted hover:text-ink-hover'
               }`}
             >
@@ -562,7 +562,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
           </div>
 
-          {error && <p role="alert" className="text-xs font-medium text-expense-text">{error}</p>}
+          {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 
           </div>
 

@@ -85,7 +85,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               className={`w-full rounded-chip border px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 ${
                 (passwordSubmitted || newPassword.length > 0) &&
                 !newPasswordValidation.valid
-                  ? 'border-expense-border-bright bg-expense-tint-soft focus:ring-expense-bright/20'
+                  ? 'border-danger-border-bright bg-danger-tint-soft focus:ring-danger-bright/20'
                   : 'border-border bg-surface-subtle focus:ring-ring-soft'
               }`}
             />
@@ -104,7 +104,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               <li
                 key={item.label}
                 className={`flex items-center gap-1 font-medium ${
-                  item.ok ? 'text-income-text' : 'text-expense-text'
+                  item.ok ? 'text-success-text' : 'text-danger-text'
                 }`}
               >
                 <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -118,8 +118,8 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
           <p
             className={`text-xs rounded-chip px-3 py-2 border ${
               passwordFeedback.type === 'ok'
-                ? 'bg-income-tint border-income-border text-income-text'
-                : 'bg-expense-tint border-expense-border text-expense-text'
+                ? 'bg-success-tint border-success-border text-success-text'
+                : 'bg-danger-tint border-danger-border text-danger-text'
             }`}
           >
             {passwordFeedback.text}

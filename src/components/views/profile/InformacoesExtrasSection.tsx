@@ -198,7 +198,7 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                           type="button"
                           onClick={() => handleDeleteCustomField(item.id)}
                           aria-label={`Apagar ${item.label}`}
-                          className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-ink-faint hover:text-expense-text-hover hover:bg-expense-tint-hover cursor-pointer"
+                          className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-ink-faint hover:text-danger-text-hover hover:bg-danger-tint-hover cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>

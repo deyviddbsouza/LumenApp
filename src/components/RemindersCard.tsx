@@ -112,7 +112,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
                 <span
                   className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${
                     danger
-                      ? 'bg-expense-tint text-expense-text-bright'
+                      ? 'bg-danger-tint text-danger-text-bright'
                       : 'bg-accent-tint text-accent-text-strong'
                   }`}
                 >

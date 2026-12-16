@@ -273,7 +273,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           type="button"
                           onClick={() => onDeleteBudget(bud.id)}
                           aria-label={`Excluir orçamento ${bud.category}`}
-                          className={`${actionBtn} hover:text-expense-text-hover`}
+                          className={`${actionBtn} hover:text-danger-text-hover`}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -493,7 +493,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteGoal(goal.id)}
                         aria-label={`Excluir meta ${goal.title}`}
-                        className={`${actionBtn} hover:text-expense-text-hover`}
+                        className={`${actionBtn} hover:text-danger-text-hover`}
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -512,7 +512,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                     >
                       <div
                         className={`lumen-progress-bar h-full rounded-full ${
-                          remainingCents === 0 ? 'bg-income-bright' : 'bg-accent-strong'
+                          remainingCents === 0 ? 'bg-success-bright' : 'bg-accent-strong'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -628,7 +628,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         <p
                           id={`aporte-erro-${goal.id}`}
                           role="alert"
-                          className="mt-1.5 text-xs font-medium text-expense-text"
+                          className="mt-1.5 text-xs font-medium text-danger-text"
                         >
                           {aporteError}
                         </p>
