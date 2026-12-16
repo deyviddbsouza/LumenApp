@@ -147,14 +147,9 @@ export function useAuth({
   const handleAuthenticated = async (authedUser: AuthUser) => {
     setUser(authedUser);
     callbacksRef.current.onAuthenticatedUi();
-    try {
-      await refreshData(false);
-    } catch {
-      showToast(
-        'Você entrou, mas não foi possível carregar seus dados. Verifique a conexão.',
-        'error'
-      );
-    }
+    // Falha aqui aparece no banner de sync com Tentar de novo
+    // (useData.syncError) — sem toast duplicado nem tela vazia muda.
+    await refreshData(false).catch(() => undefined);
   };
 
   const handleLogout = () => {

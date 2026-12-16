@@ -24,6 +24,32 @@ const api = {
     makeState().transactions.find((t) => t.id === id)
   ),
   contributeGoal: mock(async () => 0),
+  deleteBudget: mock(async () => {}),
+  saveBudget: mock(async (input: { category: string; limitCents: number }) => ({
+    id: 'bud-novo',
+    ...input,
+  })),
+  deleteGoal: mock(async () => {}),
+  saveGoal: mock(
+    async (input: {
+      title: string;
+      targetCents: number;
+      currentCents: number;
+      monthlyTargetCents: number;
+      targetDate: string;
+    }) => ({ id: 'goal-nova', ...input })
+  ),
+  deleteSubscription: mock(async () => {}),
+  saveSubscription: mock(
+    async (input: {
+      name: string;
+      category: string;
+      amountCents: number;
+      billingCycle: 'monthly' | 'yearly';
+      nextBillingDate: string;
+      status: 'active' | 'canceled';
+    }) => ({ id: 'sub-nova', ...input })
+  ),
 };
 
 mock.module('../../src/data/apiClient', () => ({
@@ -150,5 +176,105 @@ describe('Desfazer no toast (interface)', () => {
     // a meta volta exatamente aos R$ 900 de antes.
     expect(api.contributeGoal).toHaveBeenCalledWith('goal-1', -10000);
     expect(must(hook.result.current.state.goals[0]).currentCents).toBe(90000);
+  });
+
+  test('excluir planejamento/meta/assinatura é direto com Desfazer que recria os dados', async () => {
+    api.loadData.mockImplementation(async () =>
+      makeState({
+        budgets: [{ id: 'bud-1', category: 'Alimentação', limitCents: 80000 }],
+        goals: [
+          {
+            id: 'goal-1',
+            title: 'Viagem',
+            targetCents: 100000,
+            currentCents: 30000,
+            monthlyTargetCents: 10000,
+            targetDate: '2027-06-30',
+          },
+        ],
+        subscriptions: [
+          {
+            id: 'sub-1',
+            name: 'Streaming',
+            category: 'Assinaturas',
+            amountCents: 3990,
+            billingCycle: 'monthly',
+            nextBillingDate: '2027-01-05',
+            status: 'active',
+          },
+        ],
+      })
+    );
+    const { hook, toasts } = await renderData();
+
+    for (const [remove, gone, toastMessage] of [
+      [
+        () => hook.result.current.confirmDeleteBudget('bud-1'),
+        () => hook.result.current.state.budgets.length === 0,
+        'Planejamento excluído',
+      ],
+      [
+        () => hook.result.current.confirmDeleteGoal('goal-1'),
+        () => hook.result.current.state.goals.length === 0,
+        'Meta excluída',
+      ],
+      [
+        () => hook.result.current.confirmDeleteSubscription('sub-1'),
+        () => hook.result.current.state.subscriptions.length === 0,
+        'Assinatura excluída',
+      ],
+    ] as const) {
+      act(remove);
+      await flush();
+      expect(gone()).toBe(true);
+      const toast = must(toasts[toasts.length - 1], 'toast esperado');
+      expect(toast.message).toBe(toastMessage);
+      expect(toast.action?.label).toBe('Desfazer');
+      await act(async () => {
+        toast.action?.onClick();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      await flush();
+    }
+
+    // Recriados com os mesmos dados (id novo), progresso da meta incluso.
+    expect(api.saveBudget).toHaveBeenCalledWith({
+      category: 'Alimentação',
+      limitCents: 80000,
+    });
+    expect(must(hook.result.current.state.goals[0]).currentCents).toBe(30000);
+    expect(must(hook.result.current.state.subscriptions[0]).name).toBe(
+      'Streaming'
+    );
+  });
+
+  test('falha de sync acende syncError e sucesso apaga (sem silêncio)', async () => {
+    api.loadData.mockImplementation(async () => {
+      throw Object.assign(new Error('sem rede'), { status: 0 });
+    });
+    const toasts: ToastCall[] = [];
+    const hook = renderHook(() =>
+      useData({
+        showToast: (message, kind, action) => {
+          toasts.push({ message, kind, action });
+        },
+        askConfirm: () => {},
+        txCategoryFilter: 'all',
+        setTxCategoryFilter: () => {},
+      })
+    );
+    await act(async () => {
+      await hook.result.current.refreshData(true);
+    });
+    expect(hook.result.current.syncError).toBe(true);
+    expect(hook.result.current.hasLoadedData).toBe(false);
+
+    api.loadData.mockImplementation(async () => makeState());
+    await act(async () => {
+      await hook.result.current.refreshData(true);
+    });
+    expect(hook.result.current.syncError).toBe(false);
+    expect(hook.result.current.hasLoadedData).toBe(true);
   });
 });

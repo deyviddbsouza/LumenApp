@@ -620,10 +620,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         {filtered.length === 0 ? (
           <div className="py-12 sm:py-14 px-6 text-center">
             <p className="text-sm font-semibold text-ink-strong">
-              Nenhuma transação encontrada.
+              {query.trim()
+                ? `Nenhuma transação para “${query.trim()}”.`
+                : hasAnyFilter
+                  ? 'Nenhuma transação neste recorte.'
+                  : 'Nenhuma despesa ou receita por aqui ainda.'}
             </p>
             <p className="mt-1 text-xs text-ink-muted">
-              Registre uma receita, despesa, compra no cartão ou transferência.
+              {hasAnyFilter
+                ? 'Confira a busca e os filtros, ou registre um novo lançamento.'
+                : 'Registre a primeira receita, despesa, compra no cartão ou transferência.'}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button

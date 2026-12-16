@@ -48,6 +48,10 @@ export function useData({
 }: UseDataParams) {
   const [state, setState] = useState<LumenState>(() => createEmptyState());
   const [loadingData, setLoadingData] = useState(false);
+  // Falha de carregamento/sync visível (banner com Tentar de novo):
+  // nunca deixar dado velho ou tela vazia fingindo que está tudo bem.
+  const [syncError, setSyncError] = useState(false);
+  const [hasLoadedData, setHasLoadedData] = useState(false);
   const clearResolveRef = useRef<((cleared: boolean) => void) | null>(null);
   const makeTempId = () =>
     `temp-${
@@ -93,12 +97,17 @@ export function useData({
         const data = await lumenApi.loadData();
         if (mutationVersionRef.current === versionAtStart) {
           setState(data);
+          setSyncError(false);
+          setHasLoadedData(true);
           return;
         }
         // Something changed locally while loading: fetch again instead of
         // applying the stale snapshot.
       }
-    } catch {
+    } catch (err) {
+      // 401 = sessão expirada: o fluxo global volta pro login, sem banner.
+      const status = (err as { status?: unknown } | null)?.status;
+      if (status !== 401) setSyncError(true);
       if (!silent) {
         throw new Error('Falha ao carregar dados financeiros.');
       }
@@ -114,6 +123,8 @@ export function useData({
   const resetData = useCallback(() => {
     mutationVersionRef.current += 1;
     setState(createEmptyState());
+    setSyncError(false);
+    setHasLoadedData(false);
   }, []);
 
   const existingBudgetCategories = useMemo(
@@ -225,6 +236,7 @@ export function useData({
     try {
       await lumenApi.toggleTransaction(txId);
     } catch {
+      showToast('Não foi possível atualizar o lançamento. Tente de novo.', 'error');
       void refreshData(true);
     } finally {
       endInFlight(`tx:${txId}`);
@@ -294,6 +306,64 @@ export function useData({
     };
 
     showToast('Transação excluída', 'success', {
+      label: 'Desfazer',
+      onClick: () => void restore(),
+    });
+  };
+
+
+  /**
+   * Exclui direto (sem confirmação) com Desfazer no toast, para itens
+   * SEM cascata (assinatura, planejamento, meta): o Desfazer recria o
+   * item pela API existente com os mesmos dados (id novo — nada
+   * referencia esses ids). Conta/cartão/categoria têm cascata e
+   * continuam pedindo confirmação. O Desfazer espera a exclusão
+   * terminar; se ela falhar, nada é recriado (sem duplicar).
+   */
+  const deleteItemWithUndo = <T extends { id: string }>(args: {
+    item: T | undefined;
+    excludedMessage: string;
+    restoredMessage: string;
+    removeLocal: () => void;
+    addLocal: (item: T) => void;
+    deleteRemote: (id: string) => Promise<void>;
+    recreateRemote: (item: T) => Promise<T>;
+  }) => {
+    const { item } = args;
+    if (!item) return;
+    if (guardTempItem(item.id) || !beginInFlight(`delete:${item.id}`)) return;
+    args.removeLocal();
+    let deleted = false;
+    const deletion = (async () => {
+      try {
+        await args.deleteRemote(item.id);
+        deleted = true;
+      } catch {
+        showToast('Não foi possível excluir. Tente de novo.', 'error');
+        void refreshData(true);
+      } finally {
+        endInFlight(`delete:${item.id}`);
+      }
+    })();
+    const restore = async () => {
+      await deletion;
+      if (!deleted) return;
+      args.addLocal(item);
+      try {
+        const saved = await args.recreateRemote(item);
+        args.removeLocal();
+        args.addLocal(saved);
+        showToast(args.restoredMessage);
+      } catch {
+        args.removeLocal();
+        showToast(
+          'Não foi possível restaurar. Confira a lista e recrie se precisar.',
+          'error'
+        );
+        void refreshData(true);
+      }
+    };
+    showToast(args.excludedMessage, 'success', {
       label: 'Desfazer',
       onClick: () => void restore(),
     });
@@ -380,6 +450,7 @@ export function useData({
       await lumenApi.deleteAccount(accId);
       showToast('Conta excluída');
     } catch {
+      showToast('Não foi possível excluir a conta. Tente de novo.', 'error');
       void refreshData(true);
     }
   };
@@ -434,6 +505,7 @@ export function useData({
       await lumenApi.deleteCard(cardId);
       showToast('Cartão excluído');
     } catch {
+      showToast('Não foi possível excluir o cartão. Tente de novo.', 'error');
       void refreshData(true);
     }
   };
@@ -504,23 +576,35 @@ export function useData({
     try {
       await lumenApi.toggleSubscription(subId);
     } catch {
+      showToast('Não foi possível atualizar a assinatura. Tente de novo.', 'error');
       void refreshData(true);
     } finally {
       endInFlight(`sub:${subId}`);
     }
   };
 
-  const handleDeleteSubscription = async (subId: string) => {
-    applyLocal((prev) => ({
-      ...prev,
-      subscriptions: prev.subscriptions.filter((s) => s.id !== subId),
-    }));
-    try {
-      await lumenApi.deleteSubscription(subId);
-      showToast('Assinatura excluída');
-    } catch {
-      void refreshData(true);
-    }
+  const handleDeleteSubscription = (subId: string) => {
+    deleteItemWithUndo({
+      item: state.subscriptions.find((x) => x.id === subId),
+      excludedMessage: 'Assinatura excluída',
+      restoredMessage: 'Assinatura restaurada',
+      removeLocal: () =>
+        applyLocal((prev) => ({
+          ...prev,
+          subscriptions: prev.subscriptions.filter((x) => x.id !== subId),
+        })),
+      addLocal: (sub) =>
+        applyLocal((prev) =>
+          prev.subscriptions.some((x) => x.id === sub.id)
+            ? prev
+            : { ...prev, subscriptions: [...prev.subscriptions, sub] }
+        ),
+      deleteRemote: (id) => lumenApi.deleteSubscription(id),
+      recreateRemote: (sub) => {
+        const { id: _id, ...rest } = sub;
+        return lumenApi.saveSubscription(rest);
+      },
+    });
   };
 
   /* ---------------- BUDGETS CRUD ---------------- */
@@ -560,17 +644,28 @@ export function useData({
     }
   };
 
-  const handleDeleteBudget = async (budId: string) => {
-    applyLocal((prev) => ({
-      ...prev,
-      budgets: prev.budgets.filter((b) => b.id !== budId),
-    }));
-    try {
-      await lumenApi.deleteBudget(budId);
-      showToast('Planejamento excluído');
-    } catch {
-      void refreshData(true);
-    }
+  const handleDeleteBudget = (budId: string) => {
+    deleteItemWithUndo({
+      item: state.budgets.find((b) => b.id === budId),
+      excludedMessage: 'Planejamento excluído',
+      restoredMessage: 'Planejamento restaurado',
+      removeLocal: () =>
+        applyLocal((prev) => ({
+          ...prev,
+          budgets: prev.budgets.filter((b) => b.id !== budId),
+        })),
+      addLocal: (bud) =>
+        applyLocal((prev) =>
+          prev.budgets.some((b) => b.id === bud.id)
+            ? prev
+            : { ...prev, budgets: [...prev.budgets, bud] }
+        ),
+      deleteRemote: (id) => lumenApi.deleteBudget(id),
+      recreateRemote: (bud) => {
+        const { id: _id, ...rest } = bud;
+        return lumenApi.saveBudget(rest);
+      },
+    });
   };
 
   /* ---------------- GOALS CRUD ---------------- */
@@ -610,17 +705,28 @@ export function useData({
     }
   };
 
-  const handleDeleteGoal = async (goalId: string) => {
-    applyLocal((prev) => ({
-      ...prev,
-      goals: prev.goals.filter((g) => g.id !== goalId),
-    }));
-    try {
-      await lumenApi.deleteGoal(goalId);
-      showToast('Meta excluída');
-    } catch {
-      void refreshData(true);
-    }
+  const handleDeleteGoal = (goalId: string) => {
+    deleteItemWithUndo({
+      item: state.goals.find((g) => g.id === goalId),
+      excludedMessage: 'Meta excluída',
+      restoredMessage: 'Meta restaurada',
+      removeLocal: () =>
+        applyLocal((prev) => ({
+          ...prev,
+          goals: prev.goals.filter((g) => g.id !== goalId),
+        })),
+      addLocal: (goal) =>
+        applyLocal((prev) =>
+          prev.goals.some((g) => g.id === goal.id)
+            ? prev
+            : { ...prev, goals: [...prev.goals, goal] }
+        ),
+      deleteRemote: (id) => lumenApi.deleteGoal(id),
+      recreateRemote: (goal) => {
+        const { id: _id, ...rest } = goal;
+        return lumenApi.saveGoal(rest);
+      },
+    });
   };
 
   const contributeGoal = async (
@@ -685,6 +791,7 @@ export function useData({
       }
       return true;
     } catch {
+      showToast('Não foi possível registrar o aporte. Tente de novo.', 'error');
       void refreshData(true);
       return false;
     } finally {
@@ -827,44 +934,14 @@ export function useData({
     });
   };
 
-  const confirmDeleteSubscription = (subId: string) => {
-    if (guardTempItem(subId)) return;
-    const sub = state.subscriptions.find((x) => x.id === subId);
-    askConfirm({
-      title: 'Excluir assinatura?',
-      description: sub
-        ? `A assinatura "${sub.name}" será apagada permanentemente e deixará de entrar nas projeções.`
-        : 'Esta assinatura será apagada permanentemente.',
-      confirmLabel: 'Excluir',
-      onConfirm: () => handleDeleteSubscription(subId),
-    });
-  };
+  // Sem cascata: exclui direto com Desfazer (ver deleteItemWithUndo).
+  const confirmDeleteSubscription = (subId: string) => handleDeleteSubscription(subId);
 
-  const confirmDeleteBudget = (budId: string) => {
-    if (guardTempItem(budId)) return;
-    const bud = state.budgets.find((b) => b.id === budId);
-    askConfirm({
-      title: 'Excluir planejamento?',
-      description: bud
-        ? `O planejamento de "${bud.category}" será apagado permanentemente. Os lançamentos da categoria não são afetados.`
-        : 'Este planejamento será apagado permanentemente.',
-      confirmLabel: 'Excluir',
-      onConfirm: () => handleDeleteBudget(budId),
-    });
-  };
+  // Sem cascata: exclui direto com Desfazer (ver deleteItemWithUndo).
+  const confirmDeleteBudget = (budId: string) => handleDeleteBudget(budId);
 
-  const confirmDeleteGoal = (goalId: string) => {
-    if (guardTempItem(goalId)) return;
-    const goal = state.goals.find((g) => g.id === goalId);
-    askConfirm({
-      title: 'Excluir meta?',
-      description: goal
-        ? `A meta "${goal.title}" e seu progresso serão apagados permanentemente.`
-        : 'Esta meta será apagada permanentemente.',
-      confirmLabel: 'Excluir meta',
-      onConfirm: () => handleDeleteGoal(goalId),
-    });
-  };
+  // Sem cascata: exclui direto com Desfazer (ver deleteItemWithUndo).
+  const confirmDeleteGoal = (goalId: string) => handleDeleteGoal(goalId);
 
   const handleClearAllData = (): Promise<boolean> =>
     new Promise((resolve) => {
@@ -896,6 +973,8 @@ export function useData({
   return {
     state,
     loadingData,
+    syncError,
+    hasLoadedData,
     refreshData,
     resetData,
     guardTempItem,

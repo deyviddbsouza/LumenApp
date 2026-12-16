@@ -96,7 +96,12 @@ async function apiRequest<T>(
         0
       );
     }
-    throw err;
+    // Rede fora do ar / DNS / offline: nunca vaza o TypeError cru
+    // ("Failed to fetch") pra tela — mensagem clara em pt-BR.
+    throw new ApiError(
+      'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
+      0
+    );
   } finally {
     clearTimeout(timeoutId);
   }
@@ -111,7 +116,9 @@ async function apiRequest<T>(
     throw new ApiError(
       typeof body?.error === 'string'
         ? body.error
-        : `Erro na requisição (${res.status})`,
+        : res.status >= 500
+          ? 'O servidor teve um problema agora. Tente de novo em instantes.'
+          : 'Não foi possível concluir. Tente de novo.',
       res.status
     );
   }

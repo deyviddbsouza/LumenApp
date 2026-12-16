@@ -23,6 +23,7 @@ import {
   shiftMonthKey,
 } from './utils/formatters';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { SyncErrorBanner } from './components/SyncErrorBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -227,6 +228,8 @@ export default function App() {
   const {
     state,
     loadingData,
+    syncError,
+    hasLoadedData,
     refreshData,
     resetData,
     guardTempItem,
@@ -512,6 +515,12 @@ export default function App() {
         )}
 
         <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
+          {syncError && !loadingData && (
+            <SyncErrorBanner
+              hasLoadedData={hasLoadedData}
+              onRetry={() => void refreshData(false).catch(() => undefined)}
+            />
+          )}
           {(activeSection === 'transactions' ||
             activeSection === 'budgets') && (
             <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-control border border-border bg-card px-2 py-1.5 shadow-2xs">
