@@ -14,7 +14,7 @@ declare module 'bun:test' {
   export function afterEach(fn: () => void | Promise<void>): void;
   export function afterAll(fn: () => void | Promise<void>): void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  export function expect(actual: unknown): any;
+  export function expect(actual: unknown, message?: string): any;
   export const mock: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (fn?: (...args: any[]) => any): any;
