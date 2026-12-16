@@ -1,0 +1,74 @@
+/**
+ * Dashboard desktop em duas colunas (lg:) sem mudar o mobile:
+ * wrappers em display:contents + order-* preservam a ordem visual
+ * de sempre no celular; no lg viram coluna principal e lateral.
+ */
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+
+const overview = readFileSync(
+  new URL('../src/components/views/OverviewView.tsx', import.meta.url),
+  'utf8'
+);
+
+describe('Dashboard desktop (duas colunas)', () => {
+  test('container: coluna única no mobile, grid de duas colunas no lg', () => {
+    expect(overview).toContain('flex flex-col gap-4 sm:gap-6');
+    expect(overview).toContain(
+      'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]'
+    );
+    // Wrappers somem no mobile (contents) e viram colunas no lg.
+    expect(
+      overview.match(/contents lg:flex lg:flex-col lg:gap-6/g)?.length
+    ).toBe(2);
+  });
+
+  test('ordem mobile preservada pelos order-* (1 a 9, sem repetir)', () => {
+    const orders = [...overview.matchAll(/[\" ]order-([1-9])[\" ]/g)].map((m) =>
+      Number(m[1])
+    );
+    expect([...orders].sort((a, b) => a - b)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+    // Cada card mantém seu lugar de sempre na sequência do celular:
+    // saldo, onboarding, avisos, lançamento rápido, planejamento,
+    // gráfico, balanço, contas, cartões.
+    const byMarker: Array<[string, number]> = [
+      ['Saldo atual em contas', 1],
+      ['Comece cadastrando', 2],
+      ['<RemindersCard', 3],
+      ['<QuickEntryBar', 4],
+      ['Planejamento mensal', 5],
+      ['Despesas por categoria', 6],
+      ['Balanço mensal', 7],
+      ['>Contas</h2>', 8],
+      ['Cartões de crédito', 9],
+    ];
+    for (const [marker, order] of byMarker) {
+      const at = overview.indexOf(marker, overview.indexOf('return ('));
+      expect(at).toBeGreaterThan(-1);
+      const before = overview.slice(Math.max(0, at - 6000), at + 400);
+      expect(before).toContain(`order-${order}`);
+    }
+  });
+
+  test('coluna principal e lateral com os cards certos', () => {
+    const [main, side] = overview.split('contents lg:flex').slice(1);
+    for (const marker of [
+      'Saldo atual em contas',
+      'QuickEntryBar',
+      'Planejamento mensal',
+      '>Contas</h2>',
+    ]) {
+      expect(main).toContain(marker);
+    }
+    for (const marker of [
+      'RemindersCard',
+      'CategoryDonutChart',
+      'Balanço mensal',
+      'Cartões de crédito',
+    ]) {
+      expect(side).toContain(marker);
+    }
+  });
+});

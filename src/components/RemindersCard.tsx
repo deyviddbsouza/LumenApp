@@ -7,6 +7,7 @@ interface RemindersCardProps {
   reminders: Reminder[];
   privacyHidden: boolean;
   onAction: (reminder: Reminder) => void;
+  className?: string;
 }
 
 const KIND_ICON = {
@@ -20,6 +21,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
   reminders,
   privacyHidden,
   onAction,
+  className,
 }) => {
   if (reminders.length === 0) return null;
 
@@ -90,7 +92,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
   };
 
   return (
-    <section aria-label="Avisos">
+    <section aria-label="Avisos" className={className}>
       <div className="flex items-center gap-2 px-1 mb-2.5">
         <h2 className="text-[15px] font-bold text-ink-secondary">Avisos</h2>
         <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-accent px-1.5 py-0.5 font-numbers text-xs font-bold text-on-accent">
