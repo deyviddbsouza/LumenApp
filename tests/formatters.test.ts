@@ -154,6 +154,72 @@ describe('parseNaturalEntry (lançamento rápido)', () => {
     expect(entry?.category).toBe('Transporte');
   });
 
+  test('unidade por extenso: centavo vale 1/100 do real', () => {
+    // Regressão: "Passei 1 centavo" virava R$ 1,00 e título "Passei centavo".
+    const um = parseNaturalEntry('Passei 1 centavo', [account], []);
+    expect(um?.amountCents).toBe(1);
+    expect(um?.title).toBe('Passei');
+    expect(um?.type).toBe('expense');
+
+    const cinquenta = parseNaturalEntry('50 centavos de troco', [account], []);
+    expect(cinquenta?.amountCents).toBe(50);
+    expect(cinquenta?.title).toBe('Troco');
+
+    expect(parseNaturalEntry('100 centavos', [account], [])?.amountCents).toBe(100);
+    expect(parseNaturalEntry('0 centavos', [account], [])).toBeNull();
+  });
+
+  test('unidade por extenso: real/reais vale o valor cheio, sem resíduo no título', () => {
+    const entry = parseNaturalEntry('paguei 2 reais', [account], []);
+    expect(entry?.amountCents).toBe(200);
+    expect(entry?.title).toBe('Paguei');
+    expect(parseNaturalEntry('paguei 1 real de taxa', [account], [])?.title).toBe(
+      'Paguei taxa'
+    );
+  });
+
+  test('composição "X reais e Y centavos" soma as duas partes', () => {
+    expect(
+      parseNaturalEntry('1 real e 50 centavos', [account], [])?.amountCents
+    ).toBe(150);
+    const entry = parseNaturalEntry('troco 2 reais e 5 centavos', [account], []);
+    expect(entry?.amountCents).toBe(205);
+    expect(entry?.title).toBe('Troco');
+  });
+
+  test('casos vizinhos sem unidade continuam iguais', () => {
+    const recebi = parseNaturalEntry('recebi 100', [account], []);
+    expect(recebi?.amountCents).toBe(10_000);
+    expect(recebi?.type).toBe('income');
+
+    const sinal = parseNaturalEntry('+5400', [account], []);
+    expect(sinal?.amountCents).toBe(540_000);
+    expect(sinal?.type).toBe('income');
+
+    expect(parseNaturalEntry('1,50', [account], [])?.amountCents).toBe(150);
+  });
+
+  test('"mil" sozinho e como multiplicador', () => {
+    expect(parseNaturalEntry('mil', [account], [])?.amountCents).toBe(100_000);
+    const recebi = parseNaturalEntry('recebi mil', [account], []);
+    expect(recebi?.amountCents).toBe(100_000);
+    expect(recebi?.type).toBe('income');
+    expect(recebi?.title).toBe('Recebi');
+    expect(parseNaturalEntry('paguei 2 mil', [account], [])?.amountCents).toBe(
+      200_000
+    );
+    expect(parseNaturalEntry('mil e 500', [account], [])?.amountCents).toBe(
+      150_000
+    );
+    // Quantidade não vira valor quando há outro número.
+    expect(parseNaturalEntry('2 mil folhas 25', [account], [])?.amountCents).toBe(
+      2_500
+    );
+    // Número por extenso não é interpretado pela metade.
+    expect(parseNaturalEntry('dois mil', [account], [])).toBeNull();
+    expect(parseNaturalEntry('cinquenta centavos', [account], [])).toBeNull();
+  });
+
   test('retorna null sem valor ou texto curto demais', () => {
     expect(parseNaturalEntry('mercado', [account], [])).toBeNull();
     expect(parseNaturalEntry('x', [account], [])).toBeNull();

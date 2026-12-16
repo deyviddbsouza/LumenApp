@@ -387,33 +387,159 @@ export function parseNaturalEntry(
   // are clearly not the amount are ignored: the day in "dia 10", the count
   // in "3x de 500", and brand numbers glued to a name ("99 corrida 25" —
   // the value is the last monetary number, not the first).
+  interface AmountCandidate {
+    start: number;
+    end: number;
+    amountCents: number;
+    explicit: boolean;
+    rawToken: string;
+  }
+  const candidates: AmountCandidate[] = [];
+  // Spans already consumed by a composed amount ("1 real e 50 centavos"),
+  // so their inner numbers are not candidates on their own.
+  const reservedSpans: Array<{ start: number; end: number }> = [];
+  const nominalCents = (integerRaw: string, decimalRaw?: string) =>
+    Number(integerRaw.replace(/\./g, '')) * 100 +
+    Number((decimalRaw ?? '00').padEnd(2, '0'));
+  const inReservedSpan = (start: number) =>
+    reservedSpans.some((span) => start >= span.start && start < span.end);
+  // "dois mil" / "cinquenta centavos": spelled-out numbers are not parsed,
+  // and must not be misread as just "mil" either.
+  const NUMBER_WORDS = new Set([
+    'um', 'uma', 'dois', 'duas', 'três', 'tres', 'quatro', 'cinco', 'seis',
+    'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze',
+    'catorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove',
+    'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta',
+    'oitenta', 'noventa', 'cem', 'cento', 'duzentos', 'duzentas',
+    'trezentos', 'trezentas', 'quatrocentos', 'quatrocentas', 'quinhentos',
+    'quinhentas', 'seiscentos', 'seiscentas', 'setecentos', 'setecentas',
+    'oitocentos', 'oitocentas', 'novecentos', 'novecentas',
+  ]);
+  const precededByNumberWord = (start: number) => {
+    const word = lower.slice(0, start).match(/([a-zà-ÿ]+)\s*$/)?.[1];
+    return word !== undefined && NUMBER_WORDS.has(word);
+  };
+
+  // Composed amount: "1 real e 50 centavos" = R$ 1,50 (not R$ 50,00).
+  const compositionRegex =
+    /[+-]?\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:reais|real)\s+e\s+(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*centavos?\b/gi;
+  for (const match of trimmed.matchAll(compositionRegex)) {
+    const start = match.index ?? 0;
+    const [, reaisInt, reaisDec, centavosInt, centavosDec] = match;
+    if (!reaisInt || !centavosInt) continue;
+    reservedSpans.push({ start, end: start + match[0].length });
+    candidates.push({
+      start,
+      end: start + match[0].length,
+      amountCents:
+        nominalCents(reaisInt, reaisDec) +
+        Math.round(nominalCents(centavosInt, centavosDec) / 100),
+      explicit: true,
+      rawToken: match[0],
+    });
+  }
+
+  // "mil e 500" = R$ 1.500,00.
+  const milCompositionRegex =
+    /[+-]?mil\s+e\s+(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?(?:\s*(centavos?|reais|real))?\b/gi;
+  for (const match of trimmed.matchAll(milCompositionRegex)) {
+    const start = match.index ?? 0;
+    const [, integerRaw, decimalRaw, unit] = match;
+    if (!integerRaw) continue;
+    reservedSpans.push({ start, end: start + match[0].length });
+    if (precededByNumberWord(start)) continue;
+    const rest = nominalCents(integerRaw, decimalRaw);
+    candidates.push({
+      start,
+      end: start + match[0].length,
+      amountCents: unit?.toLowerCase().startsWith('centavo')
+        ? 1000 + Math.round(rest / 100)
+        : 100_000 + rest,
+      explicit: unit !== undefined,
+      rawToken: match[0],
+    });
+  }
+
   const amountRegex =
     /([+-]?\s*(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?)/gi;
-  const candidates = [...trimmed.matchAll(amountRegex)].filter((match) => {
+  for (const match of trimmed.matchAll(amountRegex)) {
     const start = match.index ?? 0;
+    if (inReservedSpan(start)) continue;
     const before = lower.slice(Math.max(0, start - 12), start);
     const after = lower.slice(start + match[0].length, start + match[0].length + 4);
-    if (/\bdia\s*$/.test(before)) return false; // "dia 10 aluguel 1500"
-    if (/^\s*x\b/.test(after)) return false; // installment count "3x"
-    return true;
-  });
+    if (/\bdia\s*$/.test(before)) continue; // "dia 10 aluguel 1500"
+    if (/^\s*x\b/.test(after)) continue; // installment count "3x"
+    const [rawToken, , integerRaw, decimalRaw] = match;
+    if (!rawToken || !integerRaw) continue;
+
+    // Spelled-out unit right after the number: "1 centavo" is R$ 0,01,
+    // "2 reais" is R$ 2,00 and "2 mil" is R$ 2.000,00.
+    const unitMatch = trimmed
+      .slice(start + rawToken.length)
+      .match(/^\s*(centavos?|reais|real|mil(?:\s+(?:centavos?|reais|real))?)\b/i);
+    const unit = unitMatch?.[1]?.toLowerCase();
+    const nominal = nominalCents(integerRaw, decimalRaw);
+    let amountCents = nominal;
+    let explicit = /r\$|[+-]|,\d|\.\d{2}\b/i.test(rawToken);
+    if (unit?.startsWith('centavo')) {
+      amountCents = Math.round(nominal / 100);
+      explicit = true;
+    } else if (unit?.startsWith('mil')) {
+      amountCents = nominal * 1000;
+      if (unit.includes('centavo')) {
+        amountCents = Math.round(amountCents / 100);
+        explicit = true;
+      } else if (unit.includes('rea')) {
+        explicit = true;
+      }
+      // Bare "2 mil" stays non-explicit so a later value still wins
+      // ("2 mil folhas 25" is R$ 25,00, not R$ 2.000,00).
+    } else if (unit) {
+      explicit = true; // "real" / "reais"
+    }
+    candidates.push({
+      start,
+      end: start + rawToken.length + (unitMatch?.[0].length ?? 0),
+      amountCents,
+      explicit,
+      rawToken,
+    });
+  }
+
+  // Standalone "mil" = R$ 1.000,00 ("recebi mil"), unless it is the unit
+  // of a number already captured above ("2 mil").
+  for (const match of trimmed.matchAll(/[+-]?mil\b/gi)) {
+    const start = match.index ?? 0;
+    if (inReservedSpan(start)) continue;
+    if (candidates.some((c) => start >= c.start && start < c.end)) continue;
+    if (precededByNumberWord(start)) continue;
+    const unitMatch = trimmed
+      .slice(start + match[0].length)
+      .match(/^\s*(centavos?|reais|real)\b/i);
+    const unit = unitMatch?.[1]?.toLowerCase();
+    candidates.push({
+      start,
+      end: start + match[0].length + (unitMatch?.[0].length ?? 0),
+      amountCents: unit?.startsWith('centavo') ? 1000 : 100_000,
+      explicit: unit !== undefined,
+      rawToken: match[0],
+    });
+  }
+
+  candidates.sort((a, b) => a.start - b.start);
   if (candidates.length === 0) return null;
 
-  // Prefer an explicit monetary token (R$, sign, or cents); otherwise the
-  // last number is the value in PT-BR quick entries ("99 corrida 25",
-  // "notebook 3x de 500", "aluguel 1500 dia 10" is handled by the dia rule).
-  const explicit = candidates.filter((m) => /r\$|[+-]|,\d|\.\d{2}\b/i.test(m[0]));
-  const amountMatch =
+  // Prefer an explicit monetary token (R$, sign, cents, or spelled-out
+  // unit); otherwise the last number is the value in PT-BR quick entries
+  // ("99 corrida 25", "notebook 3x de 500", "aluguel 1500 dia 10" is
+  // handled by the dia rule).
+  const explicit = candidates.filter((c) => c.explicit);
+  const amountCandidate =
     explicit.length > 0
       ? explicit[explicit.length - 1]
       : candidates[candidates.length - 1];
-
-  if (!amountMatch) return null;
-  const [rawToken, , integerRaw, decimalRaw] = amountMatch;
-  if (!rawToken || !integerRaw) return null;
-  const integerPart = integerRaw.replace(/\./g, '');
-  const decimalPart = (decimalRaw ?? '00').padEnd(2, '0');
-  const amountCents = Number(integerPart) * 100 + Number(decimalPart);
+  if (!amountCandidate) return null;
+  const { rawToken, amountCents } = amountCandidate;
   if (!Number.isFinite(amountCents) || amountCents <= 0) return null;
 
   const installmentMatch = lower.match(/(?:em\s+)?(\d{1,2})\s*x\b/);
@@ -467,12 +593,13 @@ export function parseNaturalEntry(
     }
   }
 
-  const amountStart = amountMatch.index ?? 0;
-  let title = (
-    trimmed.slice(0, amountStart) +
-    ' ' +
-    trimmed.slice(amountStart + rawToken.length)
-  )
+  // Remove the whole amount span, unit included ("Passei 1 centavo" ->
+  // "Passei"), plus a connector "de" right after it ("50 centavos de
+  // troco" -> "Troco").
+  const titleSuffix = trimmed
+    .slice(amountCandidate.end)
+    .replace(/^\s+de\s+/i, ' ');
+  let title = (trimmed.slice(0, amountCandidate.start) + ' ' + titleSuffix)
     .replace(/(?:em\s+)?\d{1,2}\s*x\b/gi, '')
     .replace(/\b(no|na|em|via|pelo|pela|dia\s+\d{1,2}|mensal|recorrente)\b/gi, ' ')
     .replace(/\s+de\s*$/i, '')
