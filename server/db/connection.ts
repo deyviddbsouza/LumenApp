@@ -1,129 +1,22 @@
 import { Pool } from 'pg';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { ensureSupabaseSchema } from '../schema.ts';
 import { logNotice } from '../logError.ts';
 import { sanitizePgErrorMessage } from '../logError.ts';
 import { createSupabaseAdminClient } from '../supabaseConfig.ts';
-import { createSupabaseAnonClient } from '../supabaseConfig.ts';
-import { createSupabaseUserClient } from '../supabaseConfig.ts';
 import { getSupabaseRuntimeConfig } from '../supabaseConfig.ts';
-import { supabaseSessionStore } from '../supabaseSessionStore.ts';
 import { type DatabaseProvider, isProductionRuntime, UUID_REGEX } from './shared.ts';
 import type { DbConstructor } from './base.ts';
+import { parsePostgresConnectionString, type ParsedPgConfig } from './pgConfig.ts';
+import { withConnectionSessions } from './connectionSessions.ts';
 
-export interface ParsedPgConfig {
-  user: string;
-  password: string;
-  host: string;
-  port: number;
-  database: string;
-}
+export {
+  parsePostgresConnectionString,
+  type ParsedPgConfig,
+  type ParsedPgDiagnostic,
+} from './pgConfig.ts';
 
-export interface ParsedPgDiagnostic {
-  config: ParsedPgConfig | null;
-  reason: string | null;
-}
-
-export function parsePostgresConnectionString(rawUrl: string): ParsedPgDiagnostic {
-  let cleaned = rawUrl.trim();
-  if (/^(?:SUPABASE_DB_URL|DATABASE_URL|POSTGRES_URL)\s*=/i.test(cleaned)) {
-    cleaned = cleaned.replace(/^(?:SUPABASE_DB_URL|DATABASE_URL|POSTGRES_URL)\s*=/i, '').trim();
-  }
-  if (/^psql\s+/i.test(cleaned)) {
-    cleaned = cleaned.replace(/^psql\s+/i, '').trim();
-  }
-  cleaned = cleaned.replace(/^["']|["']$/g, '').trim();
-
-  if (!cleaned) {
-    return { config: null, reason: 'SUPABASE_DB_URL está vazia.' };
-  }
-
-  if (/^https?:\/\//i.test(cleaned)) {
-    return {
-      config: null,
-      reason:
-        'A variável SUPABASE_DB_URL está com uma URL https://. Use a Connection String PostgreSQL (postgresql://...) de Supabase → Connect → Session Pooler.',
-    };
-  }
-
-  const match = cleaned.match(/^postgres(?:ql)?:\/\/(.+)$/i);
-  const rest = match?.[1];
-  if (!rest) {
-    return {
-      config: null,
-      reason:
-        'A variável SUPABASE_DB_URL precisa começar com postgresql:// ou postgres://.',
-    };
-  }
-
-  const lastAtIdx = rest.lastIndexOf('@');
-  if (lastAtIdx === -1) {
-    return {
-      config: null,
-      reason:
-        'URI PostgreSQL incompleta (falta usuário, senha ou @host no formato postgresql://usuario:senha@host:5432/postgres).',
-    };
-  }
-
-  const userInfo = rest.slice(0, lastAtIdx);
-  const hostAndDb = rest.slice(lastAtIdx + 1);
-
-  const firstColon = userInfo.indexOf(':');
-  const rawUser = firstColon === -1 ? userInfo : userInfo.slice(0, firstColon);
-  const rawPass = firstColon === -1 ? '' : userInfo.slice(firstColon + 1);
-
-  const slashIdx = hostAndDb.indexOf('/');
-  const hostPort = slashIdx === -1 ? hostAndDb : hostAndDb.slice(0, slashIdx);
-  const dbAndQuery = slashIdx === -1 ? 'postgres' : hostAndDb.slice(slashIdx + 1);
-  const database = (dbAndQuery.split('?')[0] || 'postgres').trim();
-
-  const portColonIdx = hostPort.lastIndexOf(':');
-  const host = (portColonIdx === -1 ? hostPort : hostPort.slice(0, portColonIdx)).trim();
-  const port = portColonIdx === -1 ? 5432 : Number(hostPort.slice(portColonIdx + 1)) || 5432;
-
-  if (!host || (!host.includes('.') && host !== 'localhost')) {
-    return {
-      config: null,
-      reason:
-        'Host inválido ou placeholder na SUPABASE_DB_URL (copie a URI completa de Connect → Session Pooler no Supabase).',
-    };
-  }
-
-  const safeDecode = (val: string) => {
-    try {
-      return decodeURIComponent(val);
-    } catch {
-      return val;
-    }
-  };
-
-  const password = safeDecode(rawPass);
-  if (
-    password.includes('[YOUR-PASSWORD]') ||
-    password.includes('[SUA-SENHA]') ||
-    password.includes('<password>')
-  ) {
-    return {
-      config: null,
-      reason:
-        'A senha na SUPABASE_DB_URL ainda contém o texto de exemplo ([YOUR-PASSWORD]). Substitua pela senha real do banco no Supabase.',
-    };
-  }
-
-  return {
-    config: {
-      user: safeDecode(rawUser),
-      password,
-      host,
-      port,
-      database,
-    },
-    reason: null,
-  };
-}
-
-/** Conexão (Postgres/REST), diagnóstico, sessões Supabase em memória. */
-export function withConnection<TBase extends DbConstructor>(Base: TBase) {
+/** Conexão (Postgres/REST) e diagnóstico. */
+function withConnectionCore<TBase extends DbConstructor>(Base: TBase) {
   return class extends Base {
     async init(): Promise<void> {
       const cfg = getSupabaseRuntimeConfig();
@@ -386,71 +279,10 @@ export function withConnection<TBase extends DbConstructor>(Base: TBase) {
       if (this.isSupabaseAuthConfigured()) return 'supabase_auth_only';
       return 'isolated_local';
     }
-
-    // Sessão Supabase: memória é cache; o refresh token persiste
-    // cifrado (migração 005) e é renovado entre instâncias. Ver
-    // server/supabaseSessionStore.ts. Nenhum método lança por falha
-    // da persistência — o fallback é o comportamento anterior.
-    async setUserSupabaseSession(
-      userId: string,
-      accessToken: string,
-      refreshToken: string
-    ): Promise<void> {
-      await supabaseSessionStore.remember(userId, accessToken, refreshToken);
-    }
-
-    async persistUserSupabaseSession(userId: string): Promise<void> {
-      await supabaseSessionStore.persist(userId);
-    }
-
-    async clearUserSupabaseSession(userId: string): Promise<void> {
-      await supabaseSessionStore.clear(userId);
-    }
-
-    hasUserSupabaseSession(userId: string): boolean {
-      return supabaseSessionStore.has(userId);
-    }
-
-    async getUserSupabaseSession(
-      userId: string
-    ): Promise<{ accessToken: string; refreshToken: string } | null> {
-      return supabaseSessionStore.get(userId);
-    }
-
-    async getUserRlsClient(userId: string): Promise<SupabaseClient | null> {
-      const sess = await supabaseSessionStore.get(userId);
-      if (!sess) return null;
-      return createSupabaseUserClient(sess.accessToken);
-    }
-
-    async checkSupabaseTablesReady(userId?: string): Promise<boolean> {
-      if (this.isPostgresActive()) return true;
-      const client =
-        this.supabaseAdmin ??
-        (userId ? await this.getUserRlsClient(userId) : null) ??
-        createSupabaseAnonClient();
-      if (!client) return false;
-      try {
-        const { error } = await client.from('lumen_users').select('id').limit(1);
-        // 42P01 / PGRST205 means table not found in schema cache
-        if (!error) return true;
-        const msg = error.message?.toLowerCase() ?? '';
-        if (
-          msg.includes('could not find the table') ||
-          msg.includes('does not exist') ||
-          msg.includes('relation')
-        ) {
-          return false;
-        }
-        // If RLS blocks anon select (401/403/permission denied), table actually EXISTS!
-        return (
-          msg.includes('permission denied') ||
-          msg.includes('row-level security') ||
-          msg.includes('jwt')
-        );
-      } catch {
-        return false;
-      }
-    }
   };
+}
+
+/** Conexão, diagnóstico e sessões Supabase (composto). */
+export function withConnection<TBase extends DbConstructor>(Base: TBase) {
+  return withConnectionSessions(withConnectionCore(Base));
 }
