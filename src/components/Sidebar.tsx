@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   ChevronRight,
   CreditCard,
@@ -16,6 +16,8 @@ import {
 import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ModalPortal } from './ModalPortal';
+import { useModalA11y } from './useModalA11y';
 
 interface SidebarProps {
   user: AuthUser;
@@ -48,19 +50,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseMobile();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [mobileOpen, onCloseMobile]);
+  // Drawer mobile é um modal de verdade: foco preso, Esc fecha só
+  // ele, fundo inerte/travado e foco volta ao botão do topo — o
+  // mesmo comportamento dos demais modais (useModalA11y).
+  const drawerRef = useModalA11y<HTMLElement>(mobileOpen, onCloseMobile);
 
   const initials = user.name
     .split(' ')
@@ -208,16 +201,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menu de navegação">
-          <div
-            className="fixed inset-0 bg-scrim-65 backdrop-blur-xs"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 w-72 max-w-[82vw] h-full">
-            {navContent}
-          </aside>
-        </div>
+        <ModalPortal>
+          <div className="lumen-modal-backdrop fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menu de navegação">
+            <div
+              className="fixed inset-0 bg-scrim-65 backdrop-blur-xs"
+              onClick={onCloseMobile}
+              aria-hidden="true"
+            />
+            <aside ref={drawerRef} className="relative z-10 w-72 max-w-[82vw] h-full">
+              {navContent}
+            </aside>
+          </div>
+        </ModalPortal>
       )}
     </>
   );

@@ -92,7 +92,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               onClose();
               void action();
             }}
-            className="flex-1 min-h-[44px] rounded-full bg-danger hover:bg-danger-bright px-4 py-2.5 text-sm font-bold text-on-solid transition-colors cursor-pointer"
+            className="flex-1 min-h-[44px] rounded-full bg-danger hover:bg-danger-strong px-4 py-2.5 text-sm font-bold text-on-solid transition-colors cursor-pointer"
           >
             {request.confirmLabel}
           </button>

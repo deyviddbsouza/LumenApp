@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   ArrowLeftRight,
   Briefcase,
@@ -95,11 +96,12 @@ export const categoryIcon = (
 /**
  * Cor da categoria (fonte única: getCategoryColor) para o círculo do
  * ícone — mesma cor da fatia no gráfico, na lista, no planejamento e
- * nos seletores. Fundo é a própria cor bem diluída.
+ * nos seletores. Vai como variável CSS: a classe .lumen-cat-icon
+ * (index.css) dilui o fundo e clareia a cor no tema escuro.
  */
 export const categoryColorStyle = (
   category: string
-): { color: string; backgroundColor: string } => {
-  const color = getCategoryColor(category);
-  return { color, backgroundColor: `${color}1A` };
-};
+): React.CSSProperties =>
+  ({
+    '--lumen-cat': getCategoryColor(category),
+  }) as React.CSSProperties;

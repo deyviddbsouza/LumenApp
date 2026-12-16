@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 
 /**
  * Modal accessibility + mobile keyboard behavior without a library:
- * - Escape closes only the topmost modal; Tab is trapped inside;
+ * - Escape closes only the topmost modal; Tab is trapped inside
+ *   (including when focus starts on the card or escapes to <body>);
+ * - the background is inert + aria-hidden while any modal is open,
+ *   so keyboard and screen readers cannot reach behind the sheet;
  * - background scroll is locked (body position:fixed, restored after)
  *   so iOS cannot pan the page behind the sheet;
  * - the backdrop is anchored to the *visual* viewport
@@ -27,8 +30,42 @@ let openModalCount = 0;
 const modalStack: symbol[] = [];
 let savedScrollY = 0;
 let previousBodyStyles: Record<string, string> = {};
+let inertedBackground: Array<{ el: HTMLElement; ariaHidden: string | null }> =
+  [];
 
-function lockBodyScroll() {
+/**
+ * Fundo inerte: tudo que é filho direto do <body> e não é um backdrop
+ * de modal (o app em #root, principalmente) sai da ordem de Tab e da
+ * árvore de acessibilidade enquanto houver modal aberto. Só o
+ * primeiro modal aplica e só o último remove (folhas empilhadas).
+ */
+function inertBackground(backdrop: HTMLElement | null) {
+  if (!backdrop || backdrop.parentElement !== document.body) return;
+  for (const child of Array.from(document.body.children)) {
+    if (!(child instanceof HTMLElement)) continue;
+    if (child === backdrop) continue;
+    if (child.classList.contains('lumen-modal-backdrop')) continue;
+    inertedBackground.push({
+      el: child,
+      ariaHidden: child.getAttribute('aria-hidden'),
+    });
+    child.inert = true;
+    child.setAttribute('inert', '');
+    child.setAttribute('aria-hidden', 'true');
+  }
+}
+
+function restoreBackground() {
+  for (const { el, ariaHidden } of inertedBackground) {
+    el.inert = false;
+    el.removeAttribute('inert');
+    if (ariaHidden === null) el.removeAttribute('aria-hidden');
+    else el.setAttribute('aria-hidden', ariaHidden);
+  }
+  inertedBackground = [];
+}
+
+function lockBodyScroll(backdrop: HTMLElement | null) {
   if (openModalCount === 0) {
     savedScrollY = window.scrollY;
     const body = document.body;
@@ -48,6 +85,7 @@ function lockBodyScroll() {
     body.style.left = '0';
     body.style.right = '0';
     body.style.width = '100%';
+    inertBackground(backdrop);
   }
   openModalCount += 1;
 }
@@ -62,6 +100,7 @@ function unlockBodyScroll() {
     body.style.left = previousBodyStyles.left ?? '';
     body.style.right = previousBodyStyles.right ?? '';
     body.style.width = previousBodyStyles.width ?? '';
+    restoreBackground();
     window.scrollTo(0, savedScrollY);
   }
 }
@@ -86,10 +125,10 @@ export function useModalA11y<T extends HTMLElement>(
 
     const modalId = Symbol('modal');
     modalStack.push(modalId);
-    lockBodyScroll();
 
     const container = containerRef.current;
     const backdrop = container?.parentElement ?? null;
+    lockBodyScroll(backdrop);
 
     // --- Keep the focused field visible inside the scroll area ---
     // Header/footer are in flow (flex column), so the scroll area's own
@@ -179,6 +218,20 @@ export function useModalA11y<T extends HTMLElement>(
       }
     }
 
+    const getFocusables = () =>
+      containerRef.current
+        ? Array.from(
+            containerRef.current.querySelectorAll<HTMLElement>(
+              FOCUSABLE_SELECTOR
+            )
+          ).filter(
+            (el) =>
+              el.getAttribute('aria-hidden') !== 'true' &&
+              (typeof el.checkVisibility !== 'function' ||
+                el.checkVisibility())
+          )
+        : [];
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (modalStack[modalStack.length - 1] !== modalId) return;
       if (event.key === 'Escape') {
@@ -187,24 +240,51 @@ export function useModalA11y<T extends HTMLElement>(
         return;
       }
       if (event.key !== 'Tab' || !containerRef.current) return;
-      const focusables = Array.from(
-        containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-      if (focusables.length === 0) return;
+      const focusables = getFocusables();
       const firstEl = focusables[0];
       const lastEl = focusables[focusables.length - 1];
-      if (!firstEl || !lastEl) return;
-      if (event.shiftKey && document.activeElement === firstEl) {
+      if (!firstEl || !lastEl) {
+        event.preventDefault();
+        containerRef.current.focus({ preventScroll: true });
+        return;
+      }
+      const active = document.activeElement;
+      const inside =
+        active instanceof HTMLElement &&
+        containerRef.current.contains(active) &&
+        active !== containerRef.current;
+      // Foco no card (toque), no <body> (clique no backdrop) ou fora
+      // do modal: Tab/Shift+Tab entra pelo extremo certo em vez de
+      // vazar para a página atrás da folha.
+      if (!inside) {
+        event.preventDefault();
+        (event.shiftKey ? lastEl : firstEl).focus();
+      } else if (event.shiftKey && active === firstEl) {
         event.preventDefault();
         lastEl.focus();
-      } else if (!event.shiftKey && document.activeElement === lastEl) {
+      } else if (!event.shiftKey && active === lastEl) {
         event.preventDefault();
         firstEl.focus();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
+
+    // Foco programático/clique que escape do modal do topo volta pra
+    // dentro (o fundo inerte já bloqueia Tab e clique na prática).
+    const handleFocusGuard = (event: FocusEvent) => {
+      if (modalStack[modalStack.length - 1] !== modalId) return;
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (containerRef.current?.contains(target)) return;
+      const focusables = getFocusables();
+      (focusables[0] ?? containerRef.current)?.focus({
+        preventScroll: true,
+      });
+    };
+    document.addEventListener('focusin', handleFocusGuard);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('focusin', handleFocusGuard);
       container?.removeEventListener('focusin', handleFocusIn);
       focusTimers.forEach((t) => window.clearTimeout(t));
       vv?.removeEventListener('resize', syncVisualViewport);
@@ -217,7 +297,14 @@ export function useModalA11y<T extends HTMLElement>(
       const idx = modalStack.indexOf(modalId);
       if (idx >= 0) modalStack.splice(idx, 1);
       unlockBodyScroll();
-      previouslyFocused?.focus({ preventScroll: true });
+      // O gatilho pode ter sumido (ex.: item excluído): só devolve o
+      // foco se ele ainda existir e estiver habilitado.
+      if (
+        previouslyFocused?.isConnected &&
+        !previouslyFocused.hasAttribute('disabled')
+      ) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 

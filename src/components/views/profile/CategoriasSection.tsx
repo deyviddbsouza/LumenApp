@@ -198,7 +198,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                 const Icon = categoryIcon(category.name, state.categories);
                 return (
                   <li key={category.id} className="flex items-center gap-3 py-2.5">
-                    <span className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(category.name)}>
+                    <span className="lumen-cat-icon h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(category.name)}>
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -239,7 +239,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
               const Icon = categoryIcon(name, state.categories);
               return (
                 <li key={name} className="flex items-center gap-3 py-2.5">
-                  <span className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(name)}>
+                  <span className="lumen-cat-icon h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(name)}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">

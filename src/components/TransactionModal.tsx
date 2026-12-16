@@ -409,7 +409,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   className="flex min-h-[48px] w-full items-center gap-3 rounded-card border border-border bg-surface-subtle px-4 py-3 text-left text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle-hover focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft cursor-pointer"
                 >
                   <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                    className="lumen-cat-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
                     style={categoryColorStyle(category)}
                   >
                     <SelectedCategoryIcon className="h-5 w-5" aria-hidden="true" />

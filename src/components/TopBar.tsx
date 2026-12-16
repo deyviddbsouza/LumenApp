@@ -54,6 +54,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenMobileMenu}
+          aria-haspopup="dialog"
           aria-label="Abrir menu de navegação"
           className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center -ml-1.5 rounded-chip text-ink hover:bg-surface-muted-hover cursor-pointer shrink-0"
         >

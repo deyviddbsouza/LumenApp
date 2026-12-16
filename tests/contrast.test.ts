@@ -55,7 +55,23 @@ describe('contraste — texto ≥ 4,5:1 nos dois temas', () => {
     ['dashboard Estourou rose-700/branco', '#BE123C', '#FFFFFF'],
     ['toast branco/slate-900', '#FFFFFF', '#0F172A'],
     ['toast Desfazer slate-950/amber-400', '#020617', '#FBBF24'],
-    ['tema subtítulo #64748B/amber-50', '#64748B', '#FFFBEB'],
+    ['tema subtítulo ink-faint/amber-50', '#5F7186', '#FFFBEB'],
+    // texto cinza sobre os fundos reais (ink-faint escurecido)
+    ['ink-faint #5F7186/off-white', '#5F7186', '#F7F7F4'],
+    ['ink-faint #5F7186/surface-muted', '#5F7186', '#F1F5F9'],
+    ['ink-muted #475569/off-white', '#475569', '#F7F7F4'],
+    // tokens *-text-strong/-bright como texto pequeno (um tom abaixo)
+    ['accent-text-strong amber-700/branco', '#B45309', '#FFFFFF'],
+    ['accent-text-strong amber-700/accent-tint', '#B45309', '#FFFBEB'],
+    ['income/success-text-bright emerald-700/branco', '#047857', '#FFFFFF'],
+    ['expense/danger-text-bright rose-700/off-white', '#BE123C', '#F7F7F4'],
+    ['botão perigo branco/rose-600', '#FFFFFF', '#E11D48'],
+    ['botão perigo hover branco/rose-700', '#FFFFFF', '#BE123C'],
+    // banner de sync (danger-text sobre danger-tint)
+    ['banner sync rose-700/rose-50', '#BE123C', '#FFF1F2'],
+    // tooltip do donut (ink/ink-muted sobre surface)
+    ['tooltip ink/surface', '#0F172A', '#F7F7F4'],
+    ['tooltip ink-muted/surface', '#475569', '#F7F7F4'],
     // escuro (cores remapeadas em html.dark)
     ['Atenção #FB923C/card', '#FB923C', CARD_DARK],
     ['selo Atrasado #FB7185/tint rose', '#FB7185', rose50Dark],
@@ -67,6 +83,12 @@ describe('contraste — texto ≥ 4,5:1 nos dois temas', () => {
     ['banner sem orçamento #FB923C/tint', '#FB923C', orange50Dark],
     ['toast branco/#334155', '#FFFFFF', '#334155'],
     ['tema subtítulo #94A3B8/tint âmbar', '#94A3B8', amber50Dark],
+    ['ink-faint escuro #94A3B8/card', '#94A3B8', CARD_DARK],
+    ['ink-faint escuro #94A3B8/surface-muted escuro', '#94A3B8', '#232F45'],
+    ['placeholder escuro #7D8EA6/surface-subtle escuro', '#7D8EA6', '#1B2436'],
+    ['banner sync escuro #FB7185/tint rose', '#FB7185', rose50Dark],
+    ['tooltip escuro ink/surface', '#F1F5F9', '#0C1017'],
+    ['tooltip escuro ink-muted/surface', '#A9B8CC', '#0C1017'],
   ];
   for (const [name, fg, bg] of textPairs) {
     test(name, () => expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5));
@@ -133,5 +155,35 @@ describe('contraste — mecanismos presentes no código', () => {
   test('segmentado selecionado com anel nos dois temas', () => {
     expect(transactions).toContain('ring-1 ring-inset ring-ink-faint');
     expect(css).toContain('--color-ink-faint: #94A3B8;');
+  });
+});
+
+describe('contraste — ícones de categoria ≥ 3:1 nos dois temas', () => {
+  // Mesmas cores de CATEGORY_COLORS + paleta personalizada
+  // (src/utils/formatters.ts). Claro: cor sobre ela mesma a 10%
+  // sobre branco. Escuro: cor clareada com 50% de branco
+  // (.lumen-cat-icon em index.css; mistura sRGB aqui aproxima o
+  // color-mix em oklab) sobre ela mesma a 22% sobre o card escuro.
+  const categoryColors = [
+    '#059669', '#0F172A', '#0284C7', '#E11D48', '#7C3AED', '#C2410C',
+    '#6366F1', '#B45309', '#475569', '#0D9488', '#334155', '#15803D',
+    '#78716C', '#0F766E',
+    '#BE123C', '#1D4ED8', '#A21CAF', '#0369A1', '#4D7C0F',
+  ];
+  for (const color of categoryColors) {
+    test(`categoria ${color}`, () => {
+      expect(ratio(color, composite(color, 0.1, '#FFFFFF'))).toBeGreaterThanOrEqual(3);
+      const lightened = composite('#FFFFFF', 0.5, color);
+      expect(
+        ratio(lightened, composite(color, 0.22, CARD_DARK))
+      ).toBeGreaterThanOrEqual(3);
+    });
+  }
+  test('mecanismo de clareamento no escuro presente no CSS', () => {
+    const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+    expect(css).toContain('.lumen-cat-icon');
+    expect(css).toContain('html.dark .lumen-cat-icon');
+    expect(css).toContain('color-mix(in oklab, var(--lumen-cat) 50%, white)');
+    expect(css).toContain('--color-ink-faint: #5F7186;');
   });
 });

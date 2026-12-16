@@ -514,7 +514,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               return (
                 <div key={sub.id} className="group space-y-2.5">
                   <div className="flex items-center gap-3">
-                    <span className="h-11 w-11 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(sub.category)}>
+                    <span className="lumen-cat-icon h-11 w-11 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(sub.category)}>
                       <SubIcon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">

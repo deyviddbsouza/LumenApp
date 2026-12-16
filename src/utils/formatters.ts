@@ -48,19 +48,19 @@ export const CATEGORY_COLORS: Record<string, string> = {
   Transporte: '#0284C7',
   Saúde: '#E11D48',
   Educação: '#7C3AED',
-  Lazer: '#D97706',
+  Lazer: '#C2410C', /* orange-700: ícone ≥3:1 (amber-600 dava 2,86:1) */
   Assinaturas: '#6366F1',
   Compras: '#B45309',
   Equipamentos: '#475569',
   Serviços: '#0D9488',
   'Cartão de Crédito': '#334155',
-  Salário: '#16A34A',
+  Salário: '#15803D', /* green-700: ícone ≥3:1 (green-600 dava 2,95:1) */
   Freelance: '#0284C7',
   Investimentos: '#B45309',
   Outros: '#78716C',
   Vendas: '#15803D',
   Reembolso: '#0F766E',
-  Receitas: '#16A34A',
+  Receitas: '#15803D',
   Transferência: '#7C3AED',
 };
 

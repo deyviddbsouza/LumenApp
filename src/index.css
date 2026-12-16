@@ -89,10 +89,10 @@
   --color-ink-secondary-hover: oklch(37.2% 0.044 257.287); /* slate-700 */
   --color-ink-muted: #475569;
   --color-ink-muted-soft: oklch(44.6% 0.043 257.281); /* slate-600 */
-  --color-ink-faint: #64748B;
-  --color-ink-faint-soft: oklch(55.4% 0.046 257.417); /* slate-500 */
-  --color-ink-placeholder: #64748B;
-  --color-ink-placeholder-soft: oklch(55.4% 0.046 257.417); /* slate-500 */
+  --color-ink-faint: #5F7186; /* slate-500 escurecido: ≥4,5:1 sobre surface/muted */
+  --color-ink-faint-soft: #5F7186; /* idem ink-faint */
+  --color-ink-placeholder: #5F7186;
+  --color-ink-placeholder-soft: #5F7186;
   --color-ink-disabled: #64748B;
   --color-ink-inverse: #F8FAFC;
   --color-ink-on-dark: oklch(86.9% 0.022 252.894); /* slate-300 */
@@ -139,7 +139,7 @@
   --color-accent-text-hover: #B45309;
   --color-accent-text-hover-soft: oklch(55.5% 0.163 48.998); /* amber-700 */
   --color-accent-text-bright: oklch(76.9% 0.188 70.08); /* amber-500 */
-  --color-accent-text-strong: oklch(66.6% 0.179 58.318); /* amber-600 */
+  --color-accent-text-strong: oklch(55.5% 0.163 48.998); /* amber-700: texto ≥4,5:1 (amber-600 dava 3,19:1) */
   --color-accent-text-deep: #92400E; /* amber-800 */
   --color-accent-text-deep-hover: oklch(47.3% 0.137 46.201); /* amber-800 */
   --color-accent-border: oklch(55.5% 0.163 48.998); /* amber-700 */
@@ -159,7 +159,7 @@
   --color-expense-tint-soft: color-mix(in oklab, oklch(96.9% 0.015 12.422) 40%, transparent);
   --color-expense-tint-strong: oklch(94.1% 0.03 12.58); /* rose-100 */
   --color-expense-text: oklch(51.4% 0.222 16.935); /* rose-700 */
-  --color-expense-text-bright: oklch(58.6% 0.253 17.585); /* rose-600 */
+  --color-expense-text-bright: oklch(51.4% 0.222 16.935); /* rose-700: texto ≥4,5:1 (rose-600 dava 4,38:1 no off-white) */
   --color-expense-text-strong: oklch(45.5% 0.188 13.697); /* rose-800 */
   --color-expense-text-deep: oklch(41% 0.159 10.272); /* rose-900 */
   --color-expense-text-hover: oklch(51.4% 0.222 16.935); /* rose-700 */
@@ -177,7 +177,7 @@
   --color-income-tint-hover: oklch(97.9% 0.021 166.113); /* emerald-50 */
   --color-income-tint-strong-hover: oklch(95% 0.052 163.051); /* emerald-100 */
   --color-income-text: oklch(50.8% 0.118 165.612); /* emerald-700 */
-  --color-income-text-bright: oklch(59.6% 0.145 163.225); /* emerald-600 */
+  --color-income-text-bright: oklch(50.8% 0.118 165.612); /* emerald-700: texto ≥4,5:1 (emerald-600 dava 3,77:1) */
   --color-income-text-strong: oklch(43.2% 0.095 166.913); /* emerald-800 */
   --color-income-border: oklch(90.5% 0.093 164.15); /* emerald-200 */
 
@@ -759,4 +759,18 @@ html.dark svg [stroke="#F8FAFC"] { stroke: #161d2b; }
    composta atinge ≥ 3,9:1, incl. rose-600 que sozinho dá 2,51:1). */
 html.dark .lumen-progress-bar {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* Ícone de categoria: mesma cor da fatia do gráfico (variável
+   --lumen-cat via categoryColorStyle) sobre ela mesma diluída. No
+   tema escuro a cor é clareada — tons escuros (Moradia #0F172A,
+   Cartão #334155) sumiam sobre o card escuro (1,05–1,56:1); com
+   50% de branco todas as cores da paleta passam de 3:1. */
+.lumen-cat-icon {
+  color: var(--lumen-cat);
+  background-color: color-mix(in oklab, var(--lumen-cat) 10%, transparent);
+}
+html.dark .lumen-cat-icon {
+  color: color-mix(in oklab, var(--lumen-cat) 50%, white);
+  background-color: color-mix(in oklab, var(--lumen-cat) 22%, transparent);
 }

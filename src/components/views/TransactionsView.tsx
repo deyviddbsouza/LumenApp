@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -88,6 +88,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [importOpen, setImportOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(TRANSACTIONS_PAGE_SIZE);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   // Paginação volta ao início quando o recorte muda.
   useEffect(() => {
@@ -95,15 +97,47 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     setOpenMenuId(null);
   }, [query, filterMode, categoryFilter, accountFilter, allMonths, selectedMonth]);
 
-  // Menu "⋯" fecha com Escape (clique fora fecha pelo backdrop).
+  // Menu "⋯" (padrão menu do APG): abrir leva o foco ao primeiro
+  // item, setas/Home/End navegam, Escape/Tab fecham devolvendo o
+  // foco ao botão "⋯" da linha; clique fora fecha pelo backdrop.
   useEffect(() => {
     if (!openMenuId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenuId(null);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    menuRef.current
+      ?.querySelector<HTMLElement>('[role="menuitem"]')
+      ?.focus();
   }, [openMenuId]);
+
+  const closeRowMenu = (txId: string, returnFocus = true) => {
+    setOpenMenuId(null);
+    if (returnFocus) menuTriggerRefs.current.get(txId)?.focus();
+  };
+
+  const handleRowMenuKeyDown = (
+    event: React.KeyboardEvent,
+    txId: string
+  ) => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ??
+        []
+    );
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault();
+      closeRowMenu(txId);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      items[(index + 1) % items.length]?.focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(index - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  };
 
   // Pedido externo de filtro: vencidos abre em Pendentes vendo todos os
   // meses (senão um vencido de mês passado ficaria escondido); receitas/
@@ -282,26 +316,38 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       <div className="relative shrink-0 self-center">
         <button
           type="button"
+          ref={(el) => {
+            if (el) menuTriggerRefs.current.set(tx.id, el);
+            else menuTriggerRefs.current.delete(tx.id);
+          }}
           aria-haspopup="menu"
           aria-expanded={open}
+          aria-controls={open ? `tx-menu-${tx.id}` : undefined}
           aria-label={`Mais ações para ${tx.title}`}
-          onClick={() => setOpenMenuId(open ? null : tx.id)}
+          onClick={() => (open ? closeRowMenu(tx.id) : setOpenMenuId(tx.id))}
+          onKeyDown={(event) => {
+            if (!open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+              event.preventDefault();
+              setOpenMenuId(tx.id);
+            }
+          }}
           className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:text-ink-hover hover:bg-surface-muted-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
         >
           <MoreVertical className="h-5 w-5" aria-hidden="true" />
         </button>
         {open && (
           <>
-            <button
-              type="button"
+            <div
               aria-hidden="true"
-              tabIndex={-1}
-              onClick={() => setOpenMenuId(null)}
+              onClick={() => closeRowMenu(tx.id, false)}
               className="fixed inset-0 z-10 cursor-default"
             />
             <div
+              ref={menuRef}
+              id={`tx-menu-${tx.id}`}
               role="menu"
               aria-label={`Ações para ${tx.title}`}
+              onKeyDown={(event) => handleRowMenuKeyDown(event, tx.id)}
               className={`absolute right-0 z-20 w-56 overflow-hidden rounded-card border border-border bg-card py-1.5 shadow-raised shadow-elevation/10 ${
                 openUp ? 'bottom-full mb-1' : 'top-full mt-1'
               }`}
@@ -694,7 +740,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     >
                       <div className="flex items-start gap-3">
                         <span
-                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          className="lumen-cat-icon mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
                           style={categoryColorStyle(tx.category)}
                           aria-hidden="true"
                         >

@@ -102,8 +102,40 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                 Nenhuma categoria encontrada para “{query.trim()}”.
               </p>
             ) : (
-              <ul role="listbox" aria-label="Categorias" className="space-y-1">
-                {visible.map((cat) => {
+              <ul
+                role="listbox"
+                aria-label="Categorias"
+                className="space-y-1"
+                onKeyDown={(event) => {
+                  // Listbox (APG): um único Tab stop, setas/Home/End
+                  // movem entre as opções.
+                  const options = Array.from(
+                    event.currentTarget.querySelectorAll<HTMLElement>(
+                      '[role="option"]'
+                    )
+                  );
+                  const index = options.indexOf(
+                    document.activeElement as HTMLElement
+                  );
+                  if (index < 0) return;
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    options[(index + 1) % options.length]?.focus();
+                  } else if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    options[
+                      (index - 1 + options.length) % options.length
+                    ]?.focus();
+                  } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    options[0]?.focus();
+                  } else if (event.key === 'End') {
+                    event.preventDefault();
+                    options[options.length - 1]?.focus();
+                  }
+                }}
+              >
+                {visible.map((cat, index) => {
                   const CatIcon = categoryIcon(cat, customCategories);
                   const isSelected = cat === selected;
                   return (
@@ -112,6 +144,12 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                         type="button"
                         role="option"
                         aria-selected={isSelected}
+                        tabIndex={
+                          isSelected ||
+                          (index === 0 && !visible.includes(selected))
+                            ? 0
+                            : -1
+                        }
                         onClick={() => {
                           onSelect(cat);
                           onClose();
@@ -123,7 +161,7 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                         }`}
                       >
                         <span
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                          className="lumen-cat-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
                           style={categoryColorStyle(cat)}
                         >
                           <CatIcon className="h-5 w-5" aria-hidden="true" />
@@ -133,7 +171,7 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                         </span>
                         {isSelected && (
                           <Check
-                            className="h-5 w-5 shrink-0 text-accent-text-bright"
+                            className="h-5 w-5 shrink-0 text-accent-text"
                             aria-hidden="true"
                           />
                         )}
