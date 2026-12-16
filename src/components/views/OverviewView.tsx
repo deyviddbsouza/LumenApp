@@ -225,7 +225,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
           <div className="mt-3 text-center">
             <p className="text-sm text-ink-muted">Saldo atual em contas</p>
-            <p className="mt-1 font-numbers text-[clamp(1.75rem,9vw,2.25rem)] sm:text-5xl font-bold tracking-tight text-ink whitespace-nowrap">
+            <p className="mt-1 font-numbers text-[clamp(1.75rem,9vw,2.25rem)] sm:text-5xl lg:text-4xl xl:text-5xl font-bold tracking-tight text-ink whitespace-nowrap">
               <span className="sr-only">{mask(formatBRL(totalBalanceCents))}</span>
               <span aria-hidden="true">
                 {mask(formatBRL(animatedBalanceCents))}
@@ -257,7 +257,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
                 <span className="text-xs text-ink-muted">Receitas</span>
               </span>
-              <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-income-text whitespace-nowrap">
+              <span className="block max-w-full font-numbers text-sm sm:text-lg lg:text-base xl:text-lg font-bold text-income-text whitespace-nowrap">
                 {mask(formatBRL(monthIncomeCents, true))}
               </span>
             </button>
@@ -272,7 +272,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
                 <span className="text-xs text-ink-muted">Despesas</span>
               </span>
-              <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-expense-text whitespace-nowrap">
+              <span className="block max-w-full font-numbers text-sm sm:text-lg lg:text-base xl:text-lg font-bold text-expense-text whitespace-nowrap">
                 {mask(formatBRL(-monthExpenseCents))}
               </span>
             </button>
@@ -309,7 +309,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <X className="h-4 w-4" aria-hidden="true" />
             </IconButton>
 
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4 pr-7">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 sm:gap-4 pr-7">
               <div>
                 <h3 className="font-display text-sm sm:text-base font-bold text-ink">
                   Comece cadastrando sua primeira conta ou cartão
@@ -595,7 +595,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <Button size="md"
                   type="button"
                   onClick={() => onOpenNewTransaction('expense')}
-                  className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex"
+                  className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0"
                 >
                   Novo lançamento
                 </Button>
@@ -633,12 +633,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   const max = Math.max(monthIncomeCents, monthExpenseCents, 1);
                   return (
                     <div key={row.label}>
-                      <div className="flex items-center justify-between gap-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-sm">
                         <span className="font-semibold text-ink">
                           {row.label}
                         </span>
                         <span
-                          className={`font-numbers font-bold ${row.text}`}
+                          className={`font-numbers font-bold whitespace-nowrap shrink-0 ${row.text}`}
                         >
                           {mask(formatBRL(row.signedCents, true))}
                         </span>
@@ -663,12 +663,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </div>
                   );
                 })}
-                <div className="pt-4 border-t border-border-subtle flex items-center justify-between">
+                <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span className="text-sm font-semibold text-ink">
                     Resultado do mês
                   </span>
                   <span
-                    className={`font-numbers text-xl font-bold ${
+                    className={`font-numbers text-xl font-bold whitespace-nowrap shrink-0 ${
                       monthNetCents >= 0 ? 'text-income-text' : 'text-expense-text'
                     }`}
                   >
@@ -755,7 +755,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               size="md"
               type="button"
               onClick={onOpenNewCard}
-              className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex"
+              className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0"
             >
               Adicionar cartão
             </Button>

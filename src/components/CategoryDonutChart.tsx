@@ -99,7 +99,11 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 sm:gap-6 my-auto">
+        <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-5 sm:gap-6 my-auto w-full min-w-0">
+          {/* Lado a lado só no tablet (card em largura cheia). No lg+ o
+              card vive na coluna lateral de 320-400px: rosca em cima,
+              legenda em largura total embaixo, senão nome, % e valor
+              se sobrepõem (regressão vista em foto no desktop). */}
           {/* Dados do gráfico para leitor de tela (o SVG é decorativo) */}
           <table className="sr-only">
             <caption>
@@ -194,7 +198,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
           {selectedSlice && (
             <div
               role="status"
-              className="flex items-center gap-2.5 rounded-card border border-border bg-surface px-3.5 py-2.5 shadow-float"
+              className="flex w-full min-w-0 flex-wrap items-center gap-2.5 rounded-card border border-border bg-surface px-3.5 py-2.5 shadow-float"
             >
               <span
                 className="h-3 w-3 shrink-0 rounded-full"
@@ -204,7 +208,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
               <span className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">
                 {selectedSlice.category}
               </span>
-              <span className="font-numbers shrink-0 text-sm font-bold text-ink">
+              <span className="font-numbers shrink-0 whitespace-nowrap text-sm font-bold text-ink">
                 {privacyHidden ? '••••' : formatBRL(selectedSlice.amountCents)}
                 <span className="ml-1.5 text-xs font-semibold text-ink-muted">
                   {Math.round(selectedSlice.ratio * 100)}%
@@ -213,14 +217,14 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
               <Button variant="solid"
                 type="button"
                 onClick={() => onSelectCategory?.(selectedSlice.category)}
-                className="shrink-0"
+                className="shrink-0 basis-full sm:basis-auto lg:basis-full"
               >
                 Ver lançamentos
               </Button>
             </div>
           )}
 
-          <div className="w-full flex-1 space-y-1.5 max-h-52 overflow-y-auto pr-1">
+          <div className="w-full min-w-0 flex-1 space-y-1.5 max-h-52 overflow-y-auto pr-1">
             {slices.map((slice) => (
               <button
                 key={slice.category}
@@ -231,18 +235,18 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 onBlur={() => setHoveredCat(null)}
                 onClick={() => onSelectCategory?.(slice.category)}
                 aria-label={`${slice.category}: ${privacyHidden ? 'valor oculto' : formatBRL(slice.amountCents)}, ${Math.round(slice.ratio * 100)}% do total. Ver lançamentos`}
-                className="lumen-press w-full min-h-[44px] flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-chip hover:bg-surface-subtle-hover transition-colors cursor-pointer text-left"
+                className="lumen-press w-full min-h-[44px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 text-xs py-1.5 px-2 rounded-chip hover:bg-surface-subtle-hover transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <span
                     className="h-2.5 w-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: slice.color }}
                   />
-                  <span className="text-ink-strong font-medium break-words">
+                  <span className="min-w-0 text-ink-strong font-medium break-words">
                     {slice.category}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0 font-numbers">
+                <div className="flex items-center gap-2 shrink-0 whitespace-nowrap font-numbers">
                   <span className="text-ink-faint">
                     {Math.round(slice.ratio * 100)}%
                   </span>

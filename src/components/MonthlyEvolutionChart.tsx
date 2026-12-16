@@ -316,7 +316,7 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
                   />
                   Receitas
                 </dt>
-                <dd className="font-numbers font-bold text-income-text">
+                <dd className="font-numbers font-bold text-income-text whitespace-nowrap shrink-0">
                   {mask(signedIncome(activePoint.incomeCents))}
                 </dd>
               </div>
@@ -328,14 +328,14 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
                   />
                   Despesas
                 </dt>
-                <dd className="font-numbers font-bold text-expense-text">
+                <dd className="font-numbers font-bold text-expense-text whitespace-nowrap shrink-0">
                   {mask(signedExpense(activePoint.expenseCents))}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-border-subtle pt-1.5">
                 <dt className="font-semibold text-ink">Resultado</dt>
                 <dd
-                  className={`font-numbers font-bold ${
+                  className={`font-numbers font-bold whitespace-nowrap shrink-0 ${
                     activePoint.netCents >= 0
                       ? 'text-income-text'
                       : 'text-expense-text'

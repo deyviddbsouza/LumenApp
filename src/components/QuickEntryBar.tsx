@@ -52,7 +52,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   return (
     <div className={`lumen-card rounded-control border border-border bg-card p-3.5 sm:p-4 shadow-2xs focus-within:border-accent-border focus-within:ring-2 focus-within:ring-accent-ring-soft ${className ?? ''}`}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center lg:flex-col lg:items-stretch xl:flex-row xl:items-center gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-chip bg-ink-overlay-10 text-ink">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -75,7 +75,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             <Button variant="solid"
               type="button"
               onClick={onRequireAccount}
-              className="w-full sm:w-auto shrink-0"
+              className="w-full sm:w-auto lg:w-full xl:w-auto shrink-0"
             >
               Criar primeira conta
             </Button>
@@ -83,7 +83,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             <Button variant="solid"
               type="submit"
               disabled={!parsed || Boolean(parsed.warning)}
-              className="w-full sm:w-auto disabled:bg-surface-muted disabled:text-ink-disabled shrink-0"
+              className="w-full sm:w-auto lg:w-full xl:w-auto disabled:bg-surface-muted disabled:text-ink-disabled shrink-0"
             >
               <span>Lançar</span>
               <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -103,7 +103,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
         )}
         {parsed && hasAccount && (
           <div aria-live="polite" className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pt-2 border-t border-border-subtle text-xs">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-muted">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-muted">
               <span
                 className={`font-semibold ${
                   parsed.type === 'income' ? 'text-income-text' : 'text-expense-text'
@@ -148,7 +148,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                 </>
               )}
             </div>
-            <span className="font-numbers font-semibold text-ink">
+            <span className="font-numbers font-semibold text-ink whitespace-nowrap shrink-0">
               {formatBRL(
                 parsed.type === 'income'
                   ? parsed.amountCents

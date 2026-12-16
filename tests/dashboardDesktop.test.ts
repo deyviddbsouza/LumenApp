@@ -74,3 +74,51 @@ describe('Dashboard desktop (duas colunas)', () => {
     }
   });
 });
+
+const donut = readFileSync(
+  new URL('../src/components/CategoryDonutChart.tsx', import.meta.url),
+  'utf8'
+);
+const quickEntry = readFileSync(
+  new URL('../src/components/QuickEntryBar.tsx', import.meta.url),
+  'utf8'
+);
+const evolution = readFileSync(
+  new URL('../src/components/MonthlyEvolutionChart.tsx', import.meta.url),
+  'utf8'
+);
+
+describe('Coluna lateral estreita (320–400px) sem sobreposição', () => {
+  test('rosca: lado a lado só no tablet; no lg+ legenda embaixo, largura total', () => {
+    // Regressão da foto: xl:flex-row punha rosca (176px) + legenda lado a
+    // lado numa coluna de no máximo 400px e nome/%/valor se sobrepunham.
+    expect(donut).toContain('flex flex-col sm:flex-row lg:flex-col');
+    expect(donut).not.toContain('xl:flex-row');
+  });
+
+  test('legenda da rosca: grade minmax(0,1fr) auto, % e valor sem encolher', () => {
+    expect(donut).toContain('grid grid-cols-[minmax(0,1fr)_auto]');
+    expect(donut).toContain('whitespace-nowrap font-numbers');
+    expect(donut).toContain('min-w-0 text-ink-strong font-medium break-words');
+  });
+
+  test('tooltip da categoria: botão desce de linha na coluna estreita', () => {
+    expect(donut).toContain('basis-full sm:basis-auto lg:basis-full');
+    expect(donut).toContain('flex w-full min-w-0 flex-wrap');
+  });
+
+  test('botões da lateral não estouram a coluna de 320px (min-w-72 = 288px)', () => {
+    expect(overview.match(/sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0/g)?.length).toBe(2);
+  });
+
+  test('balanço e evolução: valor nunca quebra nem sobrepõe o rótulo', () => {
+    expect(overview).toContain('flex flex-wrap items-center justify-between gap-x-3 gap-y-1');
+    expect(evolution.match(/whitespace-nowrap shrink-0/g)?.length).toBe(3);
+  });
+
+  test('coluna principal no lg (~360px): saldo menor e lançamento empilhado', () => {
+    expect(overview).toContain('sm:text-5xl lg:text-4xl xl:text-5xl');
+    expect(overview).not.toContain('lg:flex-row lg:items-center');
+    expect(quickEntry).toContain('lg:flex-col lg:items-stretch xl:flex-row');
+  });
+});
