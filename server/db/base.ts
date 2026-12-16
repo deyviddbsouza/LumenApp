@@ -1,0 +1,76 @@
+import type { Pool } from 'pg';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { CustomCategory } from '../../src/types/lumen.ts';
+import type {
+  DatabaseProvider,
+  LocalDatabaseFile,
+  SyncResult,
+  UserFinancialData,
+  UserProfile,
+  UserSupabaseSession,
+} from './shared.ts';
+
+/**
+ * Estado compartilhado da camada de banco, em instância única.
+ * Os repositórios (mixins em server/db/*.ts) estendem esta base e
+ * enxergam os mesmos campos. A interface mesclada abaixo declara os
+ * métodos de outros módulos chamados via `this.` — a implementação
+ * vem do mixin dono, sem duplicar lógica entre REST e Postgres.
+ */
+export class DbBase {
+  protected pool: Pool | null = null;
+  protected pgReady = false;
+  protected lastPgError: string | null = null;
+  protected lastAuthError: string | null = null;
+  protected supabaseAdmin: SupabaseClient | null = null;
+  protected supabaseRestReady = false;
+  protected localCache: LocalDatabaseFile | null = null;
+  protected userSessions = new Map<string, UserSupabaseSession>();
+  protected sessionVersions = new Map<string, number>();
+  /** Último purge de soft-deleted por usuário (oportunista, sem cron). */
+  protected lastPurgeByUser = new Map<string, number>();
+}
+
+export interface DbBase {
+  // connection.ts
+  init(): Promise<void>;
+  isPostgresActive(): boolean;
+  isSupabaseRestActive(): boolean;
+  isSupabaseAuthConfigured(): boolean;
+  isSupabaseActive(): boolean;
+  isStorageUnavailableInProduction(): boolean;
+  getProvider(): DatabaseProvider;
+  getProjectHost(): string | null;
+  clearUserSupabaseSession(userId: string): void;
+  checkSupabaseTablesReady(userId?: string): Promise<boolean>;
+  getUserRlsClient(userId: string): Promise<SupabaseClient | null>;
+  // sync.ts
+  syncUserWithRlsIfAvailable(userId: string): Promise<number>;
+  migrateLocalStoreToSupabase(): Promise<number>;
+  syncSchema(userId?: string): Promise<SyncResult>;
+  syncAuthProfileForUser(
+    profile: UserProfile,
+    plainPassword?: string
+  ): Promise<boolean>;
+  deleteAuthAdminUser(userId: string): Promise<void>;
+  readLocalFileIfExists(): LocalDatabaseFile | null;
+  syncUserViaRestClient(
+    client: SupabaseClient,
+    user: UserProfile,
+    data: UserFinancialData,
+    passwordHash?: string
+  ): Promise<number>;
+  upsertLocalRecordsIntoSupabase(userIds?: string[]): Promise<number>;
+  // localStore.ts
+  loadLocal(): LocalDatabaseFile;
+  saveLocal(): void;
+  getLocalData(userId: string): UserFinancialData;
+  // chamadas cruzadas entre repositórios
+  findUserById(userId: string): Promise<UserProfile | null>;
+  getSessionVersion(userId: string): Promise<number>;
+  getUserData(userId: string): Promise<UserFinancialData>;
+  purgeExpiredDeletedTransactions(userId: string): Promise<number>;
+  listCategories(userId: string): Promise<CustomCategory[]>;
+}
+
+export type DbConstructor<T = DbBase> = new (...args: any[]) => T;

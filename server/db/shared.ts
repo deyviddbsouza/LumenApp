@@ -1,0 +1,306 @@
+import crypto from 'crypto';
+import path from 'path';
+import { logError } from '../logError.ts';
+import type { Account, Budget, CreditCard, CustomCategory, Goal, ProfileCustomField, Subscription, Transaction } from '../../src/types/lumen.ts';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  avatarColor: string;
+  phone?: string;
+  city?: string;
+  occupation?: string;
+  birthDate?: string;
+  monthlyIncomeCents?: number | null;
+  bio?: string;
+  customFields: ProfileCustomField[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface UserProfilePatch {
+  name?: string;
+  email?: string;
+  avatarColor?: string;
+  phone?: string | null;
+  city?: string | null;
+  occupation?: string | null;
+  birthDate?: string | null;
+  monthlyIncomeCents?: number | null;
+  bio?: string | null;
+  customFields?: ProfileCustomField[];
+}
+
+export interface UserFinancialData {
+  accounts: Account[];
+  cards: CreditCard[];
+  transactions: Transaction[];
+  subscriptions: Subscription[];
+  budgets: Budget[];
+  goals: Goal[];
+  categories: CustomCategory[];
+}
+
+export type DatabaseProvider =
+  | 'supabase_postgres'
+  | 'supabase_rest'
+  | 'supabase_auth_only'
+  | 'isolated_local';
+
+export interface SyncResult {
+  provider: DatabaseProvider;
+  synced: boolean;
+  supabaseAuthConfigured: boolean;
+  supabaseAuthSynced: boolean;
+  tablesReady: boolean;
+  tablesCount: number;
+  syncedRecords: number;
+  projectHost: string | null;
+  syncedAt: string;
+}
+
+export interface StoredUserRecord extends UserProfile {
+  passwordHash: string;
+  sessionVersion?: number;
+}
+
+/** Erro com status HTTP, mapeado pelo middleware de erro do Express. */
+export class DbHttpError extends Error {
+  statusCode: number;
+  code?: string;
+  constructor(statusCode: number, message: string, code?: string) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+export function isProductionRuntime(): boolean {
+  return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+}
+
+/**
+ * Propaga erro do PostgREST em vez de responder sucesso silencioso.
+ * O detalhe original (tabela/coluna/constraint) fica só no log do
+ * servidor, sanitizado; o cliente recebe mensagem genérica por
+ * contexto, mantendo o status mapeado (409/404/500).
+ */
+export function throwIfRestError(
+  error: { message?: string; code?: string } | null | undefined,
+  context: string
+): void {
+  if (!error) return;
+  const statusCode =
+    error.code === '23505' ? 409 : error.code === 'PGRST116' ? 404 : 500;
+  logError(`[Lumen DB] REST error (${context}):`, error);
+  const safeContext = context.replace(/\blumen_[a-z_]+\b/g, 'dados');
+  const clientMessage =
+    statusCode === 409
+      ? 'Registro já existente.'
+      : statusCode === 404
+        ? 'Registro não encontrado.'
+        : `${safeContext}. Tente novamente.`;
+  throw new DbHttpError(statusCode, clientMessage, error.code);
+}
+
+const SAFE_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** IDs interpolados em filtros .or() do PostgREST precisam ser seguros. */
+export function assertSafeId(id: string, label = 'identificador'): string {
+  if (!SAFE_ID_REGEX.test(id)) {
+    throw new DbHttpError(400, `${label} inválido.`);
+  }
+  return id;
+}
+
+export interface LocalDatabaseFile {
+  users: Record<string, StoredUserRecord>;
+  dataByUser: Record<string, UserFinancialData>;
+}
+
+export interface UserSupabaseSession {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export const LOCAL_DB_PATH = process.env.VERCEL
+  ? '/tmp/.lumen_server_data.json'
+  : path.resolve(process.cwd(), '.lumen_server_data.json');
+
+export const AVATAR_COLORS = ['#0F172A', '#334155', '#B45309', '#0F766E', '#1D4ED8', '#7C3AED'];
+
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseCustomFields(raw: unknown): ProfileCustomField[] {
+  if (!raw) return [];
+  const arr =
+    typeof raw === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(raw);
+          } catch {
+            return [];
+          }
+        })()
+      : raw;
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .filter(
+      (item): item is ProfileCustomField =>
+        Boolean(item && typeof item.label === 'string' && typeof item.value === 'string')
+    )
+    .map((item) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `pf_${crypto.randomUUID()}`,
+      label: item.label.trim(),
+      value: item.value.trim(),
+    }))
+    .filter((item) => item.label.length > 0 && item.value.length > 0);
+}
+
+export function mapRowToProfile(r: Record<string, unknown>): UserProfile {
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    email: String(r.email),
+    avatarColor: String(r.avatar_color ?? '#0F172A'),
+    phone: r.phone ? String(r.phone) : undefined,
+    city: r.city ? String(r.city) : undefined,
+    occupation: r.occupation ? String(r.occupation) : undefined,
+    birthDate: r.birth_date ? String(r.birth_date) : undefined,
+    monthlyIncomeCents:
+      r.monthly_income_cents !== null && r.monthly_income_cents !== undefined
+        ? Number(r.monthly_income_cents)
+        : null,
+    bio: r.bio ? String(r.bio) : undefined,
+    customFields: parseCustomFields(r.custom_fields),
+    createdAt: r.created_at
+      ? new Date(String(r.created_at)).toISOString()
+      : new Date().toISOString(),
+    updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : undefined,
+  };
+}
+
+export function toPublicProfile(u: StoredUserRecord): UserProfile {
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    avatarColor: u.avatarColor || '#0F172A',
+    phone: u.phone,
+    city: u.city,
+    occupation: u.occupation,
+    birthDate: u.birthDate,
+    monthlyIncomeCents: u.monthlyIncomeCents ?? null,
+    bio: u.bio,
+    customFields: Array.isArray(u.customFields) ? u.customFields : [],
+    createdAt: u.createdAt,
+    updatedAt: u.updatedAt ?? u.createdAt,
+  };
+}
+
+export function toUserMetadataPayload(profile: Partial<UserProfile>) {
+  return {
+    name: profile.name,
+    avatar_color: profile.avatarColor ?? '#0F172A',
+    phone: profile.phone ?? null,
+    city: profile.city ?? null,
+    occupation: profile.occupation ?? null,
+    birth_date: profile.birthDate ?? null,
+    monthly_income_cents: profile.monthlyIncomeCents ?? null,
+    bio: profile.bio ?? null,
+    custom_fields: profile.customFields ?? [],
+  };
+}
+
+export function createEmptyUserData(): UserFinancialData {
+  return {
+    accounts: [],
+    cards: [],
+    transactions: [],
+    subscriptions: [],
+    budgets: [],
+    goals: [],
+    categories: [],
+  };
+}
+
+/** Colunas de transação devolvidas ao cliente (sem deleted_at). */
+export const TRANSACTION_COLUMNS =
+  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes';
+
+export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    amountCents: Number(r.amount_cents),
+    type: r.type as Transaction['type'],
+    category: String(r.category),
+    accountId: String(r.account_id),
+    targetAccountId: r.target_account_id ? String(r.target_account_id) : undefined,
+    cardId: r.card_id ? String(r.card_id) : undefined,
+    date: String(r.date),
+    status: r.status as Transaction['status'],
+    isRecurring: Boolean(r.is_recurring),
+    installmentCurrent:
+      r.installment_current !== null && r.installment_current !== undefined
+        ? Number(r.installment_current)
+        : undefined,
+    installmentTotal:
+      r.installment_total !== null && r.installment_total !== undefined
+        ? Number(r.installment_total)
+        : undefined,
+    notes: r.notes ? String(r.notes) : undefined,
+  };
+}
+
+export function mapRowToCategory(r: Record<string, unknown>): CustomCategory {
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    kind: r.kind === 'income' ? 'income' : 'expense',
+    icon: r.icon ? String(r.icon) : 'tag',
+    createdAt: r.created_at
+      ? new Date(String(r.created_at)).toISOString()
+      : undefined,
+  };
+}
+
+function scryptAsync(
+  password: string,
+  salt: string,
+  keylen: number
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, (err, derived) => {
+      if (err) reject(err);
+      else resolve(derived);
+    });
+  });
+}
+
+/** Hash assíncrono (não bloqueia o event loop); formato salt:hash inalterado. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = (await scryptAsync(password, salt, 64)).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export async function verifyPassword(
+  password: string,
+  storedHash: string
+): Promise<boolean> {
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const parts = storedHash.trim().split(':');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  try {
+    const [salt, keyHex] = parts;
+    const keyBuf = Buffer.from(keyHex, 'hex');
+    const derivedBuf = await scryptAsync(password, salt, 64);
+    if (keyBuf.length !== derivedBuf.length) return false;
+    return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  } catch {
+    return false;
+  }
+}
