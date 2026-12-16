@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { isProductionRuntime, lumenDb } from './db.ts';
+import { SharedRateLimiter } from './rateLimit.ts';
 import { getSupabaseRuntimeConfig } from './supabaseConfig.ts';
 import { shouldUseSecureCookie } from './sessionCookie.ts';
 
@@ -251,10 +252,16 @@ export function asyncHandler(handler: AsyncRouteHandler) {
   };
 }
 
-/* Rate limit em memória por IP+e-mail para login/registro. */
+/*
+ * Rate limit por IP+e-mail para login/registro/forgot/reset (mesmo balde,
+ * mesmos limites de antes: 10 tentativas / 15 min). A contagem é
+ * compartilhada entre instâncias via RPC no Supabase (migração 004), com
+ * fallback em memória se a RPC não existir ou falhar — ver rateLimit.ts.
+ * A chave é hasheada com o segredo de sessão antes de sair do processo.
+ */
 const AUTH_RATE_LIMIT_MAX = 10;
 const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-const authAttempts = new Map<string, { count: number; resetAt: number }>();
+const authRateLimiter = new SharedRateLimiter({ secret: SESSION_SECRET });
 
 function clientIp(req: Request): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -264,22 +271,10 @@ function clientIp(req: Request): string {
   return req.socket?.remoteAddress ?? 'unknown';
 }
 
-/** Retorna true se a tentativa deve ser bloqueada (429). */
-export function isAuthRateLimited(req: Request, email: string): boolean {
-  const now = Date.now();
-  if (authAttempts.size > 10_000) {
-    for (const [key, entry] of authAttempts) {
-      if (entry.resetAt <= now) authAttempts.delete(key);
-    }
-  }
+/** Retorna true se a tentativa deve ser bloqueada (429). Nunca lança. */
+export async function isAuthRateLimited(req: Request, email: string): Promise<boolean> {
   const key = `${clientIp(req)}|${email.trim().toLowerCase()}`;
-  const entry = authAttempts.get(key);
-  if (!entry || entry.resetAt <= now) {
-    authAttempts.set(key, { count: 1, resetAt: now + AUTH_RATE_LIMIT_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > AUTH_RATE_LIMIT_MAX;
+  return authRateLimiter.isLimited(key, AUTH_RATE_LIMIT_MAX, AUTH_RATE_LIMIT_WINDOW_MS);
 }
 
 export function sendRateLimited(res: Response): void {

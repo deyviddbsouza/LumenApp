@@ -46,7 +46,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     const emailStr = typeof email === 'string' ? email : '';
     const passwordStr = typeof password === 'string' ? password : '';
 
-    if (isAuthRateLimited(req, emailStr)) {
+    if (await isAuthRateLimited(req, emailStr)) {
       sendRateLimited(res);
       return;
     }
@@ -149,7 +149,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    if (isAuthRateLimited(req, normalizedEmail)) {
+    if (await isAuthRateLimited(req, normalizedEmail)) {
       sendRateLimited(res);
       return;
     }
@@ -441,7 +441,7 @@ app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
   const emailRaw = typeof req.body?.email === 'string' ? req.body.email : '';
   const emailCheck = validateEmail(emailRaw);
 
-  if (isAuthRateLimited(req, emailCheck.normalized || emailRaw)) {
+  if (await isAuthRateLimited(req, emailCheck.normalized || emailRaw)) {
     sendRateLimited(res);
     return;
   }
@@ -485,7 +485,7 @@ app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
  */
 app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   try {
-    if (isAuthRateLimited(req, 'reset-password')) {
+    if (await isAuthRateLimited(req, 'reset-password')) {
       sendRateLimited(res);
       return;
     }
