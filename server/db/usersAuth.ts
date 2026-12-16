@@ -86,6 +86,63 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       return toPublicProfile(u);
     }
 
+    /**
+     * Usuário + versão de sessão numa ÚNICA consulta: é o caminho quente
+     * do requireAuth (toda requisição autenticada). Sem cache — a
+     * revogação por session_version vale na requisição seguinte, em
+     * qualquer instância. Erro de banco PROPAGA (fail-closed): nunca
+     * devolver uma versão velha em silêncio.
+     */
+    async findUserSessionState(
+      userId: string
+    ): Promise<{ user: UserProfile; sessionVersion: number } | null> {
+      const memoryVersion = this.sessionVersions.get(userId) ?? 0;
+      if (this.isPostgresActive() && this.pool) {
+        const res = await this.pool.query(
+          `SELECT id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at, session_version
+           FROM public.lumen_users WHERE id = $1 LIMIT 1`,
+          [userId]
+        );
+        if (res.rows.length === 0) return null;
+        const r = res.rows[0];
+        return {
+          user: mapRowToProfile(r),
+          sessionVersion: Math.max(
+            memoryVersion,
+            Number(r.session_version ?? 0)
+          ),
+        };
+      }
+
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const { data, error } = await this.supabaseAdmin
+          .from('lumen_users')
+          .select(
+            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at, session_version'
+          )
+          .eq('id', userId)
+          .limit(1);
+        throwIfRestError(error, 'Erro ao validar sessão');
+        if (!data || data.length === 0) return null;
+        const r = data[0] as Record<string, unknown>;
+        return {
+          user: mapRowToProfile(r),
+          sessionVersion: Math.max(
+            memoryVersion,
+            Number(r.session_version ?? 0)
+          ),
+        };
+      }
+
+      const db = this.loadLocal();
+      const u = db.users[userId];
+      if (!u) return null;
+      return {
+        user: toPublicProfile(u),
+        sessionVersion: Math.max(memoryVersion, u.sessionVersion ?? 0),
+      };
+    }
+
     async findUserWithHashById(userId: string): Promise<StoredUserRecord | null> {
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(

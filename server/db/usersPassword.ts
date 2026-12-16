@@ -56,35 +56,35 @@ export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
     /**
      * Versão de sessão do usuário (claim `ver` do token). Incrementar
      * invalida todos os tokens emitidos antes (logout/troca de senha/e-mail).
-     * Persistida em lumen_users.session_version quando a coluna existe;
-     * fallback em memória por instância se a coluna ainda não foi criada
-     * (ex.: modo REST sem bootstrap de schema).
+     * Persistida em lumen_users.session_version (migração 007; o
+     * bootstrap Postgres também cria a coluna). FAIL-CLOSED: erro de
+     * banco propaga em vez de devolver a versão em memória — devolver
+     * versão velha em silêncio ressuscitaria sessão revogada em outra
+     * instância. A memória só entra como piso (max), nunca como fonte
+     * única quando há banco.
      */
     async getSessionVersion(userId: string): Promise<number> {
       const memoryVersion = this.sessionVersions.get(userId) ?? 0;
-      try {
-        if (this.isPostgresActive() && this.pool) {
-          const res = await this.pool.query(
-            `SELECT session_version FROM public.lumen_users WHERE id = $1 LIMIT 1`,
-            [userId]
-          );
-          if (res.rows.length === 0) return memoryVersion;
-          return Math.max(memoryVersion, Number(res.rows[0].session_version ?? 0));
-        }
-        if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-          const { data, error } = await this.supabaseAdmin
-            .from('lumen_users')
-            .select('session_version')
-            .eq('id', userId)
-            .limit(1);
-          if (error || !data || data.length === 0) return memoryVersion;
-          return Math.max(
-            memoryVersion,
-            Number((data[0] as Record<string, unknown>).session_version ?? 0)
-          );
-        }
-      } catch {
-        return memoryVersion;
+      if (this.isPostgresActive() && this.pool) {
+        const res = await this.pool.query(
+          `SELECT session_version FROM public.lumen_users WHERE id = $1 LIMIT 1`,
+          [userId]
+        );
+        if (res.rows.length === 0) return memoryVersion;
+        return Math.max(memoryVersion, Number(res.rows[0].session_version ?? 0));
+      }
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const { data, error } = await this.supabaseAdmin
+          .from('lumen_users')
+          .select('session_version')
+          .eq('id', userId)
+          .limit(1);
+        throwIfRestError(error, 'Erro ao validar sessão');
+        if (!data || data.length === 0) return memoryVersion;
+        return Math.max(
+          memoryVersion,
+          Number((data[0] as Record<string, unknown>).session_version ?? 0)
+        );
       }
       const db = this.loadLocal();
       return Math.max(memoryVersion, db.users[userId]?.sessionVersion ?? 0);
@@ -100,10 +100,12 @@ export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
             [next, userId]
           );
         } else if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-          await this.supabaseAdmin
+          const { error } = await this.supabaseAdmin
             .from('lumen_users')
             .update({ session_version: next, updated_at: new Date().toISOString() })
             .eq('id', userId);
+          // Erro ignorado aqui = revogação que só vale nesta instância.
+          throwIfRestError(error, 'Erro ao invalidar sessões');
         } else {
           const db = this.loadLocal();
           if (db.users[userId]) {
@@ -112,7 +114,10 @@ export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
           }
         }
       } catch (err) {
+        // Propaga: quem chamou (logout/troca de senha/reset) precisa
+        // saber que a revogação não persistiu, em vez de fingir sucesso.
         logNotice('[Lumen DB] Session version persist notice:', err);
+        throw err;
       }
       return next;
     }

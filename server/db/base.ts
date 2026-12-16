@@ -69,6 +69,9 @@ export interface DbBase {
   getLocalData(userId: string): UserFinancialData;
   // chamadas cruzadas entre repositórios
   findUserById(userId: string): Promise<UserProfile | null>;
+  findUserSessionState(
+    userId: string
+  ): Promise<{ user: UserProfile; sessionVersion: number } | null>;
   getSessionVersion(userId: string): Promise<number>;
   getUserData(userId: string): Promise<UserFinancialData>;
   purgeExpiredDeletedTransactions(userId: string): Promise<number>;

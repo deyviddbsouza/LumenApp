@@ -409,7 +409,11 @@ app.post(
     if (token) {
       const payload = verifyToken(token);
       if (payload) {
-        await lumenDb.bumpSessionVersion(payload.sub).catch(() => {});
+        // Cookie é limpo mesmo se a revogação falhar ao persistir,
+        // mas a falha fica registrada (nunca silenciosa).
+        await lumenDb
+          .bumpSessionVersion(payload.sub)
+          .catch((err) => logError('Logout session revoke error:', err));
         await lumenDb.clearUserSupabaseSession(payload.sub);
       }
     }

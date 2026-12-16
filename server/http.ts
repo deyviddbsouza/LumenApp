@@ -72,7 +72,14 @@ export function verifyToken(token: string): TokenPayload | null {
     const parsed = JSON.parse(
       Buffer.from(encoded, 'base64url').toString('utf8')
     ) as TokenPayload;
-    if (!parsed.sub || !parsed.exp || Date.now() > parsed.exp) return null;
+    if (typeof parsed.sub !== 'string' || !parsed.sub) return null;
+    if (typeof parsed.exp !== 'number' || Date.now() > parsed.exp) return null;
+    if (
+      parsed.ver !== undefined &&
+      (!Number.isInteger(parsed.ver) || parsed.ver < 0)
+    ) {
+      return null;
+    }
     return parsed;
   } catch {
     return null;
@@ -134,7 +141,12 @@ export function readSessionCookie(req: Request): string | null {
   for (const part of header.split(';')) {
     const [name, ...rest] = part.trim().split('=');
     if (name === SESSION_COOKIE) {
-      return decodeURIComponent(rest.join('='));
+      try {
+        return decodeURIComponent(rest.join('='));
+      } catch {
+        // Cookie malformado (% inválido): sem sessão, não 500/hang.
+        return null;
+      }
     }
   }
   return null;
@@ -168,12 +180,16 @@ export async function requireAuth(
   }
 
   try {
-    const user = await lumenDb.findUserById(payload.sub);
-    if (!user) {
+    // Uma consulta só (usuário + session_version), sem cache: a versão
+    // é conferida em TODA requisição autenticada, então logout/troca
+    // de senha/reset revogam o token antigo já na requisição seguinte,
+    // em qualquer instância. Erro de banco propaga (fail-closed).
+    const state = await lumenDb.findUserSessionState(payload.sub);
+    if (!state) {
       res.status(401).json({ error: 'Usuário não encontrado.' });
       return;
     }
-    const currentVersion = await lumenDb.getSessionVersion(user.id);
+    const { user, sessionVersion: currentVersion } = state;
     if ((payload.ver ?? 0) !== currentVersion) {
       res.status(401).json({ error: 'Sessão invalidada. Entre novamente.' });
       return;

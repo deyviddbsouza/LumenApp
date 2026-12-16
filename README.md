@@ -102,6 +102,8 @@ ordem** e antes do deploy do código que depende delas:
    cifrado (AES-256-GCM) para sobreviver entre instâncias.
 6. `006_lumen_transactions_external_id.sql` — FITID em coluna própria
    com índice único parcial por usuário (reimportação não duplica).
+7. `007_lumen_users_session_version.sql` — `session_version` em
+   `lumen_users` (revogação de sessões conferida em toda requisição).
 
 RLS ligado em tudo: `authenticated` só lê os próprios registros
 (SELECT), `anon` não acessa nada e **toda escrita passa pelo
