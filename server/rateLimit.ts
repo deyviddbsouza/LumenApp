@@ -11,12 +11,21 @@ import { getSupabaseRuntimeConfig } from './supabaseConfig.ts';
  * (HMAC-SHA256 com o segredo de sessão): e-mail/IP nunca em texto puro,
  * nem na tabela, nem no log.
  *
- * Fallback: se o Supabase não estiver configurado, a tabela/RPC ainda
- * não existir (migração não aplicada) ou a chamada falhar, usa o Map em
- * memória de antes. Falha do rate limit compartilhado NUNCA derruba o
- * login: registra log sanitizado (com throttle) e segue no fallback.
- * Quando a RPC responde, o resultado é espelhado no Map para o fallback
- * não recomeçar do zero se a RPC cair no meio da janela.
+ * Fallback: se o Supabase não estiver configurado (dev/local), usa o
+ * Map em memória com o limite normal. Se ESTIVER configurado mas a
+ * chamada falhar (após 1 retry curto), o fallback é ESTRITO: no máximo
+ * DEGRADED_FALLBACK_MAX tentativas por janela nesta instância — sem a
+ * contagem compartilhada, manter o limite cheio por instância
+ * multiplicaria a proteção distribuída pelo nº de instâncias. Degrada
+ * um pouco a disponibilidade, não a segurança. Após
+ * BREAKER_FAILURE_THRESHOLD falhas consecutivas, um breaker pula a RPC
+ * por BREAKER_OPEN_MS (mantendo o limite estrito) para não martelar um
+ * backend caído; vencido o prazo, a próxima tentativa sonda a RPC e o
+ * sucesso restaura o caminho compartilhado. Falha do rate limit
+ * compartilhado NUNCA derruba o login de imediato: log sanitizado (com
+ * throttle) e segue no fallback. Quando a RPC responde, o resultado é
+ * espelhado no Map para o fallback não recomeçar do zero se a RPC cair
+ * no meio da janela.
  */
 
 export interface RateLimitResult {
@@ -77,6 +86,13 @@ export class MemoryRateLimiter {
 
 const RPC_TIMEOUT_MS = 1_500;
 const LOG_THROTTLE_MS = 60_000;
+/** Teto local quando o compartilhado está configurado mas falhando. */
+export const DEGRADED_FALLBACK_MAX = 3;
+/** Falhas consecutivas (após retry) para abrir o breaker. */
+export const BREAKER_FAILURE_THRESHOLD = 3;
+/** Tempo pulando a RPC com o breaker aberto (limite estrito mantido). */
+export const BREAKER_OPEN_MS = 60_000;
+const RPC_RETRY_DELAY_MS = 150;
 
 /** Caller padrão: PostgREST /rpc com service role; null se não configurado. */
 export function createSupabaseRateLimitCaller(): RateLimitRpcCaller | null {
@@ -126,7 +142,9 @@ export interface SharedRateLimiterOptions {
   /** Injetável para teste; undefined = caller padrão do Supabase. */
   rpcCaller?: RateLimitRpcCaller | null;
   now?: () => number;
-  onFallbackError?: (err: unknown) => void;
+  onFallbackError?: (err: unknown, consecutiveFailures: number) => void;
+  /** Espera antes do retry único da RPC; injetável para teste. */
+  retryDelayMs?: number;
 }
 
 export class SharedRateLimiter {
@@ -134,44 +152,72 @@ export class SharedRateLimiter {
   private rpcCaller: RateLimitRpcCaller | null | undefined;
   private secret?: string;
   private now: () => number;
-  private onFallbackError: (err: unknown) => void;
+  private onFallbackError: (err: unknown, consecutiveFailures: number) => void;
+  private retryDelayMs: number;
   private lastFallbackLogAt = 0;
+  private consecutiveFailures = 0;
+  private breakerOpenUntil = 0;
 
   constructor(options: SharedRateLimiterOptions = {}) {
     this.secret = options.secret;
     this.rpcCaller = options.rpcCaller;
     this.now = options.now ?? Date.now;
+    this.retryDelayMs = options.retryDelayMs ?? RPC_RETRY_DELAY_MS;
     this.onFallbackError =
       options.onFallbackError ??
-      ((err) => logError('[Lumen RateLimit] RPC compartilhada falhou, usando memória:', err));
+      ((err, failures) =>
+        logError(
+          `[Lumen RateLimit] RPC compartilhada falhou (${failures} seguida(s)), ` +
+            `fallback local estrito (${DEGRADED_FALLBACK_MAX}/janela):`,
+          err
+        ));
   }
 
   /**
    * Registra uma tentativa e retorna true se deve bloquear (429).
-   * Nunca lança: qualquer falha da RPC cai para o contador em memória.
+   * Nunca lança. Sem backend compartilhado configurado: limite normal
+   * em memória. Configurado mas falhando (ou breaker aberto): limite
+   * local estrito, para a queda da RPC não afrouxar a proteção.
    */
   async isLimited(rawKey: string, maxHits: number, windowMs: number): Promise<boolean> {
     const keyHash = hashRateLimitKey(rawKey, this.secret);
     if (this.rpcCaller === undefined) {
       this.rpcCaller = createSupabaseRateLimitCaller();
     }
-    if (this.rpcCaller) {
-      try {
-        const result = await this.rpcCaller(
-          keyHash,
-          Math.max(1, Math.round(windowMs / 1000)),
-          maxHits
-        );
-        this.memory.record(keyHash, result.count, result.resetAt);
-        return result.blocked;
-      } catch (err) {
-        const now = this.now();
-        if (now - this.lastFallbackLogAt >= LOG_THROTTLE_MS) {
-          this.lastFallbackLogAt = now;
-          this.onFallbackError(err);
-        }
-      }
+    if (!this.rpcCaller) {
+      return this.memory.hit(keyHash, maxHits, windowMs, this.now()).blocked;
     }
-    return this.memory.hit(keyHash, maxHits, windowMs, this.now()).blocked;
+    const degradedMax = Math.min(maxHits, DEGRADED_FALLBACK_MAX);
+    if (this.now() < this.breakerOpenUntil) {
+      return this.memory.hit(keyHash, degradedMax, windowMs, this.now()).blocked;
+    }
+    const windowSeconds = Math.max(1, Math.round(windowMs / 1000));
+    try {
+      let result: RateLimitResult;
+      try {
+        result = await this.rpcCaller(keyHash, windowSeconds, maxHits);
+      } catch {
+        // 1 retry curto: falha transitória única não degrada nem bloqueia.
+        if (this.retryDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs));
+        }
+        result = await this.rpcCaller(keyHash, windowSeconds, maxHits);
+      }
+      this.consecutiveFailures = 0;
+      this.breakerOpenUntil = 0;
+      this.memory.record(keyHash, result.count, result.resetAt);
+      return result.blocked;
+    } catch (err) {
+      this.consecutiveFailures += 1;
+      if (this.consecutiveFailures >= BREAKER_FAILURE_THRESHOLD) {
+        this.breakerOpenUntil = this.now() + BREAKER_OPEN_MS;
+      }
+      const now = this.now();
+      if (now - this.lastFallbackLogAt >= LOG_THROTTLE_MS) {
+        this.lastFallbackLogAt = now;
+        this.onFallbackError(err, this.consecutiveFailures);
+      }
+      return this.memory.hit(keyHash, degradedMax, windowMs, this.now()).blocked;
+    }
   }
 }

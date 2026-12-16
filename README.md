@@ -143,6 +143,9 @@ fluxos de interface.
   Permissions-Policy…) na API e no HTML servido pela Vercel.
 - Rate limit de autenticação compartilhado entre instâncias
   (10 tentativas/15 min), chave em HMAC, sem e-mail/IP em texto puro.
+  Se a RPC compartilhada falhar, o fallback local é estrito
+  (3 tentativas/15 min por instância), para a queda não afrouxar a
+  proteção contra tentativas distribuídas.
 - Erros internos não vazam detalhe de schema ao cliente; logs
   sanitizados (sem chave, token ou URL com senha).
 - Importação de extrato nunca ajusta saldo silenciosamente: se o

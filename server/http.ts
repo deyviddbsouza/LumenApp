@@ -247,7 +247,7 @@ export function asyncHandler<
  * Rate limit por IP+e-mail para login/registro/forgot/reset (mesmo balde,
  * mesmos limites de antes: 10 tentativas / 15 min). A contagem é
  * compartilhada entre instâncias via RPC no Supabase (migração 004), com
- * fallback em memória se a RPC não existir ou falhar — ver rateLimit.ts.
+ * fallback local estrito (3/15 min) se a RPC falhar — ver rateLimit.ts.
  * A chave é hasheada com o segredo de sessão antes de sair do processo.
  */
 const AUTH_RATE_LIMIT_MAX = 10;

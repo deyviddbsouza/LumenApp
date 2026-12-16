@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  BREAKER_OPEN_MS,
+  DEGRADED_FALLBACK_MAX,
   hashRateLimitKey,
   MemoryRateLimiter,
   SharedRateLimiter,
@@ -74,23 +76,86 @@ describe('SharedRateLimiter', () => {
     }
   });
 
-  test('RPC falhando (ex.: migração não aplicada) cai para memória sem lançar', async () => {
+  test('RPC configurada mas falhando: fallback estrito bloqueia na 4ª', async () => {
     const errors: unknown[] = [];
+    let rpcCalls = 0;
     const rpc: RateLimitRpcCaller = async () => {
+      rpcCalls += 1;
       throw new Error('rate limit RPC respondeu 404');
     };
     const limiter = new SharedRateLimiter({
       secret: 's',
       rpcCaller: rpc,
+      retryDelayMs: 0,
       onFallbackError: (err) => errors.push(err),
     });
-    for (let i = 0; i < MAX; i++) {
+    // Sem a contagem compartilhada, o teto local é DEGRADED_FALLBACK_MAX
+    for (let i = 0; i < DEGRADED_FALLBACK_MAX; i++) {
       expect(await limiter.isLimited('1.2.3.4|a@b.com', MAX, WINDOW_MS)).toBe(false);
     }
-    // O fallback continua limitando: a 11ª bloqueia igual ao Map antigo
     expect(await limiter.isLimited('1.2.3.4|a@b.com', MAX, WINDOW_MS)).toBe(true);
     // Log com throttle: 1 registro, não um por tentativa
     expect(errors).toHaveLength(1);
+    // Breaker abriu após 3 falhas: a 4ª nem chamou a RPC
+    expect(rpcCalls).toBe(3 * 2); // 3 tentativas × (chamada + retry)
+  });
+
+  test('falha transitória única: retry resolve e não degrada nem bloqueia', async () => {
+    let calls = 0;
+    const errors: unknown[] = [];
+    const rpc: RateLimitRpcCaller = async (_k, _w, maxHits) => {
+      calls += 1;
+      if (calls === 1) throw new Error('rede piscou');
+      return { blocked: 1 > maxHits, count: 1, resetAt: Date.now() + WINDOW_MS };
+    };
+    const limiter = new SharedRateLimiter({
+      secret: 's',
+      rpcCaller: rpc,
+      retryDelayMs: 0,
+      onFallbackError: (err) => errors.push(err),
+    });
+    expect(await limiter.isLimited('k', MAX, WINDOW_MS)).toBe(false);
+    expect(calls).toBe(2);
+    expect(errors).toHaveLength(0);
+  });
+
+  test('breaker pula a RPC e, vencido o prazo, recuperação volta ao compartilhado', async () => {
+    let now = 1_000_000;
+    let fail = true;
+    let rpcCalls = 0;
+    let count = 0;
+    const rpc: RateLimitRpcCaller = async (_k, _w, maxHits) => {
+      rpcCalls += 1;
+      if (fail) throw new Error('RPC fora do ar');
+      count += 1;
+      return { blocked: count > maxHits, count, resetAt: now + WINDOW_MS };
+    };
+    const limiter = new SharedRateLimiter({
+      secret: 's',
+      rpcCaller: rpc,
+      retryDelayMs: 0,
+      now: () => now,
+      onFallbackError: () => {},
+    });
+    // 3 falhas seguidas abrem o breaker; limite estrito já vale
+    for (let i = 0; i < DEGRADED_FALLBACK_MAX; i++) {
+      expect(await limiter.isLimited('k', MAX, WINDOW_MS)).toBe(false);
+    }
+    const callsWhenOpen = rpcCalls;
+    expect(await limiter.isLimited('k', MAX, WINDOW_MS)).toBe(true);
+    expect(rpcCalls).toBe(callsWhenOpen); // não martelou a RPC
+    // RPC volta, mas breaker ainda aberto: continua estrito sem chamar
+    fail = false;
+    expect(await limiter.isLimited('k', MAX, WINDOW_MS)).toBe(true);
+    expect(rpcCalls).toBe(callsWhenOpen);
+    // Prazo vencido: sonda a RPC, sucesso restaura o limite compartilhado
+    now += BREAKER_OPEN_MS;
+    expect(await limiter.isLimited('k', MAX, WINDOW_MS)).toBe(false);
+    expect(rpcCalls).toBe(callsWhenOpen + 1);
+    for (let i = count; i < MAX; i++) {
+      expect(await limiter.isLimited('k', MAX, WINDOW_MS)).toBe(false);
+    }
+    expect(await limiter.isLimited('k', MAX, WINDOW_MS)).toBe(true);
   });
 
   test('sem Supabase configurado usa só memória', async () => {
