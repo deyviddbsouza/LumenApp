@@ -42,6 +42,9 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
   const targetAccount = parsed
     ? accounts.find((a) => a.id === parsed.accountId)
     : undefined;
+  const destinationAccount = parsed?.targetAccountId
+    ? accounts.find((a) => a.id === parsed.targetAccountId)
+    : undefined;
   const targetCard = parsed?.cardId
     ? cards.find((c) => c.id === parsed.cardId)
     : undefined;
@@ -79,7 +82,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           ) : (
             <Button variant="solid"
               type="submit"
-              disabled={!parsed}
+              disabled={!parsed || Boolean(parsed.warning)}
               className="w-full sm:w-auto disabled:bg-surface-muted disabled:text-ink-disabled shrink-0"
             >
               <span>Lançar</span>
@@ -93,6 +96,11 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             Inclua um valor para lançar — ex.: “Mercado 185,40”.
           </p>
         )}
+        {parsed?.warning && hasAccount && (
+          <p role="alert" className="pt-2 border-t border-border-subtle text-xs font-semibold text-expense-text">
+            {parsed.warning}
+          </p>
+        )}
         {parsed && hasAccount && (
           <div aria-live="polite" className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pt-2 border-t border-border-subtle text-xs">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-muted">
@@ -101,7 +109,11 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
                   parsed.type === 'income' ? 'text-income-text' : 'text-expense-text'
                 }`}
               >
-                {parsed.type === 'income' ? 'Receita' : 'Despesa'}
+                {parsed.type === 'income'
+                  ? 'Receita'
+                  : parsed.type === 'transfer'
+                    ? 'Transferência'
+                    : 'Despesa'}
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-semibold text-ink break-words min-w-0">{parsed.title}</span>
@@ -111,19 +123,39 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               <span>
                 {targetCard
                   ? `Cartão ${targetCard.issuer} ${targetCard.name}`
-                  : targetAccount?.institution ?? 'Conta'}
+                  : destinationAccount
+                    ? `${targetAccount?.institution ?? 'Conta'} → ${destinationAccount.institution}`
+                    : targetAccount?.institution ?? 'Conta'}
               </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-numbers">{parsed.dateLabel}</span>
+              {parsed.status === 'pending' && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>Pendente</span>
+                </>
+              )}
               {parsed.installmentTotal && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="font-numbers">{parsed.installmentTotal}x</span>
                 </>
               )}
+              {parsed.isRecurring && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>Mensal</span>
+                </>
+              )}
             </div>
             <span className="font-numbers font-semibold text-ink">
               {formatBRL(
-                parsed.type === 'income' ? parsed.amountCents : -parsed.amountCents,
-                true
+                parsed.type === 'income'
+                  ? parsed.amountCents
+                  : parsed.type === 'transfer'
+                    ? parsed.amountCents
+                    : -parsed.amountCents,
+                parsed.type !== 'transfer'
               )}
             </span>
           </div>

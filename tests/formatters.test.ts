@@ -225,3 +225,198 @@ describe('parseNaturalEntry (lançamento rápido)', () => {
     expect(parseNaturalEntry('x', [account], [])).toBeNull();
   });
 });
+
+describe('parseNaturalEntry — datas (hoje = quarta 16/12/2026)', () => {
+  const opt = { today: '2026-12-16' };
+  const savings: Account = {
+    id: 'acc-2',
+    name: 'Poupança',
+    institution: 'Caixa',
+    kind: 'savings',
+    initialBalanceCents: 0,
+  };
+  const parse = (text: string, cards: CreditCard[] = []) =>
+    parseNaturalEntry(text, [account, savings], cards, opt);
+
+  test('ontem sai do título, aparece no rótulo e salva ontem (regressão do print)', () => {
+    const entry = parse('Gastei 1 centavo ontem');
+    expect(entry?.amountCents).toBe(1);
+    expect(entry?.title).toBe('Gastei');
+    expect(entry?.date).toBe('2026-12-15');
+    expect(entry?.dateLabel).toBe('ontem · 15/12/2026');
+    expect(entry?.status).toBe('paid');
+  });
+
+  test('hoje, anteontem, amanhã e depois de amanhã', () => {
+    expect(parse('mercado 50 hoje')?.date).toBe('2026-12-16');
+    expect(parse('conta de luz 180 anteontem')?.date).toBe('2026-12-14');
+    expect(parse('conta de luz 180 anteontem')?.title).toBe('Conta de luz');
+    const tomorrow = parse('mercado 50 amanhã');
+    expect(tomorrow?.date).toBe('2026-12-17');
+    expect(tomorrow?.title).toBe('Mercado');
+    // Data futura ainda não aconteceu: pendente.
+    expect(tomorrow?.status).toBe('pending');
+    expect(parse('mercado 50 depois de amanhã')?.date).toBe('2026-12-18');
+    expect(parse('uber 25 ontem à noite')?.title).toBe('Uber');
+  });
+
+  test('sem data no texto, a data é hoje e o rótulo diz isso', () => {
+    const entry = parse('Mercado 185,40');
+    expect(entry?.date).toBe('2026-12-16');
+    expect(entry?.dateLabel).toBe('16/12/2026');
+  });
+
+  test('"dia 10" é o dia 10 deste mês; dia futuro fica pendente', () => {
+    const past = parse('aluguel 1500 dia 10');
+    expect(past?.date).toBe('2026-12-10');
+    expect(past?.status).toBe('paid');
+    const future = parse('aluguel 1500 dia 20');
+    expect(future?.date).toBe('2026-12-20');
+    expect(future?.status).toBe('pending');
+    expect(parse('dia 10 aluguel 1500')?.date).toBe('2026-12-10');
+  });
+
+  test('dd/mm e "d de mês" não viram valor, em nenhuma posição', () => {
+    for (const text of [
+      'mercado 50 10/12',
+      '10/12 mercado 50',
+      'mercado 50 10 de dezembro',
+      'mercado 50 dia 5 de janeiro',
+    ]) {
+      const entry = parse(text);
+      expect(entry?.amountCents).toBe(5_000);
+      expect(entry?.title).toBe('Mercado');
+    }
+    expect(parse('mercado 50 10/12')?.date).toBe('2026-12-10');
+    expect(parse('mercado 50 dia 5 de janeiro')?.date).toBe('2027-01-05');
+    expect(parse('mercado 50 10/12/2025')?.date).toBe('2025-12-10');
+  });
+
+  test('semana/mês passado e dia da semana', () => {
+    expect(parse('mercado 50 semana passada')?.date).toBe('2026-12-09');
+    expect(parse('mercado 50 mês passado')?.date).toBe('2026-11-16');
+    expect(parse('recebi 1000 segunda passada')?.date).toBe('2026-12-14');
+    expect(parse('mercado 50 na segunda')?.date).toBe('2026-12-14');
+    expect(parse('mercado 50 próxima sexta')?.date).toBe('2026-12-18');
+    expect(parse('mercado 50 sábado que vem')?.date).toBe('2026-12-19');
+    expect(parse('mercado 50 terça passada')?.title).toBe('Mercado');
+  });
+
+  test('data inválida avisa em vez de salvar hoje em silêncio', () => {
+    for (const text of ['mercado 50 32/13', 'mercado 50 dia 32', 'mercado 50 31/02']) {
+      const entry = parse(text);
+      expect(entry?.amountCents).toBe(5_000);
+      expect(entry?.warning).toContain('Data inválida');
+    }
+  });
+});
+
+describe('parseNaturalEntry — auditoria de tipos, parcelas e contas', () => {
+  const opt = { today: '2026-12-16' };
+  const savings: Account = {
+    id: 'acc-2',
+    name: 'Poupança',
+    institution: 'Caixa',
+    kind: 'savings',
+    initialBalanceCents: 0,
+  };
+  const otherCard: CreditCard = {
+    ...card,
+    id: 'card-2',
+    name: 'Black',
+    issuer: 'Inter',
+  };
+  const parse = (text: string, cards: CreditCard[] = [card]) =>
+    parseNaturalEntry(text, [account, savings], cards, opt);
+
+  test('verbos de receita e despesa vencem a palavra-chave', () => {
+    expect(parse('ganhei 500')?.type).toBe('income');
+    expect(parse('caiu 500 pix')?.type).toBe('income');
+    expect(parse('vendi bike 800')?.category).toBe('Vendas');
+    // "paguei salário" é despesa, não receita de salário.
+    const paidSalary = parse('paguei salário 1000');
+    expect(paidSalary?.type).toBe('expense');
+    expect(paidSalary?.category).not.toBe('Salário');
+    // "pagamento" sozinho não transforma aluguel em receita.
+    expect(parse('pagamento aluguel 1500')?.type).toBe('expense');
+    expect(parse('pagamento aluguel 1500')?.category).toBe('Moradia');
+  });
+
+  test('transferência com destino, origem e sem destino', () => {
+    const toSavings = parse('transferi 200 pra poupança');
+    expect(toSavings?.type).toBe('transfer');
+    expect(toSavings?.accountId).toBe(account.id);
+    expect(toSavings?.targetAccountId).toBe(savings.id);
+    expect(toSavings?.category).toBe('Transferência');
+
+    const explicit = parse('transferi 200 da Caixa pro Nubank');
+    expect(explicit?.accountId).toBe(savings.id);
+    expect(explicit?.targetAccountId).toBe(account.id);
+
+    const noDestination = parse('transferi 200');
+    expect(noDestination?.type).toBe('transfer');
+    expect(noDestination?.warning).toContain('sem destino');
+  });
+
+  test('parcelas: "3 vezes", "3 parcelas de" e limite de 60', () => {
+    const times = parse('notebook 3600 em 3 vezes');
+    expect(times?.amountCents).toBe(360_000);
+    expect(times?.installmentTotal).toBe(3);
+    expect(times?.title).toBe('Notebook');
+
+    const parcels = parse('notebook 3 parcelas de 500');
+    expect(parcels?.amountCents).toBe(50_000);
+    expect(parcels?.installmentTotal).toBe(3);
+
+    expect(parse('notebook parcelado em 48x 100')?.installmentTotal).toBe(48);
+    const over = parse('notebook 100 em 61x');
+    expect(over?.installmentTotal).toBeUndefined();
+    expect(over?.warning).toContain('60');
+  });
+
+  test('pendência: a pagar, vencimento, a receber', () => {
+    expect(parse('paguei 100 a pagar')?.status).toBe('pending');
+    const boleto = parse('boleto 100 vencimento dia 20');
+    expect(boleto?.status).toBe('pending');
+    expect(boleto?.date).toBe('2026-12-20');
+    expect(boleto?.title).toBe('Boleto');
+    expect(parse('aluguel 1500 a vencer')?.status).toBe('pending');
+    expect(parse('recebi 2000 a receber dia 15')?.status).toBe('pending');
+  });
+
+  test('conta citada pelo banco não vira cartão do mesmo banco', () => {
+    const byBank = parse('mercado 50 no Nubank');
+    expect(byBank?.accountId).toBe(account.id);
+    expect(byBank?.cardId).toBeUndefined();
+    expect(parse('mercado 50 na Caixa')?.accountId).toBe(savings.id);
+    expect(parse('mercado 50 no cartão Nubank')?.cardId).toBe(card.id);
+    expect(parse('mercado 50 no Ultravioleta')?.cardId).toBe(card.id);
+  });
+
+  test('"no cartão" com um cartão só usa ele; com vários, avisa', () => {
+    expect(parse('comprei tênis 300 no cartão')?.cardId).toBe(card.id);
+    const ambiguous = parse('comprei tênis 300 no cartão', [card, otherCard]);
+    expect(ambiguous?.cardId).toBeUndefined();
+    expect(ambiguous?.warning).toContain('Qual cartão');
+    expect(parse('mercado 50 no cartão Black', [card, otherCard])?.cardId).toBe(
+      otherCard.id
+    );
+    // Estorno é receita: não pede cartão.
+    const refund = parse('estorno 100 no cartão', [card, otherCard]);
+    expect(refund?.type).toBe('income');
+    expect(refund?.warning).toBeUndefined();
+  });
+
+  test('categoria: plural e número da marca sem falso positivo', () => {
+    expect(parse('2 cafés 15')?.category).toBe('Alimentação');
+    expect(parse('presente 99')?.category).toBe('Outros');
+    expect(parse('99 corrida 25')?.category).toBe('Transporte');
+  });
+
+  test('recorrência sai do título e fica marcada', () => {
+    const sub = parse('assinatura spotify 21,90 todo mês');
+    expect(sub?.isRecurring).toBe(true);
+    expect(sub?.title).toBe('Assinatura spotify');
+    expect(parse('netflix 39,90 mensal')?.title).toBe('Netflix');
+  });
+});

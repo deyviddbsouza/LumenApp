@@ -21,7 +21,7 @@ import {
   moveCategoryRecordsToFallback,
   renameCategoryInRecords,
 } from '../utils/categories';
-import { formatBRL, getTodayISO } from '../utils/formatters';
+import { formatBRL } from '../utils/formatters';
 import { applyGoalContribution } from '../utils/planningInsights';
 
 interface UseDataParams {
@@ -179,9 +179,10 @@ export function useData({
       type: entry.type,
       category: entry.category,
       accountId: entry.accountId || firstAccount.id,
+      targetAccountId: entry.targetAccountId,
       cardId: entry.cardId,
-      date: getTodayISO(),
-      status: entry.cardId ? 'pending' : 'paid',
+      date: entry.date,
+      status: entry.status,
       isRecurring: entry.isRecurring,
       installmentCurrent: entry.installmentTotal ? 1 : undefined,
       installmentTotal: entry.installmentTotal,

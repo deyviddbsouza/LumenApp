@@ -122,7 +122,19 @@ export interface ParsedQuickEntry {
   type: TransactionType;
   category: string;
   accountId: string;
+  targetAccountId?: string;
   cardId?: string;
+  /** Data interpretada (YYYY-MM-DD); sem data no texto, é hoje. */
+  date: string;
+  /** Rótulo honesto da data pra prévia, ex.: "ontem · 15/12/2026". */
+  dateLabel: string;
+  status: TransactionStatus;
   installmentTotal?: number;
   isRecurring: boolean;
+  /**
+   * Algo no texto não pôde ser interpretado com segurança (data inválida,
+   * transferência sem destino, parcelas acima do limite). A prévia mostra
+   * o aviso e bloqueia o lançamento em vez de salvar pela metade.
+   */
+  warning?: string;
 }
