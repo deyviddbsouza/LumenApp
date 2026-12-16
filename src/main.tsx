@@ -5,7 +5,6 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { IntroSplash } from './components/IntroSplash.tsx';
 // Fontes hospedadas localmente (font-display: swap nos @font-face do
 // Fontsource) — sem Google Fonts: sem requisição bloqueante nem terceiros.
-import '@fontsource-variable/outfit';
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/sora';
 import './index.css';

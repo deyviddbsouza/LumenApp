@@ -15,7 +15,6 @@
     "test:pg-concurrency": "bun run tests/live/concurrency-pg.ts"
   },
   "dependencies": {
-    "@fontsource-variable/outfit": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource-variable/sora": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",

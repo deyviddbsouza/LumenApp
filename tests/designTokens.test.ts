@@ -41,6 +41,22 @@ describe('tokens de design', () => {
     expect(css).not.toMatch(/html\.dark \.(bg|text|border|ring|divide)-/);
   });
 
+  test('só duas famílias de fonte: Sora (títulos/números) e Plus Jakarta (texto)', () => {
+    expect(css).toContain("--font-display: 'Sora Variable'");
+    expect(css).toContain("--font-sans: 'Plus Jakarta Sans Variable'");
+    expect(css).not.toContain('Outfit');
+    const main = readFileSync(join(root, 'main.tsx'), 'utf8');
+    const imports = main.match(/@fontsource-variable\/[a-z-]+/g) ?? [];
+    expect(imports.sort()).toEqual([
+      '@fontsource-variable/plus-jakarta-sans',
+      '@fontsource-variable/sora',
+    ]);
+    const pkg = readFileSync(join(root, '..', 'package.json'), 'utf8');
+    expect(pkg).not.toContain('outfit');
+    // valores em R$ alinhados
+    expect(css).toContain('font-variant-numeric: tabular-nums;');
+  });
+
   test('componentes sem hex arbitrário nem cor nomeada solta', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(root)) {

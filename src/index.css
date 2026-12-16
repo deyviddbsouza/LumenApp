@@ -25,11 +25,11 @@
      slate-900 a 5%), float/raised/sheet = lg/xl/2xl do Tailwind.
    - Espaçamento: base --spacing .25rem (escala do Tailwind) +
      padding de card em 4 tamanhos (card/md/lg/xl/2xl).
-   - Fontes: Outfit (títulos), Plus Jakarta Sans (texto),
-     Sora (números, tabular), mono do sistema.
+   - Fontes (duas famílias): Sora (títulos e números, tabular),
+     Plus Jakarta Sans (texto), mono do sistema.
    ===================================================================== */
 @theme {
-  --font-display: 'Outfit Variable', system-ui, sans-serif;
+  --font-display: 'Sora Variable', system-ui, sans-serif;
   --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   /* Mono só num campo de confirmação: stack do sistema basta. */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

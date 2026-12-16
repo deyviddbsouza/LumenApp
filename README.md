@@ -9,8 +9,8 @@ Produção: https://lumen-app-pied.vercel.app
 ## Stack
 
 - **Frontend:** React 19 + TypeScript + Vite, Tailwind CSS v4, PWA
-  (vite-plugin-pwa), fontes locais via Fontsource (Outfit, Plus Jakarta
-  Sans e Sora nos números).
+  (vite-plugin-pwa), fontes locais via Fontsource (Sora em títulos e
+  números, Plus Jakarta Sans no texto).
 - **Backend:** Express 4 em TypeScript, rodando como função serverless
   na Vercel (`api/index.ts`).
 - **Banco/Auth:** Supabase (Postgres + Auth), acessado pelo backend via
@@ -42,7 +42,7 @@ Produção: https://lumen-app-pied.vercel.app
   `ink`, `primary`, `accent`, `income`, `expense`, `attention`,
   `border`, `scrim`…), raios (`card`/`panel`/`control`/`chip`/
   `sheet`/`hero`), sombras (`card`/`float`/`raised`/`sheet`),
-  espaçamento de card e fontes (Outfit/Plus Jakarta Sans/Sora).
+  espaçamento de card e fontes (Sora/Plus Jakarta Sans).
   Componente usa o token (`bg-card`, `text-ink`, `rounded-panel`),
   nunca hex arbitrário nem cor nomeada solta (teste guarda isso);
   ajuste visual é trocar o valor do token num só lugar. O tema
