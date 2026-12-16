@@ -1,3 +1,4 @@
+import { Button, IconButton } from './ui/Button';
 import React, { useCallback, useState } from 'react';
 import {
   Download,
@@ -48,11 +49,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   return (
     <>
       {variant === 'topbar' && (
-        <button
+        <Button variant="secondary"
           type="button"
           onClick={handleClick}
           title="Adicionar Lumen à Tela de Início"
-          className="hidden min-[400px]:inline-flex items-center justify-center gap-1.5 rounded-chip border border-border bg-card hover:bg-surface-subtle-hover min-h-[38px] min-w-[38px] sm:min-w-0 px-2.5 py-2 text-xs font-semibold text-ink transition-colors cursor-pointer shrink-0"
+          className="hidden min-[400px]:inline-flex sm:min-w-0 text-ink shrink-0"
         >
           {isInstallable ? (
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -62,7 +63,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <span className="hidden sm:inline">
             {isInstallable ? 'Instalar app' : 'Tela inicial'}
           </span>
-        </button>
+        </Button>
       )}
 
       {variant === 'sidebar' && (
@@ -119,14 +120,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </p>
                 </div>
               </div>
-              <button
+              <IconButton shape="rounded"
                 type="button"
                 onClick={() => setShowGuide(false)}
                 aria-label="Fechar instruções"
-                className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-chip text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
+                className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </IconButton>
             </div>
 
             <div className="lumen-modal-scroll space-y-4 text-xs text-ink-strong">
@@ -203,13 +204,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             </div>
 
             <div className="lumen-modal-footer flex justify-end">
-              <button
+              <Button variant="solid"
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="w-full rounded-chip bg-primary hover:bg-primary-hover py-2.5 text-xs font-semibold text-on-solid transition-colors cursor-pointer"
+                className="w-full"
               >
                 Entendi
-              </button>
+              </Button>
             </div>
           </div>
         </div>

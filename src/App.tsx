@@ -1,3 +1,4 @@
+import { Button, IconButton } from './components/ui/Button';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -414,17 +415,17 @@ export default function App() {
           {toast.message}
         </span>
         {toast.action && (
-          <button
+          <Button
             type="button"
             onClick={() => {
               const action = toast.action;
               setToast(null);
               action?.onClick();
             }}
-            className="min-h-[40px] shrink-0 rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-on-accent cursor-pointer"
+            className="shrink-0"
           >
             {toast.action.label}
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -531,25 +532,25 @@ export default function App() {
           {(activeSection === 'transactions' ||
             activeSection === 'budgets') && (
             <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-control border border-border bg-card px-2 py-1.5 shadow-2xs">
-              <button
+              <IconButton shape="rounded"
                 type="button"
                 onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
                 aria-label="Mês anterior"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink hover:bg-surface-subtle-hover cursor-pointer"
+                className="text-ink hover:bg-surface-subtle-hover"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </IconButton>
               <span className="text-xs font-semibold text-ink capitalize">
                 {formatMonthLabel(selectedMonth)}
               </span>
-              <button
+              <IconButton shape="rounded"
                 type="button"
                 onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
                 aria-label="Próximo mês"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink hover:bg-surface-subtle-hover cursor-pointer"
+                className="text-ink hover:bg-surface-subtle-hover"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </IconButton>
             </div>
           )}
 

@@ -1,3 +1,4 @@
+import { Button, IconButton } from '../../ui/Button';
 import React from 'react';
 import {
   Pencil,
@@ -54,14 +55,14 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
           </p>
         </div>
         {!categoryFormOpen && (
-          <button
+          <Button
             type="button"
             onClick={openNewCategory}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-3.5 py-2 text-xs font-bold text-on-accent transition-colors cursor-pointer whitespace-nowrap"
+            
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Nova
-          </button>
+          </Button>
         )}
       </div>
 
@@ -108,7 +109,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                   disabled={Boolean(editingCategory)}
                   aria-pressed={categoryKind === option.kind}
                   onClick={() => setCategoryKind(option.kind)}
-                  className={`min-h-[38px] rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                  className={`min-h-[44px] rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                     categoryKind === option.kind
                       ? 'bg-primary-max text-on-solid'
                       : 'bg-card text-ink-muted border border-border'
@@ -159,24 +160,24 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
             </p>
           )}
           <div className="flex flex-wrap gap-2.5">
-            <button
+            <Button variant="dark" size="md"
               type="submit"
               disabled={savingCategory}
-              className="min-h-[42px] rounded-full bg-primary-max hover:bg-primary-soft-hover disabled:opacity-50 px-5 py-2.5 text-sm font-bold text-on-solid cursor-pointer"
+              
             >
               {savingCategory ? 'Salvando...' : 'Salvar'}
-            </button>
-            <button
+            </Button>
+            <Button variant="secondary" size="md"
               type="button"
               onClick={() => {
                 setCategoryFormOpen(false);
                 setEditingCategory(null);
                 setCategoryError(null);
               }}
-              className="min-h-[42px] rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-ink-muted hover:bg-surface-subtle-hover cursor-pointer"
+              className="text-ink-muted"
             >
               Cancelar
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -219,19 +220,19 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                       type="button"
                       onClick={() => openEditCategory(category)}
                       aria-label={`Editar categoria ${category.name}`}
-                      className="min-h-[40px] shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-surface-subtle-hover hover:text-ink-hover cursor-pointer"
+                      className="min-h-[44px] shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:bg-surface-subtle-hover hover:text-ink-hover cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       Editar
                     </button>
-                    <button
+                    <IconButton
                       type="button"
                       onClick={() => onDeleteCategory(category)}
                       aria-label={`Excluir categoria ${category.name}`}
-                      className="min-h-[40px] min-w-[40px] shrink-0 inline-flex items-center justify-center rounded-full text-ink-faint hover:bg-danger-tint-hover hover:text-danger-text-hover cursor-pointer"
+                      className="text-ink-faint hover:bg-danger-tint-hover hover:text-danger-text-hover"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                    </IconButton>
                   </li>
                 );
               })}

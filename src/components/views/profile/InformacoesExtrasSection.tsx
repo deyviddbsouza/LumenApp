@@ -1,3 +1,4 @@
+import { Button, IconButton } from '../../ui/Button';
 import React from 'react';
 import {
   Check,
@@ -100,14 +101,14 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
               className="rounded-card border border-border bg-card px-4 py-3 text-xs text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-ring-soft"
             />
           </div>
-          <button
+          <Button
             type="submit"
             disabled={savingCustomField || !newFieldLabel.trim() || !newFieldValue.trim()}
-            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover disabled:bg-surface-strong-disabled disabled:text-ink-disabled py-2 text-xs font-bold text-on-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-full disabled:bg-surface-strong-disabled disabled:text-ink-disabled"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Adicionar informação ao perfil</span>
-          </button>
+          </Button>
         </form>
 
         {/* Saved custom items list */}
@@ -161,14 +162,14 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                         >
                           Cancelar
                         </button>
-                        <button
+                        <Button variant="solid"
                           type="button"
                           onClick={() => handleSaveEditedCustomField(item.id)}
-                          className="inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary-hover px-3 py-1 text-xs font-semibold text-on-solid cursor-pointer"
+                          
                         >
                           <Check className="h-3 w-3" aria-hidden="true" />
                           <span>Salvar</span>
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ) : (
@@ -182,7 +183,7 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                         </p>
                       </div>
                       <div className="inline-flex items-center gap-1 shrink-0">
-                        <button
+                        <IconButton shape="rounded"
                           type="button"
                           onClick={() => {
                             setEditingFieldId(item.id);
@@ -190,18 +191,18 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                             setEditFieldValue(item.value);
                           }}
                           aria-label={`Editar ${item.label}`}
-                          className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-ink-faint hover:text-ink-hover hover:bg-surface-muted-hover cursor-pointer"
+                          className="sm:min-h-[44px] sm:min-w-[44px] text-ink-faint hover:text-ink-hover hover:bg-surface-muted-hover"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
+                        </IconButton>
+                        <IconButton shape="rounded"
                           type="button"
                           onClick={() => handleDeleteCustomField(item.id)}
                           aria-label={`Apagar ${item.label}`}
-                          className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-ink-faint hover:text-danger-text-hover hover:bg-danger-tint-hover cursor-pointer"
+                          className="sm:min-h-[44px] sm:min-w-[44px] text-ink-faint hover:text-danger-text-hover hover:bg-danger-tint-hover"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
+                        </IconButton>
                       </div>
                     </div>
                   )}

@@ -1,3 +1,4 @@
+import { Button } from './ui/Button';
 import React, { useMemo, useState } from 'react';
 import { PieChart } from 'lucide-react';
 import type { Transaction } from '../types/lumen';
@@ -89,13 +90,13 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
           <p className="mt-1 text-xs text-ink-muted max-w-xs">
             Registre uma despesa para visualizar a divisão por categorias.
           </p>
-          <button
+          <Button variant="solid"
             type="button"
             onClick={onAddExpense}
-            className="mt-4 px-3.5 py-2 rounded-chip bg-primary hover:bg-primary-hover text-xs font-semibold text-on-solid transition-colors cursor-pointer"
+            className="mt-4"
           >
             Lançar despesa
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 sm:gap-6 my-auto">
@@ -209,13 +210,13 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                   {Math.round(selectedSlice.ratio * 100)}%
                 </span>
               </span>
-              <button
+              <Button variant="solid"
                 type="button"
                 onClick={() => onSelectCategory?.(selectedSlice.category)}
-                className="min-h-[44px] shrink-0 rounded-chip bg-primary px-3 text-xs font-semibold text-on-solid transition-colors hover:bg-primary-hover cursor-pointer"
+                className="shrink-0"
               >
                 Ver lançamentos
-              </button>
+              </Button>
             </div>
           )}
 

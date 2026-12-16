@@ -1,3 +1,4 @@
+import { Button } from './ui/Button';
 import { useEffect, useRef } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { LumenLogo } from './LumenLogo';
@@ -84,17 +85,17 @@ export function EmailConfirmedScreen({
           </>
         )}
 
-        <button
+        <Button size="md" shape="control"
           type="button"
           onClick={onContinue}
-          className="mt-7 flex min-h-12 w-full cursor-pointer items-center justify-center rounded-control bg-accent px-5 py-3 text-sm font-bold text-on-accent transition hover:bg-accent-hover active:scale-[0.99]"
+          className="mt-7 flex w-full active:scale-[0.99]"
         >
           {confirmed
             ? 'Entrar no Lumen'
             : hasSession
               ? 'Voltar ao Lumen'
               : 'Ir para o login'}
-        </button>
+        </Button>
       </div>
     </main>
   );

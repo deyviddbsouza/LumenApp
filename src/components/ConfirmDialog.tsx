@@ -1,3 +1,4 @@
+import { Button, IconButton } from './ui/Button';
 import React from 'react';
 import { TriangleAlert, X } from 'lucide-react';
 import { useModalA11y } from './useModalA11y';
@@ -57,14 +58,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               {request.title}
             </h2>
           </div>
-          <button
+          <IconButton
             type="button"
             onClick={onCancel}
             aria-label="Fechar"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer shrink-0"
+            className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         <div className="lumen-modal-scroll">
@@ -77,14 +78,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </div>
 
         <div className="lumen-modal-footer flex gap-2">
-          <button
+          <Button variant="secondary" size="md"
             type="button"
             data-autofocus
             onClick={onCancel}
-            className="flex-1 min-h-[44px] rounded-full border border-border hover:bg-surface-subtle-hover px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer"
+            className="flex-1 text-ink-strong"
           >
             Cancelar
-          </button>
+          </Button>
           <button
             type="button"
             onClick={() => {

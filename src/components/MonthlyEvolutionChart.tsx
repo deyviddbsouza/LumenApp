@@ -1,3 +1,4 @@
+import { Button } from './ui/Button';
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react';
 import type { Transaction } from '../types/lumen';
@@ -115,13 +116,13 @@ export const MonthlyEvolutionChart: React.FC<MonthlyEvolutionChartProps> = ({
             Lance receitas e despesas para acompanhar se você está melhor
             ou pior que no mês passado.
           </p>
-          <button
+          <Button variant="solid"
             type="button"
             onClick={onAddExpense}
-            className="mt-4 px-3.5 py-2 rounded-chip bg-primary hover:bg-primary-hover text-xs font-semibold text-on-solid transition-colors cursor-pointer"
+            className="mt-4"
           >
             Novo lançamento
-          </button>
+          </Button>
         </div>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { Button } from '../../ui/Button';
 import React from 'react';
 import {
   Save,
@@ -55,15 +56,15 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             Adicione, altere ou apague individualmente qualquer informação do seu cadastro
           </p>
         </div>
-        <button
+        <Button variant="dangerOutline"
           type="button"
           onClick={handleClearAllOptionalFields}
           disabled={savingProfile}
-          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-chip border border-border hover:border-danger-border-strong-hover hover:bg-danger-tint-hover px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-danger-text-hover transition-colors cursor-pointer"
+          className="text-ink-muted"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Apagar opcionais</span>
-        </button>
+        </Button>
       </div>
 
       <form onSubmit={handleSaveCoreProfile} noValidate className="space-y-4">
@@ -311,14 +312,14 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
         </div>
 
         <div className="pt-2 flex justify-end">
-          <button
+          <Button
             type="submit"
             disabled={savingProfile}
-            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-on-accent transition-colors shadow-xs cursor-pointer"
+            className="w-full sm:w-auto shadow-xs"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{savingProfile ? 'Salvando...' : 'Salvar informações'}</span>
-          </button>
+          </Button>
         </div>
       </form>
     </section>

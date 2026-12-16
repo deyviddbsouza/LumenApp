@@ -1,3 +1,4 @@
+import { Button } from './ui/Button';
 import React, { useMemo, useState } from 'react';
 import { CornerDownLeft, Sparkles } from 'lucide-react';
 import type { Account, CreditCard, ParsedQuickEntry } from '../types/lumen';
@@ -68,22 +69,22 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
           </div>
 
           {!hasAccount ? (
-            <button
+            <Button variant="solid"
               type="button"
               onClick={onRequireAccount}
-              className="w-full sm:w-auto min-h-[40px] rounded-chip bg-primary hover:bg-primary-hover px-3.5 py-2 text-xs font-semibold text-on-solid transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="w-full sm:w-auto shrink-0"
             >
               Criar primeira conta
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button variant="solid"
               type="submit"
               disabled={!parsed}
-              className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-chip bg-primary hover:bg-primary-hover disabled:bg-surface-muted disabled:text-ink-disabled px-3.5 py-2 text-xs font-semibold text-on-solid transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="w-full sm:w-auto disabled:bg-surface-muted disabled:text-ink-disabled shrink-0"
             >
               <span>Lançar</span>
               <CornerDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
 

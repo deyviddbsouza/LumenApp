@@ -1,3 +1,4 @@
+import { Button, IconButton } from '../ui/Button';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   CreditCard as CardIcon,
@@ -47,12 +48,6 @@ const KIND_LABELS: Record<Account['kind'], string> = {
   investment: 'Investimentos',
   wallet: 'Carteira',
 };
-
-const actionBtn =
-  'min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-ink-faint cursor-pointer transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100';
-
-const addBtn =
-  'min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-3.5 py-2 text-xs font-bold text-on-accent transition-colors cursor-pointer whitespace-nowrap';
 
 const sectionCard =
   'lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4';
@@ -151,10 +146,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       <section className={sectionCard}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-[15px] font-bold text-ink-secondary">Contas</h3>
-          <button type="button" onClick={onAddAccount} className={addBtn}>
+          <Button type="button" onClick={onAddAccount}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Nova</span>
-          </button>
+          </Button>
         </div>
 
         {state.accounts.length === 0 ? (
@@ -166,14 +161,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             <p className="mt-1 text-xs text-ink-muted">
               Adicione suas contas correntes, carteiras ou reservas para acompanhar seu saldo real.
             </p>
-            <button
+            <Button
               type="button"
               onClick={onAddAccount}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2.5 text-xs font-bold text-on-accent cursor-pointer"
+              className="mt-4"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Criar primeira conta</span>
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
@@ -230,22 +225,22 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       <Scale className="h-3 w-3" aria-hidden="true" />
                       Ajustar saldo
                     </button>
-                    <button
+                    <IconButton shape="rounded"
                       type="button"
                       onClick={() => onEditAccount(acc)}
                       aria-label={`Editar ${acc.name}`}
-                      className={`${actionBtn} hover:text-ink-hover hover:bg-surface-muted-hover`}
+                      className="text-ink-faint transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:text-ink-hover hover:bg-surface-muted-hover"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton shape="rounded"
                       type="button"
                       onClick={() => onDeleteAccount(acc.id)}
                       aria-label={`Excluir ${acc.name}`}
-                      className={`${actionBtn} hover:text-danger-text-hover hover:bg-danger-tint-hover`}
+                      className="text-ink-faint transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:text-danger-text-hover hover:bg-danger-tint-hover"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    </IconButton>
                   </div>
                 </div>
               );
@@ -263,10 +258,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               Faturas calculadas automaticamente a partir das compras no cartão
             </p>
           </div>
-          <button type="button" onClick={onAddCard} className={addBtn}>
+          <Button type="button" onClick={onAddCard}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Novo</span>
-          </button>
+          </Button>
         </div>
 
         {state.cards.length === 0 ? (
@@ -278,14 +273,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             <p className="mt-1 text-xs text-ink-muted">
               Adicione seus cartões para controlar limite disponível, fechamento e pagamento de faturas.
             </p>
-            <button
+            <Button
               type="button"
               onClick={onAddCard}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2.5 text-xs font-bold text-on-accent cursor-pointer"
+              className="mt-4"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Adicionar cartão</span>
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
@@ -319,22 +314,22 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       </p>
                     </div>
                     <div className="inline-flex items-center gap-1 shrink-0">
-                      <button
+                      <IconButton shape="rounded"
                         type="button"
                         onClick={() => onEditCard(card)}
                         aria-label={`Editar cartão ${card.name}`}
-                        className={`${actionBtn} hover:text-ink-hover hover:bg-surface-muted-hover`}
+                        className="text-ink-faint transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:text-ink-hover hover:bg-surface-muted-hover"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
+                      </IconButton>
+                      <IconButton shape="rounded"
                         type="button"
                         onClick={() => onDeleteCard(card.id)}
                         aria-label={`Excluir cartão ${card.name}`}
-                        className={`${actionBtn} hover:text-danger-text-hover hover:bg-danger-tint-hover`}
+                        className="text-ink-faint transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:text-danger-text-hover hover:bg-danger-tint-hover"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                      </IconButton>
                     </div>
                   </div>
 
@@ -433,21 +428,21 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <button
+                    <Button variant="dark"
                       type="button"
                       disabled={openInvoiceCents === 0 || state.accounts.length === 0}
                       onClick={() => {
                         setPayAccountId(state.accounts[0]?.id ?? '');
                         setPayingCardId(card.id);
                       }}
-                      className="min-h-[40px] rounded-full bg-primary-max hover:bg-primary-soft-hover disabled:opacity-40 px-4 py-2 text-xs font-bold text-on-solid transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+                      
                     >
                       {openInvoiceCents === 0
                         ? 'Sem fatura aberta'
                         : state.accounts.length === 0
                         ? 'Crie uma conta para pagar'
                         : 'Pagar fatura'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               );
@@ -475,10 +470,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               /ano)
             </p>
           </div>
-          <button type="button" onClick={onAddSubscription} className={addBtn}>
+          <Button type="button" onClick={onAddSubscription}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Nova</span>
-          </button>
+          </Button>
         </div>
 
         {state.subscriptions.length === 0 ? (
@@ -490,14 +485,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             <p className="mt-1 text-xs text-ink-muted">
               Cadastre seus serviços mensais ou anuais para enxergar o impacto no seu orçamento.
             </p>
-            <button
+            <Button
               type="button"
               onClick={onAddSubscription}
-              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2.5 text-xs font-bold text-on-accent cursor-pointer"
+              className="mt-4"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Adicionar assinatura
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
@@ -556,22 +551,22 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     >
                       {isActive ? 'Pausar' : 'Reativar'}
                     </button>
-                    <button
+                    <IconButton shape="rounded"
                       type="button"
                       onClick={() => onEditSubscription(sub)}
                       aria-label={`Editar ${sub.name}`}
-                      className={`${actionBtn} hover:text-ink-hover hover:bg-surface-muted-hover`}
+                      className="text-ink-faint transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:text-ink-hover hover:bg-surface-muted-hover"
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton shape="rounded"
                       type="button"
                       onClick={() => onDeleteSubscription(sub.id)}
                       aria-label={`Excluir ${sub.name}`}
-                      className={`${actionBtn} hover:text-danger-text-hover hover:bg-danger-tint-hover`}
+                      className="text-ink-faint transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:text-danger-text-hover hover:bg-danger-tint-hover"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    </IconButton>
                   </div>
                 </div>
               );
@@ -625,15 +620,15 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             )}
             </div>
             <div className="lumen-modal-footer flex gap-2">
-              <button
+              <Button variant="secondary"
                 type="button"
                 disabled={adjustSaving}
                 onClick={closeAdjustDialog}
-                className="flex-1 min-h-[40px] rounded-chip border border-border px-4 py-2.5 text-xs font-semibold text-ink-secondary cursor-pointer disabled:opacity-50"
+                className="flex-1 text-ink-secondary"
               >
                 Cancelar
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={adjustSaving}
                 onClick={async () => {
@@ -654,10 +649,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                     adjustSavingRef.current = false;
                   }
                 }}
-                className="flex-1 min-h-[40px] rounded-chip bg-accent hover:bg-accent-hover disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-on-accent cursor-pointer"
+                className="flex-1"
               >
                 {adjustSaving ? 'Ajustando...' : 'Ajustar saldo'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { IconButton } from './ui/Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { ModalPortal } from './ModalPortal';
@@ -70,14 +71,14 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
             >
               Categoria
             </h2>
-            <button
+            <IconButton
               type="button"
               onClick={onClose}
               aria-label="Fechar"
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer shrink-0"
+              className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
             >
               <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </IconButton>
           </div>
 
           <div className="lumen-modal-scroll space-y-3">

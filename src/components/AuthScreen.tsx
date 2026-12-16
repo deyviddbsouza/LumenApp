@@ -1,3 +1,4 @@
+import { Button, IconButton } from './ui/Button';
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -323,14 +324,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       ) : (
       <section className="relative w-full max-w-[420px]">
         {mode !== 'reset' && (
-        <button
+        <IconButton
           type="button"
           onClick={() => setStep('welcome')}
           aria-label="Voltar para as boas-vindas"
-          className="absolute -top-2 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border-soft bg-card text-ink-secondary-soft shadow-sm transition-colors hover:text-ink-max-hover"
+          className="absolute -top-2 left-0 flex border border-border-soft bg-card text-ink-secondary-soft shadow-sm hover:text-ink-max-hover"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-        </button>
+        </IconButton>
         )}
         <div className="mb-10 flex flex-col items-center text-center">
           <svg
@@ -530,18 +531,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   aria-invalid={Boolean(showPasswordError)}
                   className={`${inputClassName(showPasswordError)} pr-12`}
                 />
-                <button
+                <IconButton shape="rounded"
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-chip min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-ink-faint-soft transition-colors hover:text-ink-secondary-hover"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-faint-soft hover:text-ink-secondary-hover"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
                   ) : (
                     <Eye className="h-4 w-4" aria-hidden="true" />
                   )}
-                </button>
+                </IconButton>
               </div>
               {fieldError(showPasswordError)}
 
@@ -658,10 +659,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             )}
 
             {!(mode === 'reset' && !recoveryAccessToken) && (
-            <button
+            <Button size="md" shape="control"
               type="submit"
               disabled={loading}
-              className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-control bg-accent px-5 py-3 text-sm font-bold text-on-accent transition hover:bg-accent-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full active:scale-[0.99]"
             >
               {loading ? (
                 <>
@@ -677,7 +678,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               ) : (
                 'Entrar'
               )}
-            </button>
+            </Button>
             )}
 
             {(mode === 'forgot' || mode === 'reset') && (

@@ -1,3 +1,4 @@
+import { Button, IconButton } from './ui/Button';
 import React from 'react';
 import {
   ChevronRight,
@@ -96,14 +97,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
 
-          <button
+          <IconButton shape="rounded"
             type="button"
             onClick={onCloseMobile}
             aria-label="Fechar menu"
-            className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-chip text-ink-faint-soft hover:text-ink-max-hover hover:bg-surface-soft-muted-hover cursor-pointer"
+            className="lg:hidden text-ink-faint-soft hover:text-ink-max-hover hover:bg-surface-soft-muted-hover"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Interactive User Profile Card -> Goes to Profile Section */}
@@ -274,14 +275,14 @@ export const MobileBottomNav: React.FC<{
       <div className="grid grid-cols-[1fr_1.15fr_0.9fr_1.35fr_0.8fr] items-end">
         {tabs.map(renderTab)}
         <div className="flex justify-center">
-          <button
+          <Button
             type="button"
             onClick={onNewTransaction}
             aria-label="Adicionar despesa"
-            className="-mt-7 h-14 w-14 rounded-full bg-accent hover:bg-accent-hover text-on-accent shadow-float shadow-accent-strong/30 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+            className="-mt-7 h-14 w-14 shadow-float shadow-accent-strong/30 flex active:scale-95 transition-transform"
           >
             <Plus className="h-7 w-7" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
         {rightTabs.map(renderTab)}
       </div>

@@ -1,3 +1,4 @@
+import { Button, IconButton } from './ui/Button';
 import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileUp, X } from 'lucide-react';
 import type { Account, CreditCard, CustomCategory, Transaction } from '../types/lumen';
@@ -301,15 +302,15 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             Importar extrato do banco
           </h2>
           </div>
-          <button
+          <IconButton
             type="button"
             onClick={onClose}
             disabled={importing}
             aria-label="Fechar"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer shrink-0"
+            className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         <div className="lumen-modal-form min-w-0">
@@ -474,7 +475,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="block min-w-0 flex-1 sm:flex-none sm:w-auto sm:max-w-[160px] rounded-chip border border-border bg-surface-subtle px-2 py-2 min-h-[40px] text-xs text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+                      className="block min-w-0 flex-1 sm:flex-none sm:w-auto sm:max-w-[160px] rounded-chip border border-border bg-surface-subtle px-2 py-2 min-h-[44px] text-xs text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
                     >
                       {(categoryNamesForKind(
                         customCategories,
@@ -628,46 +629,46 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           <div className="lumen-modal-footer pt-1">
             {balanceMismatch && bankBalanceCents !== null ? (
               <div className="flex flex-col gap-2">
-                <button
+                <Button size="md"
                   type="button"
                   onClick={() => void handleImport('adjust')}
                   disabled={importing || selectedRows.length === 0 || accounts.length === 0}
-                  className="w-full min-h-[44px] rounded-chip bg-accent hover:bg-accent-hover disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-on-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full"
                 >
                   {importing
                     ? 'Importando...'
                     : `Importar e ajustar saldo para ${formatBRL(bankBalanceCents)}`}
-                </button>
+                </Button>
                 <div className="flex gap-2">
-                  <button
+                  <Button variant="secondary" size="md"
                     type="button"
                     onClick={onClose}
                     disabled={importing}
-                    className="flex-1 min-h-[44px] rounded-chip border border-border hover:bg-surface-subtle-hover px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer"
+                    className="flex-1 text-ink-strong"
                   >
                     Cancelar
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="secondary" size="md"
                     type="button"
                     onClick={() => void handleImport('without-adjust')}
                     disabled={importing || selectedRows.length === 0 || accounts.length === 0}
-                    className="flex-1 min-h-[44px] rounded-chip border border-border hover:bg-surface-subtle-hover disabled:opacity-40 px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    className="flex-1 text-ink-strong"
                   >
                     Importar sem ajustar
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
               <div className="flex gap-2">
-                <button
+                <Button variant="secondary" size="md"
                   type="button"
                   onClick={onClose}
                   disabled={importing}
-                  className="flex-1 min-h-[44px] rounded-chip border border-border hover:bg-surface-subtle-hover px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer"
+                  className="flex-1 text-ink-strong"
                 >
                   {importedCount !== null ? 'Fechar' : 'Cancelar'}
-                </button>
-                <button
+                </Button>
+                <Button size="md"
                   type="button"
                   onClick={() => void handleImport('direct')}
                   disabled={
@@ -676,14 +677,14 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     accounts.length === 0 ||
                     bankBalanceInvalid
                   }
-                  className="flex-1 min-h-[44px] rounded-chip bg-accent hover:bg-accent-hover disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-on-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="flex-1"
                 >
                   {importing
                     ? 'Importando...'
                     : `Importar ${selectedRows.length} ${
                         selectedRows.length === 1 ? 'lançamento' : 'lançamentos'
                       }`}
-                </button>
+                </Button>
               </div>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { Button, IconButton } from '../ui/Button';
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from '../useModalA11y';
 import { ModalPortal } from '../ModalPortal';
@@ -137,14 +138,14 @@ export const CardModal: React.FC<CardModalProps> = ({
             {editingCard ? 'Editar Cartão' : 'Novo Cartão de Crédito'}
           </h2>
           </div>
-          <button
+          <IconButton
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer shrink-0"
+            className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         <form onSubmit={handleSubmit} className="lumen-modal-form min-w-0">
@@ -300,19 +301,19 @@ export const CardModal: React.FC<CardModalProps> = ({
           </div>
 
           <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
-            <button
+            <Button variant="secondary" size="md"
               type="button"
               onClick={onClose}
-              className="min-h-[48px] px-5 py-3 rounded-full border border-border text-sm font-semibold text-ink-muted hover:bg-surface-subtle-hover cursor-pointer"
+              className="text-ink-muted"
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button size="md"
               type="submit"
-              className="min-h-[48px] px-6 py-3 rounded-full bg-accent hover:bg-accent-hover text-sm font-bold text-on-accent transition-colors cursor-pointer"
+              
             >
               {editingCard ? 'Salvar cartão' : 'Adicionar cartão'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

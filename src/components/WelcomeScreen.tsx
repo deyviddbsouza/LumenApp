@@ -1,3 +1,4 @@
+import { Button, IconButton } from './ui/Button';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownRight,
@@ -285,7 +286,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           aria-label="Escolher benefício"
         >
           {SLIDES.map((s, i) => (
-            <button
+            <IconButton shape="rounded"
               key={s.id}
               type="button"
               onClick={() => {
@@ -294,31 +295,31 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               }}
               aria-label={`Benefício ${i + 1} de ${SLIDES.length}: ${s.title}`}
               aria-current={i === index ? 'true' : undefined}
-              className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center"
+              className="flex"
             >
               <span
                 className={`h-2 rounded-full transition-all duration-200 ${
                   i === index ? 'w-7 bg-accent-strong' : 'w-2 bg-track-strong'
                 }`}
               />
-            </button>
+            </IconButton>
           ))}
         </div>
 
-        <button
+        <Button variant="dark" size="lg"
           type="button"
           onClick={onRegister}
-          className="mt-4 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-full bg-primary-max px-6 py-4 text-base font-bold text-on-solid shadow-float shadow-elevation/15 transition hover:bg-primary-soft-hover active:scale-[0.99]"
+          className="mt-4 flex w-full shadow-float shadow-elevation/15 active:scale-[0.99]"
         >
           Cadastrar
-        </button>
-        <button
+        </Button>
+        <Button variant="ghost" size="lg"
           type="button"
           onClick={onLogin}
-          className="mt-2 min-h-[44px] w-full cursor-pointer rounded-full px-6 py-3 text-base font-bold text-accent-text transition-colors hover:text-accent-text-deep-hover"
+          className="mt-2 w-full"
         >
           Já sou cadastrado
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -337,14 +338,14 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
   onBack,
 }) => (
   <section className="relative mx-auto w-full max-w-[440px] text-center">
-    <button
+    <IconButton
       type="button"
       onClick={onBack}
       aria-label="Voltar para as boas-vindas"
-      className="absolute -top-2 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border-soft bg-card text-ink-secondary-soft shadow-sm transition-colors hover:text-ink-max-hover"
+      className="absolute -top-2 left-0 flex border border-border-soft bg-card text-ink-secondary-soft shadow-sm hover:text-ink-max-hover"
     >
       <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-    </button>
+    </IconButton>
 
     <div className="flex flex-col items-center pt-10">
       <span className="flex h-20 w-20 items-center justify-center rounded-panel border border-border-soft bg-card shadow-float shadow-elevation/10">
@@ -358,21 +359,21 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
       </p>
     </div>
 
-    <button
+    <Button size="lg"
       type="button"
       onClick={onEmail}
-      className="mt-10 flex min-h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-accent px-6 py-4 text-base font-bold text-on-accent shadow-float shadow-accent-strong/25 transition hover:bg-accent-hover active:scale-[0.99]"
+      className="mt-10 flex w-full shadow-float shadow-accent-strong/25 active:scale-[0.99]"
     >
       <Mail className="h-5 w-5" aria-hidden="true" />
       Continuar com E-mail
-    </button>
-    <button
+    </Button>
+    <Button variant="ghost" size="lg"
       type="button"
       onClick={onRegister}
-      className="mt-2 min-h-[44px] w-full cursor-pointer rounded-full px-6 py-3 text-base font-bold text-accent-text transition-colors hover:text-accent-text-deep-hover"
+      className="mt-2 w-full"
     >
       Cadastrar
-    </button>
+    </Button>
 
     <p className="mt-8 text-xs leading-relaxed text-ink-muted-soft">
       Ambiente privado e isolado. Seus dados não são compartilhados.

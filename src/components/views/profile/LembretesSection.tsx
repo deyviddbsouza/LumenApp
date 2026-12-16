@@ -74,7 +74,7 @@ export const LembretesSection: React.FC<LembretesSectionProps> = ({ form, remind
                     [item.kind]: !enabled,
                   })
                 }
-                className="min-h-[40px] inline-flex items-center cursor-pointer shrink-0"
+                className="min-h-[44px] inline-flex items-center cursor-pointer shrink-0"
               >
                 <span
                   aria-hidden="true"

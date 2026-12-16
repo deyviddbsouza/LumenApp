@@ -1,3 +1,4 @@
+import { IconButton } from '../ui/Button';
 import React from 'react';
 import {
   Bell,
@@ -169,14 +170,14 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
             {AVATAR_SWATCHES.map((sw) => {
               const selected = user.avatarColor === sw.color;
               return (
-                <button
+                <IconButton
                   key={sw.color}
                   type="button"
                   onClick={() => handleSelectAvatarColor(sw.color)}
                   title={sw.label}
                   aria-label={`Selecionar cor ${sw.label}`}
                   aria-pressed={selected}
-                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full cursor-pointer"
+                  
                 >
                   <span
                     aria-hidden="true"
@@ -187,7 +188,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                     }`}
                     style={{ backgroundColor: sw.color }}
                   />
-                </button>
+                </IconButton>
               );
             })}
           </div>
@@ -252,14 +253,14 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
           }`}
         >
           <span>{profileFeedback.text}</span>
-          <button
+          <IconButton
             type="button"
             onClick={() => setProfileFeedback(null)}
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full hover:bg-overlay-hover-5 cursor-pointer shrink-0"
+            className="hover:bg-overlay-hover-5"
             aria-label="Fechar aviso"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
       )}
 

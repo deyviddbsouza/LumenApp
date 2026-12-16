@@ -1,3 +1,4 @@
+import { Button } from '../../ui/Button';
 import React from 'react';
 import {
   ShieldAlert,
@@ -80,17 +81,17 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                 placeholder="EXCLUIR"
                 className="rounded-chip border border-danger-border-strong bg-card px-3 py-1.5 text-xs font-mono text-danger-text-deep focus:outline-none"
               />
-              <button
+              <Button variant="danger"
                 type="button"
                 disabled={
                   deletingAccount ||
                   deletePhrase.trim().toUpperCase() !== 'EXCLUIR'
                 }
                 onClick={handleDeleteAccount}
-                className="rounded-chip bg-danger-strong hover:bg-danger disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-on-solid cursor-pointer"
+                
               >
                 {deletingAccount ? 'Excluindo...' : 'Confirmar exclusão'}
-              </button>
+              </Button>
               <button
                 type="button"
                 onClick={() => {

@@ -1,3 +1,4 @@
+import { Button } from '../../ui/Button';
 import React from 'react';
 import {
   Check,
@@ -127,13 +128,13 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
         )}
 
         <div className="flex justify-end">
-          <button
+          <Button
             type="submit"
             disabled={savingPassword}
-            className="w-full sm:w-auto min-h-[40px] rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 px-4 py-2 text-xs font-bold text-on-accent cursor-pointer"
+            className="w-full sm:w-auto"
           >
             {savingPassword ? 'Atualizando...' : 'Atualizar senha'}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

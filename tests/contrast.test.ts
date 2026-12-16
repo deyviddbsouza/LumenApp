@@ -132,7 +132,7 @@ describe('contraste — mecanismos presentes no código', () => {
     'utf8'
   );
   const transactions = readFileSync(
-    new URL('../src/components/views/TransactionsView.tsx', import.meta.url),
+    new URL('../src/components/ui/Button.tsx', import.meta.url),
     'utf8'
   );
 

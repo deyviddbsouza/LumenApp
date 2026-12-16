@@ -1,3 +1,4 @@
+import { Button } from './ui/Button';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { ModalPortal } from './ModalPortal';
 
@@ -167,21 +168,21 @@ export class ErrorBoundary extends Component<
           variant === 'compact' ? 'mt-3' : 'mt-5'
         }`}
       >
-        <button
+        <Button size="md"
           type="button"
           onClick={this.handleRetry}
-          className="min-h-[44px] inline-flex items-center justify-center rounded-full bg-accent hover:bg-accent-hover px-6 py-2.5 text-sm font-bold text-on-accent shadow-sm transition-colors cursor-pointer"
+          className="shadow-sm"
         >
           Tentar novamente
-        </button>
+        </Button>
         {secondaryLabel && (
-          <button
+          <Button variant="secondary" size="md"
             type="button"
             onClick={this.handleSecondary}
-            className="min-h-[44px] inline-flex items-center justify-center rounded-full border border-border bg-card hover:bg-surface-subtle-hover px-6 py-2.5 text-sm font-semibold text-ink transition-colors cursor-pointer"
+            className="text-ink"
           >
             {secondaryLabel}
-          </button>
+          </Button>
         )}
       </div>
     );
