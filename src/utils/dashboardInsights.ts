@@ -72,6 +72,52 @@ export function monthComparisonLabel(
   return `${kind} ${Math.abs(pct)}% ${adjective} que em ${month}`;
 }
 
+export interface MonthlyEvolutionPoint {
+  monthKey: string;
+  incomeCents: number;
+  expenseCents: number;
+  netCents: number;
+}
+
+/**
+ * Evolução histórica (realizada) de receitas × despesas: janela de
+ * `months` meses terminando no mês selecionado no dashboard
+ * (`endMonthKey`), em ordem cronológica. Mesma regra do Balanço
+ * mensal: pendentes entram (são do mês), transferências ficam fora
+ * (não são receita nem despesa). Meses sem movimentação vêm zerados
+ * para a janela ter sempre o mesmo tamanho. Não é projeção.
+ */
+export function buildMonthlyEvolution(
+  transactions: Transaction[],
+  endMonthKey: string,
+  months = 6
+): MonthlyEvolutionPoint[] {
+  const points: MonthlyEvolutionPoint[] = [];
+  const byMonth = new Map<string, MonthlyEvolutionPoint>();
+  for (let offset = months - 1; offset >= 0; offset -= 1) {
+    const monthKey = shiftMonthKey(endMonthKey, -offset);
+    const point: MonthlyEvolutionPoint = {
+      monthKey,
+      incomeCents: 0,
+      expenseCents: 0,
+      netCents: 0,
+    };
+    points.push(point);
+    byMonth.set(monthKey, point);
+  }
+  for (const tx of transactions) {
+    if (tx.type !== 'income' && tx.type !== 'expense') continue;
+    const point = byMonth.get(tx.date.slice(0, 7));
+    if (!point) continue;
+    if (tx.type === 'income') point.incomeCents += tx.amountCents;
+    else point.expenseCents += tx.amountCents;
+  }
+  for (const point of points) {
+    point.netCents = point.incomeCents - point.expenseCents;
+  }
+  return points;
+}
+
 /** Percentual do limite do cartão usado pela fatura aberta (0 sem limite). */
 export function cardLimitUsagePct(
   openInvoiceCents: number,

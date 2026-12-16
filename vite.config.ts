@@ -54,7 +54,7 @@ export default defineConfig(() => {
           name: 'Lumen — Controle Financeiro',
           short_name: 'Lumen',
           description:
-            'Sistema de controle financeiro pessoal, contas, cartões, projeção de fluxo de caixa e metas.',
+            'Sistema de controle financeiro pessoal: contas, cartões, planejamento mensal, evolução de receitas e despesas e metas.',
           theme_color: '#F7F7F4',
           background_color: '#F7F7F4',
           display: 'standalone',

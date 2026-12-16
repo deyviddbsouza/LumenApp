@@ -37,6 +37,7 @@ import { QuickEntryBar } from '../QuickEntryBar';
 import { RemindersCard } from '../RemindersCard';
 import type { Reminder } from '../../utils/reminders';
 import { CategoryDonutChart } from '../CategoryDonutChart';
+import { MonthlyEvolutionChart } from '../MonthlyEvolutionChart';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { useCountUp } from '../useCountUp';
 
@@ -474,7 +475,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </section>
         {/* Accounts list */}
-        <section className="order-8">
+        <section className="order-9">
           <div className="flex items-center justify-between px-1 mb-2.5">
             <h2 className="text-[15px] font-bold text-ink-secondary">Contas</h2>
             <button
@@ -675,8 +676,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             )}
           </div>
         </section>
+        {/* Evolução histórica de 6 meses (realizado, sem projeção) */}
+        <section className="order-8 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
+          <ErrorBoundary
+            variant="compact"
+            label="gráfico de evolução mensal"
+            resetKeys={[selectedMonth]}
+          >
+            <MonthlyEvolutionChart
+              transactions={state.transactions}
+              endMonthKey={selectedMonth}
+              onAddExpense={() => onOpenNewTransaction('expense')}
+              privacyHidden={privacyHidden}
+            />
+          </ErrorBoundary>
+        </section>
         {/* Credit cards list */}
-        <section className="order-9">
+        <section className="order-10">
           <div className="flex items-center justify-between px-1 mb-2.5">
             <h2 className="text-[15px] font-bold text-ink-secondary">
               Cartões de crédito

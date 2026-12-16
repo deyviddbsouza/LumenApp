@@ -23,16 +23,16 @@ describe('Dashboard desktop (duas colunas)', () => {
     ).toBe(2);
   });
 
-  test('ordem mobile preservada pelos order-* (1 a 9, sem repetir)', () => {
-    const orders = [...overview.matchAll(/[\" ]order-([1-9])[\" ]/g)].map((m) =>
+  test('ordem mobile preservada pelos order-* (1 a 10, sem repetir)', () => {
+    const orders = [...overview.matchAll(/[\" ]order-(10|[1-9])[\" ]/g)].map((m) =>
       Number(m[1])
     );
     expect([...orders].sort((a, b) => a - b)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
     ]);
     // Cada card mantém seu lugar de sempre na sequência do celular:
     // saldo, onboarding, avisos, lançamento rápido, planejamento,
-    // gráfico, balanço, contas, cartões.
+    // gráfico, balanço, evolução, contas, cartões.
     const byMarker: Array<[string, number]> = [
       ['Saldo atual em contas', 1],
       ['Comece cadastrando', 2],
@@ -41,8 +41,9 @@ describe('Dashboard desktop (duas colunas)', () => {
       ['Planejamento mensal', 5],
       ['Despesas por categoria', 6],
       ['Balanço mensal', 7],
-      ['>Contas</h2>', 8],
-      ['Cartões de crédito', 9],
+      ['MonthlyEvolutionChart', 8],
+      ['>Contas</h2>', 9],
+      ['Cartões de crédito', 10],
     ];
     for (const [marker, order] of byMarker) {
       const at = overview.indexOf(marker, overview.indexOf('return ('));
@@ -66,6 +67,7 @@ describe('Dashboard desktop (duas colunas)', () => {
       'RemindersCard',
       'CategoryDonutChart',
       'Balanço mensal',
+      'MonthlyEvolutionChart',
       'Cartões de crédito',
     ]) {
       expect(side).toContain(marker);

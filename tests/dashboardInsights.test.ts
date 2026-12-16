@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  buildMonthlyEvolution,
   cardLimitUsagePct,
   compareMonthTotals,
   computeAccountBalancesCents,
@@ -79,5 +80,45 @@ describe('saldos por conta em uma passada', () => {
     }
     expect(balances.get('a1')).toBe(10000);
     expect(balances.get('a2')).toBe(3000);
+  });
+});
+
+describe('evolução mensal de 6 meses (histórico realizado)', () => {
+  const tx = (partial: Partial<Transaction>): Transaction =>
+    ({
+      id: Math.random().toString(),
+      type: 'expense',
+      amountCents: 0,
+      accountId: 'a1',
+      status: 'paid',
+      date: '2026-12-10',
+      ...partial,
+    }) as Transaction;
+
+  test('janela termina no mês selecionado, cronológica, com virada de ano', () => {
+    const points = buildMonthlyEvolution([], '2027-02');
+    expect(points.map((p) => p.monthKey)).toEqual([
+      '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02',
+    ]);
+    expect(points.every((p) => p.netCents === 0)).toBe(true);
+  });
+
+  test('soma receitas/despesas por mês; pendente entra, transferência fora', () => {
+    const points = buildMonthlyEvolution(
+      [
+        tx({ type: 'income', amountCents: 650000, date: '2026-12-05' }),
+        tx({ type: 'expense', amountCents: 150000, date: '2026-12-08', status: 'pending' }),
+        tx({ type: 'expense', amountCents: 50000, date: '2026-11-20' }),
+        tx({ type: 'transfer', amountCents: 99900, date: '2026-12-09', targetAccountId: 'a2' }),
+        tx({ type: 'income', amountCents: 77700, date: '2026-06-15' }), // fora da janela
+      ],
+      '2026-12'
+    );
+    const dez = points[5]!;
+    expect(dez.incomeCents).toBe(650000);
+    expect(dez.expenseCents).toBe(150000);
+    expect(dez.netCents).toBe(500000);
+    expect(points[4]!.expenseCents).toBe(50000);
+    expect(points[4]!.netCents).toBe(-50000);
   });
 });
