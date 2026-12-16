@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from './useModalA11y';
 import { ModalPortal } from './ModalPortal';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import type {
   Account,
   CreditCard,
@@ -20,6 +20,8 @@ import {
   parseBRLInputToCents,
 } from '../utils/formatters';
 import { categoryNamesForKind } from '../utils/categories';
+import { categoryIcon } from './categoryIcons';
+import { CategoryPickerSheet } from './CategoryPickerSheet';
 
 interface TransactionModalProps {
   open: boolean;
@@ -56,6 +58,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [installmentTotal, setInstallmentTotal] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [categorySheetOpen, setCategorySheetOpen] = useState(false);
 
   const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
   const submittedRef = useRef(false);
@@ -66,6 +69,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   useEffect(() => {
     if (!open) {
+      setCategorySheetOpen(false);
       initializedForRef.current = null;
       return;
     }
@@ -137,6 +141,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const expenseCategoryNames = categoryNamesForKind(customCategories, 'expense');
 
   const handleModeSwitch = (next: 'expense' | 'income' | 'card' | 'transfer') => {
+    setCategorySheetOpen(false);
     setMode(next);
     setError('');
     if (next === 'income') {
@@ -233,6 +238,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     mode !== 'transfer' && category && !baseCategories.includes(category)
       ? [...baseCategories, category]
       : baseCategories;
+
+  const SelectedCategoryIcon = categoryIcon(category, customCategories);
 
   return (
     <ModalPortal>
@@ -384,25 +391,32 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
 
             {mode !== 'transfer' && (
-              <div>
-                <label
-                  htmlFor="tx-category"
+              <div className="sm:col-span-2">
+                <span
+                  id="tx-category-label"
                   className="block text-[13px] font-semibold text-ink-secondary mb-2"
                 >
                   Categoria
-                </label>
-                <select
-                  id="tx-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+                </span>
+                {/* Campo com ícone+nome atual; toque abre a folha inferior
+                    com busca e lista (CategoryPickerSheet). */}
+                <button
+                  type="button"
+                  aria-labelledby="tx-category-label tx-category-value"
+                  aria-haspopup="dialog"
+                  aria-expanded={categorySheetOpen}
+                  onClick={() => setCategorySheetOpen(true)}
+                  className="flex min-h-[48px] w-full items-center gap-3 rounded-card border border-border bg-surface-subtle px-4 py-3 text-left text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle-hover focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft cursor-pointer"
                 >
-                  {categories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                  <SelectedCategoryIcon
+                    className="h-5 w-5 shrink-0 text-ink-faint"
+                    aria-hidden="true"
+                  />
+                  <span id="tx-category-value" className="min-w-0 flex-1 whitespace-normal break-words">
+                    {category}
+                  </span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" />
+                </button>
               </div>
             )}
 
@@ -584,6 +598,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         </form>
       </div>
     </div>
+    <CategoryPickerSheet
+      open={categorySheetOpen && mode !== 'transfer'}
+      categories={categories}
+      customCategories={customCategories}
+      selected={category}
+      onSelect={setCategory}
+      onClose={() => setCategorySheetOpen(false)}
+    />
     </ModalPortal>
   );
 };

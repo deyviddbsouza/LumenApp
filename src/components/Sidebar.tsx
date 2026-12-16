@@ -272,17 +272,17 @@ export const MobileBottomNav: React.FC<{
   return (
     <nav
       aria-label="Navegação inferior"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-1 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-0.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
     >
       {/* Colunas proporcionais ao comprimento do rótulo: "Planejamento"
           inteiro (sem truncar) mesmo em 320px, mantendo o piso de 12px. */}
-      <div className="grid grid-cols-[1.02fr_1.18fr_0.92fr_1.38fr_0.72fr] items-end">
+      <div className="grid grid-cols-[1fr_1.15fr_0.9fr_1.35fr_0.8fr] items-end">
         {tabs.map(renderTab)}
         <div className="flex justify-center">
           <button
             type="button"
             onClick={onNewTransaction}
-            aria-label="Novo lançamento"
+            aria-label="Adicionar despesa"
             className="-mt-7 h-14 w-14 rounded-full bg-accent hover:bg-accent-hover text-on-accent shadow-float shadow-accent-strong/30 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
           >
             <Plus className="h-7 w-7" aria-hidden="true" />

@@ -220,7 +220,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     ) : null;
 
   return (
-    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-surface px-4 py-10 text-ink-max">
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-surface px-4 pt-[calc(env(safe-area-inset-top)+2.5rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] text-ink-max">
       <div
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_-5%,rgba(251,191,36,0.18),transparent),radial-gradient(ellipse_50%_40%_at_50%_110%,rgba(245,158,11,0.10),transparent)]"
         aria-hidden="true"

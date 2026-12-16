@@ -33,7 +33,7 @@ export function EmailConfirmedScreen({
   return (
     <main
       role={confirmed ? 'status' : 'alert'}
-      className="flex min-h-dvh flex-col items-center justify-center bg-surface px-5 py-10 text-ink"
+      className="flex min-h-dvh flex-col items-center justify-center bg-surface px-5 pt-[calc(env(safe-area-inset-top)+2.5rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] text-ink"
     >
       <div className="w-full max-w-sm rounded-panel border border-border bg-card px-6 py-8 text-center shadow-sm sm:px-8">
         <div className="flex items-center justify-center gap-2.5">

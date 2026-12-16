@@ -266,6 +266,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               <input
                 id="card-closing"
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={31}
                 value={closingDay}
@@ -284,6 +285,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               <input
                 id="card-due"
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={31}
                 value={dueDay}

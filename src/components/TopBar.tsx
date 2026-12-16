@@ -49,13 +49,13 @@ export const TopBar: React.FC<TopBarProps> = ({
     .join('');
 
   return (
-    <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-border bg-surface/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+    <header className="sticky top-0 z-30 min-h-14 sm:min-h-16 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:pb-3 border-b border-border bg-surface/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Abrir menu de navegação"
-          className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center -ml-1.5 rounded-chip text-ink hover:bg-surface-muted-hover cursor-pointer shrink-0"
+          className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center -ml-1.5 rounded-chip text-ink hover:bg-surface-muted-hover cursor-pointer shrink-0"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -70,7 +70,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={() => onShiftMonth(-1)}
               aria-label="Mês anterior"
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink-muted hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-chip text-ink-muted hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -81,7 +81,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={() => onShiftMonth(1)}
               aria-label="Próximo mês"
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink-muted hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-chip text-ink-muted hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
             >
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -97,7 +97,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onTogglePrivacy}
           title={privacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
           aria-label={privacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
-          className="inline-flex items-center justify-center gap-1.5 rounded-chip border border-border bg-card hover:bg-surface-subtle-hover min-h-[40px] min-w-[40px] sm:min-w-0 px-2.5 py-2 text-xs font-medium text-ink transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-chip border border-border bg-card hover:bg-surface-subtle-hover min-h-[44px] min-w-[44px] sm:min-w-0 px-2.5 py-2 text-xs font-medium text-ink transition-colors cursor-pointer"
         >
           {privacyHidden ? (
             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -130,7 +130,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenNewTransaction}
-          className="inline-flex items-center gap-1.5 rounded-chip bg-accent hover:bg-accent-hover min-h-[40px] px-2.5 sm:px-4 py-2 text-xs font-bold text-on-accent transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-chip bg-accent hover:bg-accent-hover min-h-[44px] px-2.5 sm:px-4 py-2 text-xs font-bold text-on-accent transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="sm:hidden">Lançar</span>

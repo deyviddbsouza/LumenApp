@@ -102,7 +102,7 @@ export function IntroSplash() {
     <div
       role="status"
       aria-label="Carregando o Lumen"
-      className={`lumen-intro fixed inset-0 z-[100] flex flex-col items-center justify-center bg-surface ${
+      className={`lumen-intro fixed inset-0 z-[100] flex flex-col items-center justify-center bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${
         leaving ? 'lumen-intro-leaving pointer-events-none' : ''
       }`}
     >
