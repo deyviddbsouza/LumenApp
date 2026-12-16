@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import type express from 'express';
 import type { Response } from 'express';
 import { lumenDb } from '../db.ts';

@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatBRL, formatFullDateBR } from '../../utils/formatters';
-import type { ProfileSection, ProfileViewProps } from './profile/profileTypes';
+import type { ProfileViewProps } from './profile/profileTypes';
 import { useProfileForm } from './profile/useProfileForm';
 import { DadosPessoaisSection } from './profile/DadosPessoaisSection';
 import { InformacoesExtrasSection } from './profile/InformacoesExtrasSection';

@@ -49,7 +49,6 @@ export function useData({
   const [state, setState] = useState<LumenState>(() => createEmptyState());
   const [loadingData, setLoadingData] = useState(false);
   const clearResolveRef = useRef<((cleared: boolean) => void) | null>(null);
-  const isTempId = (id: string) => id.startsWith('temp-');
   const makeTempId = () =>
     `temp-${
       typeof crypto !== 'undefined' && 'randomUUID' in crypto

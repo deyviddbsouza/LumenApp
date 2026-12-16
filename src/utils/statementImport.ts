@@ -356,7 +356,6 @@ export function parseCsv(content: string): ParsedStatement {
         ) ?? '';
     }
     const normalizedTitle = normalizeHeader(title);
-    const isBalanceRow = normalizedTitle.startsWith('saldo');
     const explicitFinal =
       /saldo (final|atual|disponivel|em conta)/.test(normalizedTitle);
     const balanceCellCents =
