@@ -121,7 +121,26 @@ A suíte (`tests/`, com Testing Library + happy-dom em `tests/ui/`)
 cobre parsers de extrato e conferência de saldo, cálculos
 financeiros, contraste WCAG, truncamento em telas estreitas, modais,
 soft delete/Desfazer, rate limit, sessões, segurança cross-site e
-fluxos de interface.
+fluxos de interface. Dois escopos merecem leitura cuidadosa:
+`tests/priority/rls.test.ts` é **estático** (lê os `.sql` e o
+bootstrap, não consulta o banco) e
+`tests/priority/concurrency.test.ts` roda **em memória/local** (não
+reproduz contenção de Postgres nem corridas do PostgREST).
+
+Verificações opt-in, fora da suíte padrão/CI, fecham essas ressalvas:
+
+```bash
+# RLS efetivamente instalado (somente leitura; sem credencial, pula)
+SUPABASE_ACCESS_TOKEN=... SUPABASE_PROJECT_REF=... bun run verify:rls-live
+#   ou: LUMEN_LIVE_DB_URL=postgresql://... bun run verify:rls-live
+
+# Concorrência real contra Postgres DESCARTÁVEL (nunca produção:
+# host Supabase é recusado e o banco precisa ter "test" no nome)
+docker run -d --name lumen-test-pg -e POSTGRES_PASSWORD=test \
+  -e POSTGRES_DB=lumen_test -p 54329:5432 postgres:16
+LUMEN_TEST_DB_URL=postgresql://postgres:test@localhost:54329/lumen_test \
+  bun run test:pg-concurrency
+```
 
 ## Publicação
 

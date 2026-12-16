@@ -27,6 +27,8 @@ import type { Account, Transaction } from '../../src/types/lumen';
  * intercalação de chamadas, mas não contenção real de Postgres/REST.
  * Onde a garantia depende do modo (ex.: FOR UPDATE no PG, transição
  * condicional no REST), o teste fixa o comportamento observável aqui.
+ * Contenção real de Postgres: opt-in tests/live/concurrency-pg.ts
+ * (banco descartável). Corridas do PostgREST seguem sem reprodução.
  */
 
 const TODAY = '2026-12-15';
@@ -42,7 +44,7 @@ async function seedTwoAccounts(
   return [a, b];
 }
 
-describe('upserts simultâneos', () => {
+describe('[em memória/local] upserts simultâneos', () => {
   test('N receitas/despesas/transferências em paralelo: contagem e saldo final exatos', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);
@@ -103,7 +105,7 @@ describe('upserts simultâneos', () => {
   });
 });
 
-describe('pagamento de fatura concorrente', () => {
+describe('[em memória/local] pagamento de fatura concorrente', () => {
   test('3 payCardInvoice simultâneos: exatamente 1 sucesso, 1 débito, demais 400', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);
@@ -224,7 +226,7 @@ async function importStatement(
   return created.length;
 }
 
-describe('importação duplicada', () => {
+describe('[em memória/local] importação duplicada', () => {
   test('reimportação sequencial do mesmo extrato não duplica (markDuplicates contra estado fresco)', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);
@@ -379,7 +381,7 @@ describe('importação duplicada', () => {
   });
 });
 
-describe('delete/restore/toggle simultâneos', () => {
+describe('[em memória/local] delete/restore/toggle simultâneos', () => {
   test('delete + restore concorrentes: estado final consistente nas duas ordens', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);

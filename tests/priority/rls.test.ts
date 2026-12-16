@@ -7,8 +7,9 @@ import { fileURLToPath } from 'url';
  * RLS/privilegios — teste ESTÁTICO: lê supabase/migrations/*.sql e
  * server/schema.ts (bootstrap endurecido) e trava o estado pretendido.
  *
- * Não prova o estado vivo do banco de produção (isso exigiria consultar
- * pg_policies/pg_class com credencial): prova que o código que cria/
+ * Não prova o estado vivo do banco de produção — quem prova é o
+ * opt-in scripts/verify-rls-live.mjs (pg_policies/pg_class ao vivo).
+ * Este teste prova que o código que cria/
  * endurece o schema continua declarando exatamente esse estado, e que
  * nenhuma tabela lumen_* nova nasce sem RLS/revisão.
  *
@@ -192,7 +193,7 @@ function rlsEnabledTables(sql: string): Set<string> {
   return tables;
 }
 
-describe('RLS — inventário de tabelas', () => {
+describe('[estático] RLS — inventário de tabelas', () => {
   test('tabelas lumen_* criadas são exatamente as 8 do app + 2 internas', () => {
     const created = new Set<string>();
     for (const [, sql] of allSources) {
@@ -251,7 +252,7 @@ describe('RLS — inventário de tabelas', () => {
   });
 });
 
-describe('RLS — estado final pretendido (server/schema.ts, bootstrap endurecido)', () => {
+describe('[estático] RLS — estado final pretendido (server/schema.ts, bootstrap endurecido)', () => {
   const policies = parsePolicies(schemaTs);
   const privileges = parsePrivileges(schemaTs);
 
@@ -317,7 +318,7 @@ describe('RLS — estado final pretendido (server/schema.ts, bootstrap endurecid
   });
 });
 
-describe('RLS — categorias (migração 002)', () => {
+describe('[estático] RLS — categorias (migração 002)', () => {
   const sql = req(migrations.get('002_lumen_categories.sql'), 'migração 002');
   const policies = parsePolicies(sql);
   const privileges = parsePrivileges(sql);
@@ -350,7 +351,7 @@ describe('RLS — categorias (migração 002)', () => {
   });
 });
 
-describe('RLS — tabelas internas e RPCs (migrações 004/005)', () => {
+describe('[estático] RLS — tabelas internas e RPCs (migrações 004/005)', () => {
   const cases = [
     {
       file: '004_lumen_rate_limits.sql',
@@ -369,7 +370,7 @@ describe('RLS — tabelas internas e RPCs (migrações 004/005)', () => {
   ];
 
   for (const { file, table, functions } of cases) {
-    describe(`${file} (${table})`, () => {
+    describe(`[estático] ${file} (${table})`, () => {
       const sql = req(migrations.get(file), file);
       const privileges = parsePrivileges(sql);
 
@@ -436,7 +437,7 @@ describe('RLS — tabelas internas e RPCs (migrações 004/005)', () => {
   }
 });
 
-describe('RLS — divergência conhecida da migração 001 (documentada, não escondida)', () => {
+describe('[estático] RLS — divergência conhecida da migração 001 (documentada, não escondida)', () => {
   const sql001 = req(migrations.get('001_lumen_schema.sql'), 'migração 001');
   const policies001 = parsePolicies(sql001);
   const appTables001 = APP_TABLES.filter((t) => t !== 'lumen_categories');
@@ -494,7 +495,7 @@ describe('RLS — divergência conhecida da migração 001 (documentada, não es
   });
 });
 
-describe('external_id — migração 006 (dedup de importação)', () => {
+describe('[estático] external_id — migração 006 (dedup de importação)', () => {
   const sql006 = req(
     migrations.get('006_lumen_transactions_external_id.sql'),
     'migração 006'

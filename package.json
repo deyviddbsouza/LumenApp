@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "verify:rls-live": "node scripts/verify-rls-live.mjs",
+    "test:pg-concurrency": "bun run tests/live/concurrency-pg.ts"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^5.3.1",
