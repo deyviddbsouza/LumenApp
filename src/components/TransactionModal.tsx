@@ -20,7 +20,7 @@ import {
   parseBRLInputToCents,
 } from '../utils/formatters';
 import { categoryNamesForKind } from '../utils/categories';
-import { categoryIcon } from './categoryIcons';
+import { categoryColorStyle, categoryIcon } from './categoryIcons';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
 
 interface TransactionModalProps {
@@ -408,10 +408,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   onClick={() => setCategorySheetOpen(true)}
                   className="flex min-h-[48px] w-full items-center gap-3 rounded-card border border-border bg-surface-subtle px-4 py-3 text-left text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle-hover focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft cursor-pointer"
                 >
-                  <SelectedCategoryIcon
-                    className="h-5 w-5 shrink-0 text-ink-faint"
-                    aria-hidden="true"
-                  />
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                    style={categoryColorStyle(category)}
+                  >
+                    <SelectedCategoryIcon className="h-5 w-5" aria-hidden="true" />
+                  </span>
                   <span id="tx-category-value" className="min-w-0 flex-1 whitespace-normal break-words">
                     {category}
                   </span>

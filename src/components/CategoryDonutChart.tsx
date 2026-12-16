@@ -17,6 +17,8 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
   privacyHidden = false,
 }) => {
   const [hoveredCat, setHoveredCat] = useState<string | null>(null);
+  // Toque na fatia seleciona e mostra o tooltip; tocar de novo filtra.
+  const [selectedCat, setSelectedCat] = useState<string | null>(null);
 
   const { slices, totalCents } = useMemo(() => {
     const map = new Map<string, number>();
@@ -44,11 +46,15 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
   const strokeWidth = 22;
   const circumference = 2 * Math.PI * radius;
 
-  const activeSlice = hoveredCat
-    ? slices.find((s) => s.category === hoveredCat)
+  const activeCat = hoveredCat ?? selectedCat;
+  const activeSlice = activeCat
+    ? slices.find((s) => s.category === activeCat)
     : undefined;
-  // Categoria em hover que saiu dos dados não pode esmaecer o gráfico todo.
-  const effectiveHovered = activeSlice ? hoveredCat : null;
+  // Categoria ativa que saiu dos dados não pode esmaecer o gráfico todo.
+  const effectiveHovered = activeSlice ? activeCat : null;
+  const selectedSlice = selectedCat
+    ? slices.find((s) => s.category === selectedCat)
+    : undefined;
 
   let cumulativeOffset = 0;
 
@@ -67,7 +73,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             Despesas por Categoria
           </h2>
           <p className="text-xs text-ink-muted">
-            Clique em uma categoria para filtrar lançamentos
+            Toque em uma categoria para ver o valor; toque de novo para filtrar
           </p>
         </div>
       </div>
@@ -155,7 +161,13 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                     className="transition-all duration-200 cursor-pointer"
                     onMouseEnter={() => setHoveredCat(slice.category)}
                     onMouseLeave={() => setHoveredCat(null)}
-                    onClick={() => onSelectCategory?.(slice.category)}
+                    onClick={() => {
+                      if (selectedCat === slice.category) {
+                        onSelectCategory?.(slice.category);
+                      } else {
+                        setSelectedCat(slice.category);
+                      }
+                    }}
                   />
                 );
               })}
@@ -170,8 +182,42 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                   ? '••••••'
                   : formatBRL(activeSlice ? activeSlice.amountCents : totalCents)}
               </span>
+              {activeSlice && (
+                <span className="font-numbers text-xs font-semibold text-ink-muted">
+                  {Math.round(activeSlice.ratio * 100)}% do total
+                </span>
+              )}
             </div>
           </div>
+
+          {selectedSlice && (
+            <div
+              role="status"
+              className="flex items-center gap-2.5 rounded-card border border-border bg-surface px-3.5 py-2.5 shadow-float"
+            >
+              <span
+                className="h-3 w-3 shrink-0 rounded-full"
+                style={{ backgroundColor: selectedSlice.color }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">
+                {selectedSlice.category}
+              </span>
+              <span className="font-numbers shrink-0 text-sm font-bold text-ink">
+                {privacyHidden ? '••••' : formatBRL(selectedSlice.amountCents)}
+                <span className="ml-1.5 text-xs font-semibold text-ink-muted">
+                  {Math.round(selectedSlice.ratio * 100)}%
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectCategory?.(selectedSlice.category)}
+                className="min-h-[44px] shrink-0 rounded-chip bg-primary px-3 text-xs font-semibold text-on-solid transition-colors hover:bg-primary-hover cursor-pointer"
+              >
+                Ver lançamentos
+              </button>
+            </div>
+          )}
 
           <div className="w-full flex-1 space-y-1.5 max-h-52 overflow-y-auto pr-1">
             {slices.map((slice) => (
@@ -183,7 +229,8 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
                 onFocus={() => setHoveredCat(slice.category)}
                 onBlur={() => setHoveredCat(null)}
                 onClick={() => onSelectCategory?.(slice.category)}
-                className="lumen-press w-full min-h-[40px] flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-chip hover:bg-surface-subtle-hover transition-colors cursor-pointer text-left"
+                aria-label={`${slice.category}: ${privacyHidden ? 'valor oculto' : formatBRL(slice.amountCents)}, ${Math.round(slice.ratio * 100)}% do total. Ver lançamentos`}
+                className="lumen-press w-full min-h-[44px] flex items-center justify-between gap-2.5 text-xs py-1.5 px-2 rounded-chip hover:bg-surface-subtle-hover transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <span

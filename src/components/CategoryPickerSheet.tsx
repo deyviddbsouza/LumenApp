@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { ModalPortal } from './ModalPortal';
 import { useModalA11y } from './useModalA11y';
-import { categoryIcon } from './categoryIcons';
+import { categoryColorStyle, categoryIcon } from './categoryIcons';
 import { normalizeSearchText } from '../utils/transactionsList';
 import type { CustomCategory } from '../types/lumen';
 
@@ -122,10 +122,12 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
                             : 'text-ink-secondary hover:bg-surface-subtle-hover hover:text-ink-hover'
                         }`}
                       >
-                        <CatIcon
-                          className={`h-5 w-5 shrink-0 ${isSelected ? 'text-accent-text-bright' : 'text-ink-faint'}`}
-                          aria-hidden="true"
-                        />
+                        <span
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                          style={categoryColorStyle(cat)}
+                        >
+                          <CatIcon className="h-5 w-5" aria-hidden="true" />
+                        </span>
                         <span className="min-w-0 flex-1 whitespace-normal break-words">
                           {cat}
                         </span>

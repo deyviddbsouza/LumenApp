@@ -28,7 +28,7 @@ import {
   pendingDueBadge,
   TRANSACTIONS_PAGE_SIZE,
 } from '../../utils/transactionsList';
-import { categoryIcon } from '../categoryIcons';
+import { categoryColorStyle, categoryIcon } from '../categoryIcons';
 
 interface TransactionsViewProps {
   state: LumenState;
@@ -694,7 +694,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     >
                       <div className="flex items-start gap-3">
                         <span
-                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-tint text-accent-text ring-1 ring-accent-ring-tint"
+                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={categoryColorStyle(tx.category)}
                           aria-hidden="true"
                         >
                           <CategoryIcon className="h-5 w-5" />

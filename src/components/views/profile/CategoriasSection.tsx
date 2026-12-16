@@ -12,7 +12,7 @@ import {
   CATEGORY_ICON_KEYS,
   CATEGORY_ICON_LABELS,
 } from '../../../utils/categories';
-import { CATEGORY_ICON_BY_KEY, categoryIcon } from '../../categoryIcons';
+import { CATEGORY_ICON_BY_KEY, categoryColorStyle, categoryIcon } from '../../categoryIcons';
 import type { LumenState } from '../../../data/lumenRepository';
 import type { ProfileViewProps } from './profileTypes';
 import type { CategoryKind } from '../../../types/lumen';
@@ -198,7 +198,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
                 const Icon = categoryIcon(category.name, state.categories);
                 return (
                   <li key={category.id} className="flex items-center gap-3 py-2.5">
-                    <span className="h-10 w-10 shrink-0 rounded-full bg-accent-tint text-accent-text-strong flex items-center justify-center">
+                    <span className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(category.name)}>
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -239,7 +239,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
               const Icon = categoryIcon(name, state.categories);
               return (
                 <li key={name} className="flex items-center gap-3 py-2.5">
-                  <span className="h-10 w-10 shrink-0 rounded-full bg-surface-muted text-ink-faint flex items-center justify-center">
+                  <span className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(name)}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">

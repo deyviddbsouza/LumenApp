@@ -43,14 +43,14 @@ export const ALL_CATEGORIES = Array.from(
 );
 
 export const CATEGORY_COLORS: Record<string, string> = {
-  Alimentação: '#10B981',
+  Alimentação: '#059669',
   Moradia: '#0F172A',
-  Transporte: '#0EA5E9',
+  Transporte: '#0284C7',
   Saúde: '#E11D48',
   Educação: '#7C3AED',
-  Lazer: '#F59E0B',
+  Lazer: '#D97706',
   Assinaturas: '#6366F1',
-  Compras: '#D97706',
+  Compras: '#B45309',
   Equipamentos: '#475569',
   Serviços: '#0D9488',
   'Cartão de Crédito': '#334155',
@@ -58,10 +58,31 @@ export const CATEGORY_COLORS: Record<string, string> = {
   Freelance: '#0284C7',
   Investimentos: '#B45309',
   Outros: '#78716C',
+  Vendas: '#15803D',
+  Reembolso: '#0F766E',
+  Receitas: '#16A34A',
+  Transferência: '#7C3AED',
 };
 
+/**
+ * Paleta para categorias personalizadas/desconhecidas: cor determinística
+ * pelo nome (mesma categoria, mesma cor em todo o app e entre sessões),
+ * em vez de todas caírem no mesmo cinza. Tons escuros o bastante para
+ * ícone/fatia com contraste >= 3:1 sobre fundo claro.
+ */
+const CUSTOM_CATEGORY_PALETTE = [
+  '#B45309', '#BE123C', '#7C3AED', '#1D4ED8', '#0F766E',
+  '#15803D', '#A21CAF', '#C2410C', '#0369A1', '#4D7C0F',
+];
+
 export function getCategoryColor(category: string): string {
-  return CATEGORY_COLORS[category] ?? '#64748B';
+  const known = CATEGORY_COLORS[category];
+  if (known) return known;
+  let hash = 0;
+  for (const ch of category.trim().toLocaleLowerCase('pt-BR')) {
+    hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return CUSTOM_CATEGORY_PALETTE[hash % CUSTOM_CATEGORY_PALETTE.length] ?? '#64748B';
 }
 
 export function formatBRL(cents: number, showSign = false): string {

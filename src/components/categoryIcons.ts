@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import type { CustomCategory } from '../types/lumen';
 import type { CategoryIconKey } from '../utils/categories';
+import { getCategoryColor } from '../utils/formatters';
 
 /** Ícones que o usuário pode escolher para uma categoria personalizada. */
 export const CATEGORY_ICON_BY_KEY: Record<CategoryIconKey, LucideIcon> = {
@@ -89,4 +90,16 @@ export const categoryIcon = (
     );
   }
   return Tag;
+};
+
+/**
+ * Cor da categoria (fonte única: getCategoryColor) para o círculo do
+ * ícone — mesma cor da fatia no gráfico, na lista, no planejamento e
+ * nos seletores. Fundo é a própria cor bem diluída.
+ */
+export const categoryColorStyle = (
+  category: string
+): { color: string; backgroundColor: string } => {
+  const color = getCategoryColor(category);
+  return { color, backgroundColor: `${color}1A` };
 };

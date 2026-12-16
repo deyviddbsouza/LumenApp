@@ -12,7 +12,7 @@ import {
   formatMonthLabel,
   parseBRLInputToCents,
 } from '../../utils/formatters';
-import { categoryIcon } from '../categoryIcons';
+import { categoryColorStyle, categoryIcon } from '../categoryIcons';
 import {
   budgetPace,
   goalProjection,
@@ -254,7 +254,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       restam/passou descem para a segunda, sem espremer. */}
                   <div>
                     <div className="flex items-center gap-3">
-                      <span className="h-11 w-11 shrink-0 rounded-full bg-accent-tint text-accent-text-strong flex items-center justify-center">
+                      <span className="h-11 w-11 shrink-0 rounded-full flex items-center justify-center" style={categoryColorStyle(bud.category)}>
                         <CategoryIcon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <p className="min-w-0 flex-1 font-semibold text-ink break-words">
