@@ -1,0 +1,160 @@
+# Lumen
+
+Gerenciamento de despesas em um só lugar: contas, cartões, transações,
+planejamento mensal, metas, assinaturas e importação de extrato
+(OFX/CSV/PDF) com conferência de saldo antes de importar.
+
+Produção: https://lumen-app-pied.vercel.app
+
+## Stack
+
+- **Frontend:** React 19 + TypeScript + Vite, Tailwind CSS v4, PWA
+  (vite-plugin-pwa), fontes locais via Fontsource (Outfit, Plus Jakarta
+  Sans e Sora nos números).
+- **Backend:** Express 4 em TypeScript, rodando como função serverless
+  na Vercel (`api/index.ts`).
+- **Banco/Auth:** Supabase (Postgres + Auth), acessado pelo backend via
+  REST (service role) ou conexão Postgres direta.
+- **Ferramentas:** Bun (dependências e testes), TypeScript em modo
+  estrito (`strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`…).
+
+## Arquitetura
+
+- `src/` — app React: telas em `components/views`, modais, hooks
+  (`useAuth`, `useData`, `useModals`) e utilitários puros em `utils/`
+  (parsers de extrato, cálculos, lembretes).
+- `server.ts` — bootstrap fino do Express (middleware, registro de
+  rotas, arquivos estáticos em dev).
+- `server/routes/` — rotas por domínio: `auth`, `accounts`, `cards`,
+  `transactions`, `subscriptions`, `planning`, `goals`, `categories`,
+  `data`.
+- `server/db/` — repositórios por entidade sobre uma base comum;
+  `server/db.ts` é a fachada que compõe tudo. Os dois caminhos de
+  acesso (REST e Postgres) compartilham a mesma lógica.
+- `api/index.ts` — entrada serverless na Vercel; todas as rotas
+  `/api/*` caem nela (rewrites em `vercel.json`).
+- Identidade visual: tema claro off-white/branco/slate com acento
+  âmbar (tema escuro opcional em Mais → App → Tema); logo de arco
+  âmbar com círculo slate. Não alterar cores/logo ao emprestar layout
+  de outros apps.
+
+## Instalação e execução local
+
+Pré-requisito: [Bun](https://bun.sh).
+
+```bash
+bun install
+cp .env.example .env   # preencher com os valores do seu Supabase
+bun run dev            # servidor + frontend em http://localhost:3000
+```
+
+Outros scripts (`package.json`):
+
+| Comando           | O que faz                                        |
+| ----------------- | ------------------------------------------------ |
+| `bun run dev`     | Dev com `tsx server.ts` (porta `PORT`, padrão 3000) |
+| `bun start`       | Sobe o servidor com Node                         |
+| `bun run build`   | Gera ícones do PWA e o build de produção em `dist/` |
+| `bun run preview` | Preview do build com Vite                        |
+| `bun run lint`    | Typecheck (`tsc --noEmit`)                       |
+| `bun test`        | Suíte de testes                                  |
+
+## Variáveis de ambiente
+
+Todas são **do servidor** (`.env` local ou Environment Variables na
+Vercel). Nunca prefixe segredo com `VITE_` — isso vazaria para o
+bundle do cliente — e nunca commite um `.env` real (o `.gitignore`
+cobre `.env*`, exceto o exemplo).
+
+| Variável                     | Obrigatória | Uso |
+| ---------------------------- | ----------- | --- |
+| `SUPABASE_URL`               | Sempre      | URL do projeto Supabase |
+| `SUPABASE_PUBLISHABLE_KEY`   | Sempre      | Chave pública, usada só no servidor para o Auth |
+| `SESSION_SECRET`             | Sempre      | Segredo de sessão: 32+ caracteres aleatórios, independente das outras chaves |
+| `SUPABASE_SERVICE_ROLE_KEY`  | Modo REST   | Service role (acesso total via backend; segredo mais crítico) |
+| `SUPABASE_DB_URL`            | Modo Postgres | URL de conexão do banco (contém a senha) |
+
+Escolha **um** caminho de acesso ao banco em produção — REST
+(atual) ou Postgres direto. Não configure service role e `DB_URL`
+juntas: seriam duas credenciais de acesso total ao mesmo tempo.
+Sem segredo forte configurado, o servidor falha fechado em produção
+em vez de derivar um fraco.
+
+## Banco de dados
+
+Tabelas principais (prefixo `lumen_`): `lumen_users`,
+`lumen_accounts`, `lumen_credit_cards`, `lumen_transactions`,
+`lumen_budgets`, `lumen_goals`, `lumen_subscriptions`,
+`lumen_categories`, além de `lumen_rate_limits` e
+`lumen_supabase_sessions` (infraestrutura, sem acesso direto).
+
+Migrações em `supabase/migrations/`, idempotentes, aplicadas **em
+ordem** e antes do deploy do código que depende delas:
+
+1. `001_lumen_schema.sql` — schema inicial (também aplicado pelo
+   bootstrap do servidor no modo Postgres).
+2. `002_lumen_categories.sql` — categorias personalizadas.
+3. `003_lumen_transactions_soft_delete.sql` — `deleted_at` em
+   transações (Desfazer restaura o mesmo ID; purge após 30 dias).
+4. `004_lumen_rate_limits.sql` — rate limit compartilhado entre
+   instâncias (RPC atômica, chave hasheada).
+5. `005_lumen_supabase_sessions.sql` — refresh token do Supabase
+   cifrado (AES-256-GCM) para sobreviver entre instâncias.
+
+RLS ligado em tudo: `authenticated` só lê os próprios registros
+(SELECT), `anon` não acessa nada e **toda escrita passa pelo
+backend** (service role ou conexão Postgres), que filtra por
+`user_id` e aplica as validações.
+
+## Testes e lint
+
+```bash
+bun run lint   # tsc --noEmit (strict + noUncheckedIndexedAccess)
+bun test       # lógica + interface
+```
+
+A suíte (`tests/`, com Testing Library + happy-dom em `tests/ui/`)
+cobre parsers de extrato e conferência de saldo, cálculos
+financeiros, contraste WCAG, truncamento em telas estreitas, modais,
+soft delete/Desfazer, rate limit, sessões, segurança cross-site e
+fluxos de interface.
+
+## Publicação
+
+- Push na branch `main` = deploy de produção na Vercel
+  (função da API na região `gru1`, São Paulo; timeout de 30s).
+- CI no GitHub Actions (`.github/workflows/ci.yml`) roda em push/PR:
+  `bun install --frozen-lockfile`, lint, testes e build.
+- Migração de banco entra **antes** do código que depende dela.
+- `preview/` e os PNGs gerados em `public/` não vão para o Git
+  (ícones são regenerados no build por `scripts/generate-icons.mjs`).
+
+## Segurança (resumo)
+
+- Sessão em cookie `httpOnly` (7 dias), `Secure` forçado em
+  produção, `SameSite=Lax`; revogação por `session_version` no
+  logout/troca de senha.
+- Guarda cross-site em toda mutação `/api`: header do cliente +
+  validação de Origin/Referer/Sec-Fetch-Site; CORS fechado (nenhum
+  `Access-Control-Allow-*` emitido).
+- CSP restritiva e demais cabeçalhos (HSTS, `X-Frame-Options: DENY`,
+  Permissions-Policy…) na API e no HTML servido pela Vercel.
+- Rate limit de autenticação compartilhado entre instâncias
+  (10 tentativas/15 min), chave em HMAC, sem e-mail/IP em texto puro.
+- Erros internos não vazam detalhe de schema ao cliente; logs
+  sanitizados (sem chave, token ou URL com senha).
+- Importação de extrato nunca ajusta saldo silenciosamente: se o
+  saldo do arquivo não confere, o usuário escolhe o que fazer.
+
+## Estrutura de pastas
+
+```text
+api/            entrada serverless (Vercel)
+public/         ícones, manifest e assets estáticos
+scripts/        geração de ícones do PWA
+server/         backend: routes/, db/, segurança, sessões
+server.ts       bootstrap do Express
+src/            frontend React (components, hooks, utils, data)
+supabase/       migrações SQL versionadas
+tests/          testes de lógica e de interface (tests/ui)
+```
