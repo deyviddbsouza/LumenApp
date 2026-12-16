@@ -36,7 +36,7 @@ interface BudgetsAndGoalsViewProps {
 }
 
 const actionBtn =
-  'min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-md text-[#64748B] cursor-pointer';
+  'min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-md text-ink-faint cursor-pointer';
 
 export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   state,
@@ -93,11 +93,11 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
       {/* Resumo do orçamento do mês */}
-      <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-3">
+      <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-[#0F172A]">Planejamento</h2>
-            <p className="text-xs text-[#475569]">
+            <h2 className="text-lg font-bold text-ink">Planejamento</h2>
+            <p className="text-xs text-ink-muted">
               Orçamento de {formatMonthLabel(selectedMonth)}
             </p>
           </div>
@@ -105,24 +105,24 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
         {state.budgets.length === 0 ? (
           <div className="py-6 text-center">
-            <p className="text-sm font-semibold text-[#1E293B]">
+            <p className="text-sm font-semibold text-ink-strong">
               Nenhum teto de gastos definido
             </p>
-            <p className="mt-1 text-xs text-[#475569]">
+            <p className="mt-1 text-xs text-ink-muted">
               Defina limites mensais por categoria para acompanhar quanto resta
               conforme suas despesas entram.
             </p>
             <button
               type="button"
               onClick={onAddBudget}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2.5 text-xs font-bold text-on-accent cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Criar primeiro orçamento</span>
             </button>
             {unbudgeted.totalCents > 0 && (
-              <p className="mx-auto mt-4 flex max-w-md items-center justify-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-xs font-medium text-[#1E293B]">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-orange-700" aria-hidden="true" />
+              <p className="mx-auto mt-4 flex max-w-md items-center justify-center gap-2 rounded-card bg-attention-tint px-4 py-3 text-xs font-medium text-ink-strong">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-attention-text" aria-hidden="true" />
                 <span>
                   <span className="font-numbers font-bold">
                     {mask(formatBRL(unbudgeted.totalCents))}
@@ -135,16 +135,16 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
         ) : (
           <>
             <div>
-              <p className="text-xs text-[#475569]">Orçamento do mês</p>
+              <p className="text-xs text-ink-muted">Orçamento do mês</p>
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 <span
                   className={`font-numbers text-3xl font-bold ${
-                    totalOver ? 'text-rose-700' : 'text-[#0F172A]'
+                    totalOver ? 'text-expense-text' : 'text-ink'
                   }`}
                 >
                   {mask(formatBRL(totalSpent))}
                 </span>
-                <span className="text-sm text-[#64748B]">
+                <span className="text-sm text-ink-faint">
                   de{' '}
                   <span className="font-numbers font-semibold">
                     {mask(formatBRL(totalLimit))}
@@ -153,7 +153,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               </p>
             </div>
             <div
-              className="h-3 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+              className="h-3 w-full rounded-full bg-surface-strong overflow-hidden"
               role="progressbar"
               aria-label="Orçamento do mês usado"
               aria-valuemin={0}
@@ -163,14 +163,14 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             >
               <div
                 className={`lumen-progress-bar h-full rounded-full ${
-                  totalOver ? 'bg-rose-600' : 'bg-amber-500'
+                  totalOver ? 'bg-expense' : 'bg-accent-strong'
                 }`}
                 style={{ width: `${Math.min(100, totalPct)}%` }}
               />
             </div>
             <p
               className={`text-xs font-medium ${
-                totalOver ? 'text-rose-700' : 'text-[#475569]'
+                totalOver ? 'text-expense-text' : 'text-ink-muted'
               }`}
             >
               {totalOver ? (
@@ -184,7 +184,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               ) : (
                 <>
                   Restam{' '}
-                  <span className="font-numbers font-semibold text-[#0F172A]">
+                  <span className="font-numbers font-semibold text-ink">
                     {mask(formatBRL(totalRemaining))}
                   </span>{' '}
                   · <span className="font-numbers">{totalPct}%</span> usado
@@ -197,16 +197,16 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
       {/* Orçamentos por categoria */}
       {state.budgets.length > 0 && (
-        <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
+        <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-[15px] font-bold text-[#334155]">
+            <h3 className="text-[15px] font-bold text-ink-secondary">
               Por categoria
             </h3>
             <button
               type="button"
               onClick={onAddBudget}
               aria-label="Novo orçamento"
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-3.5 py-2 text-xs font-bold text-on-accent transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Novo</span>
@@ -218,21 +218,21 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             <button
               type="button"
               onClick={onAddBudget}
-              className="flex w-full items-center gap-2.5 rounded-2xl bg-orange-50 px-4 py-3 text-left cursor-pointer"
+              className="flex w-full items-center gap-2.5 rounded-card bg-attention-tint px-4 py-3 text-left cursor-pointer"
             >
-              <AlertTriangle className="h-4 w-4 shrink-0 text-orange-700" aria-hidden="true" />
-              <span className="text-xs font-medium text-[#1E293B]">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-attention-text" aria-hidden="true" />
+              <span className="text-xs font-medium text-ink-strong">
                 <span className="font-numbers font-bold">
                   {mask(formatBRL(unbudgeted.totalCents))}
                 </span>{' '}
                 em categorias sem orçamento
                 {unbudgeted.byCategory.length > 0 && (
-                  <span className="text-[#475569]">
+                  <span className="text-ink-muted">
                     {' '}({unbudgeted.byCategory.slice(0, 3).map((c) => c.category).join(', ')}
                     {unbudgeted.byCategory.length > 3 ? '…' : ''})
                   </span>
                 )}
-                <span className="font-semibold text-orange-700"> · Definir teto</span>
+                <span className="font-semibold text-attention-text"> · Definir teto</span>
               </span>
             </button>
           )}
@@ -254,10 +254,10 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       restam/passou descem para a segunda, sem espremer. */}
                   <div>
                     <div className="flex items-center gap-3">
-                      <span className="h-11 w-11 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+                      <span className="h-11 w-11 shrink-0 rounded-full bg-accent-tint text-accent-text-strong flex items-center justify-center">
                         <CategoryIcon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <p className="min-w-0 flex-1 font-semibold text-[#0F172A] break-words">
+                      <p className="min-w-0 flex-1 font-semibold text-ink break-words">
                         {bud.category}
                       </p>
                       <span className="inline-flex items-center shrink-0">
@@ -265,7 +265,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           type="button"
                           onClick={() => onEditBudget(bud)}
                           aria-label={`Editar orçamento ${bud.category}`}
-                          className={`${actionBtn} hover:text-[#0F172A]`}
+                          className={`${actionBtn} hover:text-ink-hover`}
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -273,14 +273,14 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           type="button"
                           onClick={() => onDeleteBudget(bud.id)}
                           aria-label={`Excluir orçamento ${bud.category}`}
-                          className={`${actionBtn} hover:text-rose-700`}
+                          className={`${actionBtn} hover:text-expense-text-hover`}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <p className="text-xs text-[#64748B] whitespace-nowrap">
+                      <p className="text-xs text-ink-faint whitespace-nowrap">
                         <span className="font-numbers">
                           {mask(formatBRL(spentCents))}
                         </span>{' '}
@@ -292,10 +292,10 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       <span
                         className={`ml-auto inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap ${
                           isOver
-                            ? 'text-rose-700'
+                            ? 'text-expense-text'
                             : isNear
-                              ? 'text-orange-700'
-                              : 'text-[#475569]'
+                              ? 'text-attention-text'
+                              : 'text-ink-muted'
                         }`}
                       >
                         {isOver ? (
@@ -324,7 +324,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                   </div>
                   <div className="relative">
                     <div
-                      className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+                      className="h-2.5 w-full rounded-full bg-surface-strong overflow-hidden"
                       role="progressbar"
                       aria-label={`Orçamento de ${bud.category} usado`}
                       aria-valuemin={0}
@@ -339,10 +339,10 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       <div
                         className={`lumen-progress-bar h-full rounded-full ${
                           isOver
-                            ? 'bg-rose-600'
+                            ? 'bg-expense'
                             : isNear
-                              ? 'bg-orange-600 lumen-bar-attention'
-                              : 'bg-amber-500'
+                              ? 'bg-attention lumen-bar-attention'
+                              : 'bg-accent-strong'
                         }`}
                         style={{ width: `${Math.min(100, pct)}%` }}
                       />
@@ -360,13 +360,13 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                     <p
                       className={`text-xs font-medium ${
                         pace.daysToExceed !== null
-                          ? 'text-orange-700'
-                          : 'text-[#475569]'
+                          ? 'text-attention-text'
+                          : 'text-ink-muted'
                       }`}
                     >
                       {pace.paceLabel}
                       {pace.expectedPct !== null && (
-                        <span className="text-[#64748B]">
+                        <span className="text-ink-faint">
                           {' '}· esperado até hoje:{' '}
                           <span className="font-numbers">{pace.expectedPct}%</span>
                         </span>
@@ -381,11 +381,11 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
       )}
 
       {/* Metas */}
-      <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
+      <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-[15px] font-bold text-[#334155]">Metas</h3>
-            <p className="text-xs text-[#475569]">
+            <h3 className="text-[15px] font-bold text-ink-secondary">Metas</h3>
+            <p className="text-xs text-ink-muted">
               Acompanhe o progresso e registre aportes
             </p>
           </div>
@@ -393,7 +393,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             type="button"
             onClick={onAddGoal}
             aria-label="Nova meta"
-            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-3.5 py-2 text-xs font-bold text-on-accent transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Nova</span>
@@ -401,18 +401,18 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
         </div>
 
         {state.goals.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[#E2E8F0] p-6 sm:p-8 text-center">
-            <Target className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
-            <p className="text-sm font-semibold text-[#1E293B]">
+          <div className="rounded-panel border border-dashed border-border p-card-lg sm:p-card-2xl text-center">
+            <Target className="h-6 w-6 text-ink-faint mx-auto mb-2" aria-hidden="true" />
+            <p className="text-sm font-semibold text-ink-strong">
               Nenhuma meta financeira criada
             </p>
-            <p className="mt-1 text-xs text-[#475569]">
+            <p className="mt-1 text-xs text-ink-muted">
               Defina uma reserva de emergência, viagem ou objetivo patrimonial.
             </p>
             <button
               type="button"
               onClick={onAddGoal}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2.5 text-xs font-bold text-on-accent cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Criar primeira meta</span>
@@ -438,17 +438,17 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               return (
                 <div
                   key={goal.id}
-                  className="group rounded-3xl bg-[#F8FAFC] p-4 sm:p-5 flex flex-col justify-between gap-4"
+                  className="group rounded-panel bg-surface-subtle p-card sm:p-card-md flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start gap-3">
-                    <span className="h-11 w-11 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <span className="h-11 w-11 shrink-0 rounded-full bg-accent-tint text-accent-text-strong flex items-center justify-center">
                       <Target className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-[15px] font-bold text-[#0F172A] break-words">
+                      <h4 className="text-[15px] font-bold text-ink break-words">
                         {goal.title}
                       </h4>
-                      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-[#64748B]">
+                      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-ink-faint">
                         <span className="whitespace-nowrap">
                           <span className="font-numbers">
                             {mask(formatBRL(goal.currentCents))}
@@ -462,7 +462,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           · <span className="font-numbers font-semibold">{pct}%</span>
                         </span>
                       </p>
-                      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-[#64748B]">
+                      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-ink-faint">
                         <span className="whitespace-nowrap">
                           Alvo:{' '}
                           <span className="font-numbers">
@@ -485,7 +485,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         type="button"
                         onClick={() => onEditGoal(goal)}
                         aria-label={`Editar meta ${goal.title}`}
-                        className={`${actionBtn} hover:text-[#0F172A]`}
+                        className={`${actionBtn} hover:text-ink-hover`}
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -493,7 +493,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         type="button"
                         onClick={() => onDeleteGoal(goal.id)}
                         aria-label={`Excluir meta ${goal.title}`}
-                        className={`${actionBtn} hover:text-rose-700`}
+                        className={`${actionBtn} hover:text-expense-text-hover`}
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -502,7 +502,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
                   <div>
                     <div
-                      className="h-2.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+                      className="h-2.5 w-full rounded-full bg-surface-strong overflow-hidden"
                       role="progressbar"
                       aria-label={`Progresso da meta ${goal.title}`}
                       aria-valuemin={0}
@@ -512,18 +512,18 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                     >
                       <div
                         className={`lumen-progress-bar h-full rounded-full ${
-                          remainingCents === 0 ? 'bg-emerald-500' : 'bg-amber-500'
+                          remainingCents === 0 ? 'bg-income-bright' : 'bg-accent-strong'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <p className="mt-2 text-xs text-[#475569]">
+                    <p className="mt-2 text-xs text-ink-muted">
                       {remainingCents === 0 ? (
                         'Meta atingida!'
                       ) : (
                         <>
                           Faltam{' '}
-                          <span className="font-numbers font-semibold text-[#0F172A]">
+                          <span className="font-numbers font-semibold text-ink">
                             {mask(formatBRL(remainingCents))}
                           </span>
                         </>
@@ -537,8 +537,8 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           className={`mt-1 text-xs font-medium ${
                             projection.status === 'overdue' ||
                             projection.status === 'late'
-                              ? 'text-orange-700'
-                              : 'text-[#475569]'
+                              ? 'text-attention-text'
+                              : 'text-ink-muted'
                           }`}
                         >
                           {projection.label}
@@ -557,7 +557,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                     })()}
                   </div>
 
-                  <div className="pt-3 border-t border-[#E2E8F0]">
+                  <div className="pt-3 border-t border-border">
                     {contributingGoalId === goal.id ? (
                       <>
                       <form
@@ -578,7 +578,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         <div className="relative flex-1">
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#475569]"
+                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-ink-muted"
                           >
                             R$
                           </span>
@@ -603,12 +603,12 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                                   : undefined
                             }
                             autoFocus
-                            className="w-full rounded-full border border-[#E2E8F0] bg-white pl-8 pr-2.5 py-2 text-xs font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+                            className="w-full rounded-full border border-border bg-card pl-8 pr-2.5 py-2 text-xs font-numbers text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
                           />
                         </div>
                         <button
                           type="submit"
-                          className="min-h-[40px] rounded-full bg-amber-400 hover:bg-amber-300 px-3 py-2 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
+                          className="min-h-[40px] rounded-full bg-accent hover:bg-accent-hover px-3 py-2 text-xs font-bold text-on-accent cursor-pointer shrink-0"
                         >
                           Salvar
                         </button>
@@ -619,7 +619,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                             setContributingGoalId(null);
                             setAporteError(null);
                           }}
-                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-xs text-[#475569] hover:text-[#0F172A] cursor-pointer shrink-0"
+                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-xs text-ink-muted hover:text-ink-hover cursor-pointer shrink-0"
                         >
                           <X className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -628,14 +628,14 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         <p
                           id={`aporte-erro-${goal.id}`}
                           role="alert"
-                          className="mt-1.5 text-xs font-medium text-rose-700"
+                          className="mt-1.5 text-xs font-medium text-expense-text"
                         >
                           {aporteError}
                         </p>
                       ) : aporteExcedeRestante ? (
                         <p
                           id={`aporte-aviso-${goal.id}`}
-                          className="mt-1.5 text-xs font-medium text-orange-700"
+                          className="mt-1.5 text-xs font-medium text-attention-text"
                         >
                           Só faltam{' '}
                           <span className="font-numbers font-semibold">
@@ -654,7 +654,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               type="button"
                               disabled={remainingCents === 0}
                               onClick={() => onContributeGoal(goal.id, cents)}
-                              className="min-h-[40px] rounded-full border border-[#E2E8F0] bg-white hover:border-amber-400 disabled:opacity-40 px-1 py-1.5 text-xs font-numbers font-semibold whitespace-nowrap text-[#1E293B] cursor-pointer"
+                              className="min-h-[40px] rounded-full border border-border bg-card hover:border-accent disabled:opacity-40 px-1 py-1.5 text-xs font-numbers font-semibold whitespace-nowrap text-ink-strong cursor-pointer"
                             >
                               +{formatBRL(cents)}
                             </button>
@@ -668,7 +668,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               setContributingGoalId(goal.id);
                               setAporteInput('');
                             }}
-                            className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#E2E8F0]/70 hover:bg-[#E2E8F0] disabled:opacity-40 px-3 py-2 text-xs font-semibold text-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+                            className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-surface-strong/70 hover:bg-surface-strong-hover disabled:opacity-40 px-3 py-2 text-xs font-semibold text-ink-strong transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Adicionar valor</span>
@@ -680,7 +680,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                               onClick={() =>
                                 onContributeGoal(goal.id, goal.monthlyTargetCents)
                               }
-                              className="flex-1 min-h-[40px] rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-3 py-2 text-xs font-bold text-slate-950 transition-colors cursor-pointer whitespace-nowrap font-numbers"
+                              className="flex-1 min-h-[40px] rounded-full bg-accent hover:bg-accent-hover disabled:opacity-40 px-3 py-2 text-xs font-bold text-on-accent transition-colors cursor-pointer whitespace-nowrap font-numbers"
                             >
                               +{formatBRL(goal.monthlyTargetCents)}
                             </button>

@@ -170,7 +170,7 @@ export class ErrorBoundary extends Component<
         <button
           type="button"
           onClick={this.handleRetry}
-          className="min-h-[44px] inline-flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-2.5 text-sm font-bold text-slate-950 shadow-sm transition-colors cursor-pointer"
+          className="min-h-[44px] inline-flex items-center justify-center rounded-full bg-accent hover:bg-accent-hover px-6 py-2.5 text-sm font-bold text-on-accent shadow-sm transition-colors cursor-pointer"
         >
           Tentar novamente
         </button>
@@ -178,7 +178,7 @@ export class ErrorBoundary extends Component<
           <button
             type="button"
             onClick={this.handleSecondary}
-            className="min-h-[44px] inline-flex items-center justify-center rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] px-6 py-2.5 text-sm font-semibold text-[#0F172A] transition-colors cursor-pointer"
+            className="min-h-[44px] inline-flex items-center justify-center rounded-full border border-border bg-card hover:bg-surface-subtle-hover px-6 py-2.5 text-sm font-semibold text-ink transition-colors cursor-pointer"
           >
             {secondaryLabel}
           </button>
@@ -189,9 +189,9 @@ export class ErrorBoundary extends Component<
     if (variant === 'compact') {
       return (
         <div role="alert" className="px-4 py-6 text-center">
-          <LumenMark className="mx-auto h-9 w-9 text-amber-500" />
-          <p className="mt-3 text-sm font-bold text-[#0F172A]">{title}</p>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-[#475569]">
+          <LumenMark className="mx-auto h-9 w-9 text-accent-text-bright" />
+          <p className="mt-3 text-sm font-bold text-ink">{title}</p>
+          <p className="mx-auto mt-1 max-w-sm text-xs text-ink-muted">
             {description}
           </p>
           {buttons}
@@ -202,11 +202,11 @@ export class ErrorBoundary extends Component<
     const card = (
       <div
         role="alert"
-        className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 text-center shadow-sm shadow-slate-900/5"
+        className="w-full max-w-md rounded-panel bg-card p-card-lg sm:p-card-2xl text-center shadow-card"
       >
-        <LumenMark className="mx-auto h-12 w-12 text-amber-500" />
-        <h2 className="mt-4 text-lg font-bold text-[#0F172A]">{title}</h2>
-        <p className="mx-auto mt-2 max-w-sm text-sm text-[#475569]">
+        <LumenMark className="mx-auto h-12 w-12 text-accent-text-bright" />
+        <h2 className="mt-4 text-lg font-bold text-ink">{title}</h2>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-ink-muted">
           {description}
         </p>
         {buttons}
@@ -215,7 +215,7 @@ export class ErrorBoundary extends Component<
 
     if (variant === 'fullscreen') {
       return (
-        <div className="min-h-dvh flex items-center justify-center bg-[#F7F7F4] px-3.5 py-8">
+        <div className="min-h-dvh flex items-center justify-center bg-surface px-3.5 py-8">
           {card}
         </div>
       );
@@ -224,7 +224,7 @@ export class ErrorBoundary extends Component<
     if (variant === 'modal') {
       return (
         <ModalPortal>
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim-50 p-3">
             {card}
           </div>
         </ModalPortal>

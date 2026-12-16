@@ -39,10 +39,10 @@ export const TemaSection: React.FC<TemaSectionProps> = ({
   onThemePreferenceChange,
 }) => {
   return (
-    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
+    <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
       <div>
-        <h3 className="text-[15px] font-bold text-[#334155]">Tema</h3>
-        <p className="text-xs text-[#475569] mt-0.5">
+        <h3 className="text-[15px] font-bold text-ink-secondary">Tema</h3>
+        <p className="text-xs text-ink-muted mt-0.5">
           O claro é o padrão do Lumen. A escolha fica salva neste aparelho,
           para a sua conta.
         </p>
@@ -61,25 +61,25 @@ export const TemaSection: React.FC<TemaSectionProps> = ({
               role="radio"
               aria-checked={selected}
               onClick={() => onThemePreferenceChange(option.value)}
-              className={`min-h-[76px] min-w-0 rounded-2xl border px-2.5 sm:px-3 py-3 text-left cursor-pointer transition-colors ${
+              className={`min-h-[76px] min-w-0 rounded-card border px-2.5 sm:px-3 py-3 text-left cursor-pointer transition-colors ${
                 selected
-                  ? 'border-amber-700 bg-amber-50'
-                  : 'border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9]'
+                  ? 'border-accent-border bg-accent-tint'
+                  : 'border-border bg-surface-subtle hover:bg-surface-muted-hover'
               }`}
             >
               <span
                 className={`flex h-9 w-9 items-center justify-center rounded-full ${
                   selected
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'bg-amber-50 text-amber-600'
+                    ? 'bg-accent text-on-accent'
+                    : 'bg-accent-tint text-accent-text-strong'
                 }`}
               >
                 {option.icon}
               </span>
-              <span className="mt-2 block text-sm font-semibold text-[#0F172A]">
+              <span className="mt-2 block text-sm font-semibold text-ink">
                 {option.label}
               </span>
-              <span className="block text-xs text-[#64748B] break-words">
+              <span className="block text-xs text-ink-faint break-words">
                 {option.subtitle}
               </span>
             </button>

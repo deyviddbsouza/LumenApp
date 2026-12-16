@@ -45,13 +45,13 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
     handleClearAllOptionalFields,
   } = form;
   return (
-    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4 sm:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-[#F1F5F9]">
+    <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-border-subtle">
         <div>
-          <h3 className="text-[15px] font-bold text-[#334155]">
+          <h3 className="text-[15px] font-bold text-ink-secondary">
             Informações Pessoais e Financeiras
           </h3>
-          <p className="text-xs text-[#475569]">
+          <p className="text-xs text-ink-muted">
             Adicione, altere ou apague individualmente qualquer informação do seu cadastro
           </p>
         </div>
@@ -59,7 +59,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
           type="button"
           onClick={handleClearAllOptionalFields}
           disabled={savingProfile}
-          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] hover:border-rose-300 hover:bg-rose-50 px-3 py-1.5 text-xs font-medium text-[#475569] hover:text-rose-700 transition-colors cursor-pointer"
+          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-chip border border-border hover:border-expense-border-strong-hover hover:bg-expense-tint-hover px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-expense-text-hover transition-colors cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Apagar opcionais</span>
@@ -71,7 +71,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
           <div>
             <label
               htmlFor="prof-name"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-xs font-semibold text-ink-strong mb-1.5"
             >
               Nome completo (primeiro e segundo nome)
             </label>
@@ -83,14 +83,14 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               onChange={(e) => setName(e.target.value)}
               onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Maria Silva"
-              className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-chip border px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 ${
                 !nameValidation.valid
-                  ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                  : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
+                  ? 'border-expense-border-bright bg-expense-tint-soft focus:ring-expense-bright/20 focus:border-expense-bright'
+                  : 'border-border bg-surface-subtle focus:ring-ring-soft focus:border-border-focus'
               }`}
             />
             {!nameValidation.valid && nameValidation.error && (
-              <p className="mt-1 text-xs font-medium text-rose-700">
+              <p className="mt-1 text-xs font-medium text-expense-text">
                 {nameValidation.error}
               </p>
             )}
@@ -99,7 +99,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
           <div>
             <label
               htmlFor="prof-email"
-              className="block text-xs font-semibold text-[#1E293B] mb-1.5"
+              className="block text-xs font-semibold text-ink-strong mb-1.5"
             >
               E-mail da conta
             </label>
@@ -112,14 +112,14 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               onChange={(e) => setEmail(e.target.value)}
               onBlur={() => setEmail((prev) => prev.trim().toLowerCase())}
               placeholder="voce@exemplo.com"
-              className={`w-full rounded-lg border px-3 py-2 text-sm text-[#0F172A] focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-chip border px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 ${
                 !emailValidation.valid
-                  ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20 focus:border-rose-500'
-                  : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30 focus:border-[#0F172A]'
+                  ? 'border-expense-border-bright bg-expense-tint-soft focus:ring-expense-bright/20 focus:border-expense-bright'
+                  : 'border-border bg-surface-subtle focus:ring-ring-soft focus:border-border-focus'
               }`}
             />
             {!emailValidation.valid && emailValidation.error && (
-              <p className="mt-1 text-xs font-medium text-rose-700">
+              <p className="mt-1 text-xs font-medium text-expense-text">
                 {emailValidation.error}
               </p>
             )}
@@ -129,7 +129,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="prof-phone"
-                className="text-xs font-semibold text-[#1E293B]"
+                className="text-xs font-semibold text-ink-strong"
               >
                 Telefone / WhatsApp
               </label>
@@ -137,7 +137,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('phone')}
-                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -151,7 +151,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               value={phone}
               onChange={(e) => setPhone(formatPhoneBRInput(e.target.value))}
               placeholder="Ex: (11) 99999-9999"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+              className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm font-numbers text-ink placeholder:font-sans placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-ring-soft focus:border-border-focus"
             />
           </div>
 
@@ -159,7 +159,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="prof-city"
-                className="text-xs font-semibold text-[#1E293B]"
+                className="text-xs font-semibold text-ink-strong"
               >
                 Cidade / UF
               </label>
@@ -167,7 +167,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('city')}
-                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -180,7 +180,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               onChange={(e) => setCity(e.target.value)}
               onBlur={() => setCity((prev) => formatCityUFOnBlur(prev))}
               placeholder="Ex: São Paulo, SP"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+              className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-ring-soft focus:border-border-focus"
             />
           </div>
 
@@ -188,7 +188,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="prof-occ"
-                className="text-xs font-semibold text-[#1E293B]"
+                className="text-xs font-semibold text-ink-strong"
               >
                 Profissão / Ocupação
               </label>
@@ -196,7 +196,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('occupation')}
-                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -209,7 +209,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               onChange={(e) => setOccupation(e.target.value)}
               onBlur={() => setOccupation((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Empresário, Engenheiro"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+              className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-ring-soft focus:border-border-focus"
             />
           </div>
 
@@ -217,7 +217,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="prof-birth"
-                className="text-xs font-semibold text-[#1E293B]"
+                className="text-xs font-semibold text-ink-strong"
               >
                 Data de nascimento
               </label>
@@ -225,7 +225,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('birthDate')}
-                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -236,7 +236,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               type="date"
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+              className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm font-numbers text-ink focus:outline-none focus:ring-2 focus:ring-ring-soft focus:border-border-focus"
             />
           </div>
 
@@ -244,9 +244,9 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="prof-income"
-                className="text-xs font-semibold text-[#1E293B] inline-flex items-center gap-1.5"
+                className="text-xs font-semibold text-ink-strong inline-flex items-center gap-1.5"
               >
-                <Wallet className="h-3.5 w-3.5 text-[#0F172A]" aria-hidden="true" />
+                <Wallet className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
                 <span>Renda mensal declarada (R$)</span>
               </label>
               {user.monthlyIncomeCents !== null &&
@@ -254,7 +254,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                   <button
                     type="button"
                     onClick={() => handleClearSingleField('monthlyIncomeCents')}
-                    className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                    className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
                   >
                     Apagar ({formatBRL(user.monthlyIncomeCents)})
                   </button>
@@ -263,7 +263,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             <div className="relative">
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-[#475569]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-numbers font-semibold text-ink-muted"
               >
                 R$
               </span>
@@ -276,7 +276,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                   setIncomeInput(formatCurrencyInputLive(e.target.value))
                 }
                 placeholder="0,00"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-sm font-numbers text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+                className="w-full rounded-chip border border-border bg-surface-subtle pl-9 pr-3 py-2 text-sm font-numbers text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-ring-soft focus:border-border-focus"
               />
             </div>
           </div>
@@ -285,7 +285,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="prof-bio"
-                className="text-xs font-semibold text-[#1E293B]"
+                className="text-xs font-semibold text-ink-strong"
               >
                 Objetivo financeiro ou notas pessoais
               </label>
@@ -293,7 +293,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                 <button
                   type="button"
                   onClick={() => handleClearSingleField('bio')}
-                  className="text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-expense-text hover:underline cursor-pointer"
                 >
                   Apagar
                 </button>
@@ -305,7 +305,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Descreva sua meta principal, perfil de investidor ou lembretes..."
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30 focus:border-[#0F172A]"
+              className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-ring-soft focus:border-border-focus"
             />
           </div>
         </div>
@@ -314,7 +314,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
           <button
             type="submit"
             disabled={savingProfile}
-            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors shadow-xs cursor-pointer"
+            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-on-accent transition-colors shadow-xs cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{savingProfile ? 'Salvando...' : 'Salvar informações'}</span>

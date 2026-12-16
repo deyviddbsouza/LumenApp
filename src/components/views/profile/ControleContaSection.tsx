@@ -21,22 +21,22 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
     handleDeleteAccount,
   } = form;
   return (
-    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
-      <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
-        <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
+    <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
+      <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
+        <div className="h-8 w-8 rounded-chip bg-ink-overlay-10 text-ink flex items-center justify-center shrink-0">
           <ShieldAlert className="h-4 w-4" aria-hidden="true" />
         </div>
         <div>
-          <h3 className="font-display text-sm font-bold text-[#0F172A]">
+          <h3 className="font-display text-sm font-bold text-ink">
             Controle da Conta
           </h3>
-          <p className="text-xs text-[#475569]">
+          <p className="text-xs text-ink-muted">
             Gerencie sua sessão e os dados da sua conta
           </p>
         </div>
       </div>
 
-      <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
+      <div className="pt-3 border-t border-border-subtle space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -50,7 +50,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                 });
               }
             }}
-            className="text-xs font-medium text-[#475569] hover:text-rose-700 cursor-pointer"
+            className="text-xs font-medium text-ink-muted hover:text-expense-text-hover cursor-pointer"
           >
             Apagar apenas lançamentos, contas e cartões
           </button>
@@ -59,7 +59,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
             <button
               type="button"
               onClick={() => setConfirmDeleteAccount(true)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-expense-text hover:underline cursor-pointer"
             >
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Excluir minha conta</span>
@@ -68,8 +68,8 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
         </div>
 
         {confirmDeleteAccount && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 space-y-2.5">
-            <p className="text-xs text-rose-800 font-medium">
+          <div className="rounded-control border border-expense-border bg-expense-tint p-3.5 space-y-2.5">
+            <p className="text-xs text-expense-text-strong font-medium">
               Esta ação apaga permanentemente seu perfil, informações e todos os dados financeiros. Digite <strong>EXCLUIR</strong> para confirmar:
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -78,7 +78,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                 value={deletePhrase}
                 onChange={(e) => setDeletePhrase(e.target.value)}
                 placeholder="EXCLUIR"
-                className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-mono text-rose-900 focus:outline-none"
+                className="rounded-chip border border-expense-border-strong bg-card px-3 py-1.5 text-xs font-mono text-expense-text-deep focus:outline-none"
               />
               <button
                 type="button"
@@ -87,7 +87,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                   deletePhrase.trim().toUpperCase() !== 'EXCLUIR'
                 }
                 onClick={handleDeleteAccount}
-                className="rounded-lg bg-rose-700 hover:bg-rose-600 disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                className="rounded-chip bg-expense-strong hover:bg-expense disabled:opacity-40 px-3 py-1.5 text-xs font-semibold text-on-solid cursor-pointer"
               >
                 {deletingAccount ? 'Excluindo...' : 'Confirmar exclusão'}
               </button>
@@ -97,7 +97,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                   setConfirmDeleteAccount(false);
                   setDeletePhrase('');
                 }}
-                className="text-xs text-rose-700 px-2 py-1 cursor-pointer"
+                className="text-xs text-expense-text px-2 py-1 cursor-pointer"
               >
                 Cancelar
               </button>

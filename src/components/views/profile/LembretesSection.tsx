@@ -39,27 +39,27 @@ export const LembretesSection: React.FC<LembretesSectionProps> = ({ form, remind
   const {
   } = form;
   return (
-    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
+    <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
       <div>
-        <h3 className="text-[15px] font-bold text-[#334155]">Lembretes</h3>
-        <p className="text-xs text-[#475569] mt-0.5">
+        <h3 className="text-[15px] font-bold text-ink-secondary">Lembretes</h3>
+        <p className="text-xs text-ink-muted mt-0.5">
           Avisos que aparecem na tela principal. A escolha fica salva neste
           aparelho, para a sua conta.
         </p>
       </div>
-      <div className="divide-y divide-[#F1F5F9]">
+      <div className="divide-y divide-border-subtle">
         {REMINDER_TOGGLES.map((item) => {
           const enabled = reminderPrefs[item.kind];
           return (
             <div key={item.kind} className="flex items-center gap-3 py-3">
-              <span className="h-10 w-10 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+              <span className="h-10 w-10 shrink-0 rounded-full bg-accent-tint text-accent-text-strong flex items-center justify-center">
                 <Bell className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-[#0F172A]">
+                <span className="block text-sm font-semibold text-ink">
                   {item.label}
                 </span>
-                <span className="block text-xs text-[#64748B]">
+                <span className="block text-xs text-ink-faint">
                   {item.subtitle}
                 </span>
               </span>
@@ -79,11 +79,11 @@ export const LembretesSection: React.FC<LembretesSectionProps> = ({ form, remind
                 <span
                   aria-hidden="true"
                   className={`relative h-7 w-12 rounded-full transition-colors ${
-                    enabled ? 'bg-amber-600' : 'bg-[#E2E8F0]'
+                    enabled ? 'bg-accent-deep' : 'bg-surface-strong'
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow-sm transition-all ${
+                    className={`absolute top-0.5 h-6 w-6 rounded-full bg-card shadow-sm transition-all ${
                       enabled ? 'left-[22px]' : 'left-0.5'
                     }`}
                   />

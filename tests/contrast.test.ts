@@ -117,11 +117,13 @@ describe('contraste — mecanismos presentes no código', () => {
   test('marcador em dois tons, sem cair no remapeamento de botão', () => {
     expect(css).toContain('.lumen-pace-marker');
     expect(budgets).toContain('lumen-pace-marker');
-    expect(budgets).not.toContain('rounded-full bg-[#0F172A]"');
+    expect(budgets).not.toContain('rounded-full bg-primary"');
   });
   test('barra "perto do limite" listrada (diferença além da cor)', () => {
     expect(css).toContain('.lumen-bar-attention');
-    expect(budgets).toContain('bg-orange-600 lumen-bar-attention');
+    expect(budgets).toContain('bg-attention lumen-bar-attention');
+    // token de atenção = orange-600 do Tailwind (mesmo valor de antes)
+    expect(css).toContain('--color-attention: oklch(64.6% 0.222 41.116);');
   });
   test('bordas internas das barras nos dois temas', () => {
     expect(css).toContain('inset 0 0 0 1px rgba(15, 23, 42, 0.45)');
@@ -129,7 +131,7 @@ describe('contraste — mecanismos presentes no código', () => {
     expect(css).toContain('inset 0 0 0 1px rgba(255, 255, 255, 0.35)');
   });
   test('segmentado selecionado com anel nos dois temas', () => {
-    expect(transactions).toContain('ring-1 ring-inset ring-[#64748B]');
-    expect(css).toContain('html.dark .ring-\\[\\#64748B\\]');
+    expect(transactions).toContain('ring-1 ring-inset ring-ink-faint');
+    expect(css).toContain('--color-ink-faint: #94A3B8;');
   });
 });

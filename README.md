@@ -37,6 +37,18 @@ Produção: https://lumen-app-pied.vercel.app
   âmbar (tema escuro opcional em Mais → App → Tema); logo de arco
   âmbar com círculo slate. Não alterar cores/logo ao emprestar layout
   de outros apps.
+- Tokens de design: a identidade vive no `@theme` do Tailwind 4 em
+  `src/index.css` — cores semânticas por papel (`surface`, `card`,
+  `ink`, `primary`, `accent`, `income`, `expense`, `attention`,
+  `border`, `scrim`…), raios (`card`/`panel`/`control`/`chip`/
+  `sheet`/`hero`), sombras (`card`/`float`/`raised`/`sheet`),
+  espaçamento de card e fontes (Outfit/Plus Jakarta Sans/Sora).
+  Componente usa o token (`bg-card`, `text-ink`, `rounded-panel`),
+  nunca hex arbitrário nem cor nomeada solta (teste guarda isso);
+  ajuste visual é trocar o valor do token num só lugar. O tema
+  escuro é só a redefinição dos tokens sob `html.dark` no mesmo
+  arquivo. Exceções fora dos tokens: paletas de dados gravadas
+  (cor de categoria/avatar) e os atributos SVG da logo.
 
 ## Instalação e execução local
 

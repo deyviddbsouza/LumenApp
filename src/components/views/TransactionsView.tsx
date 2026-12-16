@@ -277,7 +277,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const renderRowMenu = (tx: Transaction, openUp: boolean) => {
     const open = openMenuId === tx.id;
     const itemClass =
-      'flex w-full min-h-[44px] items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-[#F1F5F9] hover:bg-[#F8FAFC]';
+      'flex w-full min-h-[44px] items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-surface-muted-hover hover:bg-surface-subtle-hover';
     return (
       <div className="relative shrink-0 self-center">
         <button
@@ -286,7 +286,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           aria-expanded={open}
           aria-label={`Mais ações para ${tx.title}`}
           onClick={() => setOpenMenuId(open ? null : tx.id)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:text-ink-hover hover:bg-surface-muted-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
         >
           <MoreVertical className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -302,7 +302,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <div
               role="menu"
               aria-label={`Ações para ${tx.title}`}
-              className={`absolute right-0 z-20 w-56 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white py-1.5 shadow-xl shadow-slate-900/10 ${
+              className={`absolute right-0 z-20 w-56 overflow-hidden rounded-card border border-border bg-card py-1.5 shadow-raised shadow-elevation/10 ${
                 openUp ? 'bottom-full mb-1' : 'top-full mt-1'
               }`}
             >
@@ -313,9 +313,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setOpenMenuId(null);
                   onEditTransaction(tx);
                 }}
-                className={`${itemClass} text-[#1E293B]`}
+                className={`${itemClass} text-ink-strong`}
               >
-                <Pencil className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                <Pencil className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                 Editar
               </button>
               <button
@@ -325,12 +325,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setOpenMenuId(null);
                   onTogglePaid(tx.id);
                 }}
-                className={`${itemClass} text-[#1E293B]`}
+                className={`${itemClass} text-ink-strong`}
               >
                 {tx.status === 'paid' ? (
-                  <Clock className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                  <Clock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                 ) : (
-                  <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <Check className="h-4 w-4 text-income-text" aria-hidden="true" />
                 )}
                 {tx.status === 'paid'
                   ? 'Marcar como pendente'
@@ -343,7 +343,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setOpenMenuId(null);
                   onDeleteTransaction(tx.id);
                 }}
-                className={`${itemClass} text-rose-700 hover:bg-rose-50 focus-visible:bg-rose-50`}
+                className={`${itemClass} text-expense-text hover:bg-expense-tint-hover focus-visible:bg-expense-tint-hover`}
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Excluir
@@ -358,11 +358,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
       {/* Toolbar + resumo compacto */}
-      <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-3.5 sm:p-5 flex flex-col gap-3.5">
+      <div className="lumen-card rounded-panel bg-card shadow-card p-3.5 sm:p-card-md flex flex-col gap-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="relative w-full lg:max-w-sm">
             <Search
-              className="h-4 w-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="h-4 w-4 text-ink-faint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -371,7 +371,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar por nome, categoria ou valor..."
               aria-label="Buscar transação"
-              className="w-full min-h-[48px] rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-4 py-3 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+              className="w-full min-h-[48px] rounded-card border border-border bg-surface-subtle pl-10 pr-4 py-3 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             />
           </div>
 
@@ -379,24 +379,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-accent-border-softer bg-accent-tint hover:bg-accent-tint-strong px-3 sm:px-3.5 py-2 text-xs font-semibold text-ink-strong transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
             >
-              <FileUp className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+              <FileUp className="h-3.5 w-3.5 text-accent-text-strong" aria-hidden="true" />
               <span>Importar extrato</span>
             </button>
             <button
               type="button"
               onClick={handleExportCsv}
               disabled={filtered.length === 0}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-40 px-3 sm:px-3.5 py-2 text-xs font-semibold text-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-border hover:bg-surface-subtle-hover disabled:opacity-40 px-3 sm:px-3.5 py-2 text-xs font-semibold text-ink-strong transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
             >
-              <Download className="h-3.5 w-3.5 text-[#0F172A]" aria-hidden="true" />
+              <Download className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
               <span>Exportar CSV</span>
             </button>
             <button
               type="button"
               onClick={onAddTransaction}
-              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-3 sm:px-3.5 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-3 sm:px-3.5 py-2 text-xs font-bold text-on-accent transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Nova transação</span>
@@ -416,10 +416,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 type="button"
                 aria-pressed={filterMode === tab.id}
                 onClick={() => setFilterMode(tab.id)}
-                className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring ${
                   filterMode === tab.id
-                    ? 'bg-[#0F172A] text-white shadow-xs'
-                    : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]'
+                    ? 'bg-primary text-on-solid shadow-xs'
+                    : 'bg-surface-muted text-ink-muted hover:text-ink-hover hover:bg-surface-strong-hover'
                 }`}
               >
                 {tab.label}
@@ -437,16 +437,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 : 'Mais filtros'
             }
             onClick={() => setMoreFiltersOpen((v) => !v)}
-            className={`relative ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+            className={`relative ml-auto inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring ${
               secondaryFilterCount > 0
-                ? 'border-amber-300 bg-amber-50 text-[#92400E]'
-                : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
+                ? 'border-accent-border-softer bg-accent-tint text-accent-text-deep'
+                : 'border-border text-ink-muted hover:bg-surface-subtle-hover hover:text-ink-hover'
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Mais filtros</span>
             {secondaryFilterCount > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1 font-numbers text-xs font-bold text-slate-950">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 font-numbers text-xs font-bold text-on-accent">
                 {secondaryFilterCount}
               </span>
             )}
@@ -459,7 +459,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-full bg-[#F1F5F9] p-1"
+            className="inline-flex rounded-full bg-surface-muted p-1"
             role="group"
             aria-label="Período das transações"
           >
@@ -467,10 +467,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               aria-pressed={!allMonths}
               onClick={() => setAllMonths(false)}
-              className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+              className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring ${
                 !allMonths
-                  ? 'bg-white text-[#0F172A] shadow-xs ring-1 ring-inset ring-[#64748B]'
-                  : 'text-[#475569] hover:text-[#0F172A]'
+                  ? 'bg-card text-ink shadow-xs ring-1 ring-inset ring-ink-faint'
+                  : 'text-ink-muted hover:text-ink-hover'
               }`}
             >
               Este mês
@@ -479,10 +479,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               aria-pressed={allMonths}
               onClick={() => setAllMonths(true)}
-              className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+              className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring ${
                 allMonths
-                  ? 'bg-white text-[#0F172A] shadow-xs ring-1 ring-inset ring-[#64748B]'
-                  : 'text-[#475569] hover:text-[#0F172A]'
+                  ? 'bg-card text-ink shadow-xs ring-1 ring-inset ring-ink-faint'
+                  : 'text-ink-muted hover:text-ink-hover'
               }`}
             >
               Todos
@@ -494,7 +494,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               onClick={() => onCategoryFilterChange('all')}
               aria-label={`Remover filtro de categoria ${categoryFilter}`}
-              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full border border-accent-border-softer bg-accent-tint px-3 py-1.5 text-xs font-semibold text-accent-text-deep transition-colors hover:bg-accent-tint-strong cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
             >
               <span className="min-w-0 break-words text-left">{categoryFilter}</span>
               <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -505,7 +505,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="button"
               onClick={() => setAccountFilter('all')}
               aria-label={`Remover filtro de conta ${accountFilterLabel}`}
-              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] transition-colors hover:bg-amber-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full border border-accent-border-softer bg-accent-tint px-3 py-1.5 text-xs font-semibold text-accent-text-deep transition-colors hover:bg-accent-tint-strong cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
             >
               <span className="min-w-0 break-words text-left">{accountFilterLabel}</span>
               <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -516,13 +516,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         {moreFiltersOpen && (
           <div
             id="transactions-more-filters"
-            className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 rounded-2xl bg-[#F8FAFC] border border-[#F1F5F9] p-2.5"
+            className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 rounded-card bg-surface-subtle border border-border-subtle p-2.5"
           >
             <select
               value={categoryFilter}
               onChange={(e) => onCategoryFilterChange(e.target.value)}
               aria-label="Filtrar por categoria"
-              className="w-full sm:w-auto min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+              className="w-full sm:w-auto min-h-[40px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             >
               <option value="all">Todas as categorias</option>
               {allCategoryNames(state.categories).map((cat) => (
@@ -536,7 +536,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
               aria-label="Filtrar por conta ou cartão"
-              className="w-full sm:w-auto min-h-[40px] rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+              className="w-full sm:w-auto min-h-[40px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             >
               <option value="all">Todas contas e cartões</option>
               {state.accounts.map((acc) => (
@@ -555,7 +555,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 sm:ml-auto"
+                className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1 rounded-control px-3 py-1.5 text-xs font-semibold text-ink-muted hover:text-ink-hover hover:bg-card-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring sm:ml-auto"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Limpar filtros</span>
@@ -564,31 +564,31 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         )}
 
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 border-t border-[#F1F5F9] pt-3.5">
+        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 border-t border-border-subtle pt-3.5">
           <div className="min-w-0">
-            <dt className="text-xs text-[#475569]">Receitas</dt>
-            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-emerald-700 whitespace-nowrap">
+            <dt className="text-xs text-ink-muted">Receitas</dt>
+            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-income-text whitespace-nowrap">
               {mask(formatBRL(totals.income, true))}
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="text-xs text-[#475569]">Despesas</dt>
-            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-rose-700 whitespace-nowrap">
+            <dt className="text-xs text-ink-muted">Despesas</dt>
+            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-expense-text whitespace-nowrap">
               {mask(formatBRL(-totals.expense))}
             </dd>
           </div>
           <div className="min-w-0 col-span-2 sm:col-span-1 flex items-baseline justify-between gap-3 sm:block sm:text-right">
-            <dt className="text-xs text-[#475569]">
+            <dt className="text-xs text-ink-muted">
               Saldo{' '}
               <span className="font-numbers">({filtered.length} {filtered.length === 1 ? 'item' : 'itens'})</span>
             </dt>
             <dd
               className={`mt-0.5 font-numbers text-sm sm:text-base font-bold whitespace-nowrap ${
                 totals.net > 0
-                  ? 'text-emerald-700'
+                  ? 'text-income-text'
                   : totals.net < 0
-                    ? 'text-rose-700'
-                    : 'text-[#0F172A]'
+                    ? 'text-expense-text'
+                    : 'text-ink'
               }`}
             >
               {mask(formatBRL(totals.net, true))}
@@ -598,10 +598,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* Lista agrupada por dia */}
-      <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden">
+      <div className="lumen-card rounded-panel bg-card shadow-card overflow-hidden">
         {filtered.length > 0 && (
-          <p className="border-b border-[#F1F5F9] px-4 sm:px-5 py-2.5 text-xs text-[#475569]">
-            <span className="font-numbers font-semibold text-[#1E293B]">
+          <p className="border-b border-border-subtle px-4 sm:px-5 py-2.5 text-xs text-ink-muted">
+            <span className="font-numbers font-semibold text-ink-strong">
               {filtered.length}
             </span>{' '}
             {filtered.length === 1 ? 'transação' : 'transações'}
@@ -610,7 +610,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <>
                 {' '}
                 · mostrando{' '}
-                <span className="font-numbers font-semibold text-[#1E293B]">
+                <span className="font-numbers font-semibold text-ink-strong">
                   {visible.length}
                 </span>
               </>
@@ -619,17 +619,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
         {filtered.length === 0 ? (
           <div className="py-12 sm:py-14 px-6 text-center">
-            <p className="text-sm font-semibold text-[#1E293B]">
+            <p className="text-sm font-semibold text-ink-strong">
               Nenhuma transação encontrada.
             </p>
-            <p className="mt-1 text-xs text-[#475569]">
+            <p className="mt-1 text-xs text-ink-muted">
               Registre uma receita, despesa, compra no cartão ou transferência.
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={onAddTransaction}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+                className="inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-4 py-2.5 text-xs font-bold text-on-accent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Nova transação</span>
@@ -638,7 +638,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-xs font-semibold text-[#334155] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border hover:bg-surface-subtle-hover px-4 py-2.5 text-xs font-semibold text-ink-secondary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Limpar filtros</span>
@@ -651,26 +651,26 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <section
               key={group.date}
               aria-label={group.label}
-              className={groupIndex > 0 ? 'border-t border-[#F1F5F9]' : undefined}
+              className={groupIndex > 0 ? 'border-t border-border-subtle' : undefined}
             >
               <div className="flex items-baseline justify-between gap-3 px-4 sm:px-5 pt-4 pb-1.5">
-                <h2 className="text-[13px] sm:text-sm font-bold text-[#334155]">
+                <h2 className="text-[13px] sm:text-sm font-bold text-ink-secondary">
                   {group.label}
                 </h2>
                 <span
                   className={`font-numbers text-xs sm:text-[13px] font-semibold whitespace-nowrap ${
                     group.totalCents > 0
-                      ? 'text-emerald-700'
+                      ? 'text-income-text'
                       : group.totalCents < 0
-                        ? 'text-rose-700'
-                        : 'text-[#64748B]'
+                        ? 'text-expense-text'
+                        : 'text-ink-faint'
                   }`}
                 >
                   {mask(formatBRL(group.totalCents, true))}
                 </span>
               </div>
 
-              <ul className="divide-y divide-[#F8FAFC] pb-2">
+              <ul className="divide-y divide-border-faint pb-2">
                 {group.transactions.map((tx) => {
                   const CategoryIcon = categoryIcon(tx.category, state.categories);
                   const dueBadge = pendingDueBadge(tx, todayISO);
@@ -684,11 +684,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         if ((e.target as HTMLElement).closest('button')) return;
                         onEditTransaction(tx);
                       }}
-                      className="group relative px-4 sm:px-5 py-3 transition-colors hover:bg-[#F8FAFC]/80 cursor-pointer"
+                      className="group relative px-4 sm:px-5 py-3 transition-colors hover:bg-surface-subtle/80 cursor-pointer"
                     >
                       <div className="flex items-start gap-3">
                         <span
-                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-100"
+                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-tint text-accent-text ring-1 ring-accent-ring-tint"
                           aria-hidden="true"
                         >
                           <CategoryIcon className="h-5 w-5" />
@@ -699,24 +699,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             type="button"
                             onClick={() => onEditTransaction(tx)}
                             aria-label={`Editar ${tx.title}`}
-                            className="block max-w-full break-words text-left text-sm font-semibold text-[#0F172A] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 rounded"
+                            className="block max-w-full break-words text-left text-sm font-semibold text-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring rounded"
                           >
                             {tx.title}
                             {tx.installmentTotal && (
-                              <span className="ml-1.5 font-numbers text-xs font-normal text-[#475569]">
+                              <span className="ml-1.5 font-numbers text-xs font-normal text-ink-muted">
                                 · {tx.installmentCurrent ?? 1}/{tx.installmentTotal}
                               </span>
                             )}
                           </button>
-                          <p className="mt-0.5 break-words text-xs text-[#475569]">
+                          <p className="mt-0.5 break-words text-xs text-ink-muted">
                             {tx.category} · {originLabel(tx)}
                           </p>
                           {dueBadge && (
                             <span
                               className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
                                 dueBadge.kind === 'overdue'
-                                  ? 'border-rose-200 bg-rose-50 text-rose-700'
-                                  : 'border-amber-300 bg-amber-50 text-[#92400E]'
+                                  ? 'border-expense-border bg-expense-tint text-expense-text'
+                                  : 'border-accent-border-softer bg-accent-tint text-accent-text-deep'
                               }`}
                             >
                               {dueBadge.kind === 'overdue' ? (
@@ -738,10 +738,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <p
                             className={`font-numbers text-sm sm:text-[15px] font-bold whitespace-nowrap ${
                               tx.type === 'income'
-                                ? 'text-emerald-700'
+                                ? 'text-income-text'
                                 : tx.type === 'transfer'
-                                  ? 'text-[#B45309]'
-                                  : 'text-rose-700'
+                                  ? 'text-accent-text'
+                                  : 'text-expense-text'
                             }`}
                           >
                             {mask(
@@ -761,10 +761,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                 ? 'Marcar como pendente'
                                 : 'Marcar como paga'
                             }`}
-                            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 ${
+                            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring ${
                               tx.status === 'paid'
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                ? 'border-income-border bg-income-tint text-income-text hover:bg-income-tint-strong-hover'
+                                : 'border-accent-border-softer bg-accent-tint text-accent-text-deep hover:bg-accent-tint-strong'
                             }`}
                           >
                             {tx.status === 'paid' ? (
@@ -783,17 +783,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           ))
         )}
         {filtered.length > visible.length && (
-          <div className="border-t border-[#F1F5F9] px-4 sm:px-5 py-4 text-center">
+          <div className="border-t border-border-subtle px-4 sm:px-5 py-4 text-center">
             <button
               type="button"
               onClick={() =>
                 setVisibleCount((count) => count + TRANSACTIONS_PAGE_SIZE)
               }
-              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#E2E8F0] px-5 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors hover:bg-[#F8FAFC] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-ink-strong transition-colors hover:bg-surface-subtle-hover cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
             >
               Carregar mais
             </button>
-            <p className="mt-2 text-xs text-[#475569]" aria-live="polite">
+            <p className="mt-2 text-xs text-ink-muted" aria-live="polite">
               Mostrando{' '}
               <span className="font-numbers">{visible.length}</span> de{' '}
               <span className="font-numbers">{filtered.length}</span>{' '}

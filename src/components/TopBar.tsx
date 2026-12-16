@@ -49,39 +49,39 @@ export const TopBar: React.FC<TopBarProps> = ({
     .join('');
 
   return (
-    <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-[#E2E8F0] bg-[#F7F7F4]/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+    <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-border bg-surface/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Abrir menu de navegação"
-          className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center -ml-1.5 rounded-lg text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer shrink-0"
+          className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center -ml-1.5 rounded-chip text-ink hover:bg-surface-muted-hover cursor-pointer shrink-0"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <h1 className="font-display text-sm min-[400px]:text-base sm:text-lg font-bold text-[#0F172A] whitespace-nowrap">
+        <h1 className="font-display text-sm min-[400px]:text-base sm:text-lg font-bold text-ink whitespace-nowrap">
           {SECTION_TITLES[activeSection]}
         </h1>
 
         {showMonthNav && (
-          <div className="hidden sm:inline-flex items-center gap-1 ml-1 md:ml-3 rounded-lg border border-[#E2E8F0] bg-white px-1.5 py-1 shadow-2xs shrink-0">
+          <div className="hidden sm:inline-flex items-center gap-1 ml-1 md:ml-3 rounded-chip border border-border bg-card px-1.5 py-1 shadow-2xs shrink-0">
             <button
               type="button"
               onClick={() => onShiftMonth(-1)}
               aria-label="Mês anterior"
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink-muted hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-            <span className="px-2 text-xs font-semibold text-[#0F172A] whitespace-nowrap min-w-[112px] text-center">
+            <span className="px-2 text-xs font-semibold text-ink whitespace-nowrap min-w-[112px] text-center">
               {formatMonthLabel(selectedMonth)}
             </span>
             <button
               type="button"
               onClick={() => onShiftMonth(1)}
               aria-label="Próximo mês"
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink-muted hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
             >
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -97,7 +97,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onTogglePrivacy}
           title={privacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
           aria-label={privacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] min-h-[40px] min-w-[40px] sm:min-w-0 px-2.5 py-2 text-xs font-medium text-[#0F172A] transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-chip border border-border bg-card hover:bg-surface-subtle-hover min-h-[40px] min-w-[40px] sm:min-w-0 px-2.5 py-2 text-xs font-medium text-ink transition-colors cursor-pointer"
         >
           {privacyHidden ? (
             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -114,10 +114,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onOpenProfile}
           title={user.name}
           aria-label={`Meu perfil, ${user.name}`}
-          className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] pl-1.5 pr-2.5 md:pr-3 py-1.5 text-xs font-medium text-[#0F172A] transition-colors cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-2 rounded-chip border border-border bg-card hover:bg-surface-subtle-hover pl-1.5 pr-2.5 md:pr-3 py-1.5 text-xs font-medium text-ink transition-colors cursor-pointer"
         >
           <span
-            className="h-7 w-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
+            className="h-7 w-7 rounded-full flex items-center justify-center text-on-solid text-xs font-bold shrink-0"
             style={{ backgroundColor: user.avatarColor || '#0F172A' }}
           >
             {initials || 'U'}
@@ -130,7 +130,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenNewTransaction}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 min-h-[40px] px-2.5 sm:px-4 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-chip bg-accent hover:bg-accent-hover min-h-[40px] px-2.5 sm:px-4 py-2 text-xs font-bold text-on-accent transition-colors whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="sm:hidden">Lançar</span>

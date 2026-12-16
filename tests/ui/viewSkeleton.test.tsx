@@ -32,7 +32,7 @@ describe('ViewSkeleton (interface)', () => {
       // Barras são decorativas: fora da árvore de acessibilidade.
       const decorative = container.querySelector('[aria-hidden="true"]');
       expect(decorative).toBeTruthy();
-      expect(decorative!.querySelectorAll('.bg-\\[\\#E2E8F0\\]').length)
+      expect(decorative!.querySelectorAll('.bg-surface-strong').length)
         .toBeGreaterThan(3);
 
       // Pulso só com movimento permitido; nada de animate-pulse puro

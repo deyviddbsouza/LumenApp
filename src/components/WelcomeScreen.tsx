@@ -63,7 +63,7 @@ export const LumenLogo: React.FC<{ className?: string }> = ({
 }) => (
   <svg
     viewBox="0 0 28 28"
-    className={`${className} text-amber-500`}
+    className={`${className} text-accent-text-bright`}
     fill="none"
     aria-hidden="true"
   >
@@ -86,19 +86,19 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
   if (slideId === 'planejamento') {
     return (
       <div className="space-y-3">
-        <p className="text-xs font-semibold text-slate-600">Planejamento mensal</p>
+        <p className="text-xs font-semibold text-ink-muted-soft">Planejamento mensal</p>
         {[
           { label: 'Alimentação', pct: 72, note: 'restam R$ 280' },
           { label: 'Transporte', pct: 45, note: 'restam R$ 330' },
         ].map((row) => (
           <div key={row.label}>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-900">{row.label}</span>
-              <span className="font-numbers text-xs text-slate-600">{row.note}</span>
+              <span className="text-xs font-semibold text-ink-deep">{row.label}</span>
+              <span className="font-numbers text-xs text-ink-muted-soft">{row.note}</span>
             </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-soft-muted">
               <div
-                className="h-full rounded-full bg-amber-400"
+                className="h-full rounded-full bg-accent"
                 style={{ width: `${row.pct}%` }}
               />
             </div>
@@ -110,25 +110,25 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
   if (slideId === 'lembretes') {
     return (
       <div className="space-y-2.5">
-        <p className="text-xs font-semibold text-slate-600">Avisos</p>
-        <div className="flex items-center gap-2.5 rounded-2xl bg-amber-50 px-3 py-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400 text-slate-950">
+        <p className="text-xs font-semibold text-ink-muted-soft">Avisos</p>
+        <div className="flex items-center gap-2.5 rounded-card bg-accent-tint px-3 py-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
             <Bell className="h-4 w-4" aria-hidden="true" />
           </span>
-          <p className="text-xs font-semibold text-slate-900">
+          <p className="text-xs font-semibold text-ink-deep">
             Fatura vence em 3 dias
-            <span className="font-numbers block font-medium text-slate-600">
+            <span className="font-numbers block font-medium text-ink-muted-soft">
               R$ 1.248,90
             </span>
           </p>
         </div>
-        <div className="flex items-center gap-2.5 rounded-2xl bg-slate-50 px-3 py-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+        <div className="flex items-center gap-2.5 rounded-card bg-surface-soft px-3 py-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-soft-muted text-ink-secondary-soft">
             <PiggyBank className="h-4 w-4" aria-hidden="true" />
           </span>
-          <p className="text-xs font-semibold text-slate-900">
+          <p className="text-xs font-semibold text-ink-deep">
             Orçamento em 80%
-            <span className="block font-medium text-slate-600">Alimentação</span>
+            <span className="block font-medium text-ink-muted-soft">Alimentação</span>
           </p>
         </div>
       </div>
@@ -137,19 +137,19 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
   if (slideId === 'categorias') {
     return (
       <div className="space-y-2.5">
-        <p className="text-xs font-semibold text-slate-600">Categorias</p>
+        <p className="text-xs font-semibold text-ink-muted-soft">Categorias</p>
         <div className="flex flex-wrap gap-2">
           {['Mercado', 'Pets', 'Games', 'Viagem', 'Assinaturas'].map((label) => (
             <span
               key={label}
-              className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface-soft-muted px-3 py-1.5 text-xs font-semibold text-ink-secondary-soft"
             >
-              <Tags className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+              <Tags className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
               {label}
             </span>
           ))}
         </div>
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-ink-muted-soft">
           Importação de extrato OFX/CSV com categoria automática.
         </p>
       </div>
@@ -157,22 +157,22 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
   }
   return (
     <div className="space-y-2.5">
-      <p className="text-xs font-semibold text-slate-600">Contas</p>
+      <p className="text-xs font-semibold text-ink-muted-soft">Contas</p>
       {[
         { name: 'Conta principal', value: 'R$ 1.860,28', initial: 'C' },
         { name: 'Poupança', value: 'R$ 270,50', initial: 'P' },
       ].map((account) => (
         <div
           key={account.name}
-          className="flex items-center gap-2.5 rounded-2xl bg-slate-50 px-3 py-2.5"
+          className="flex items-center gap-2.5 rounded-card bg-surface-soft px-3 py-2.5"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-bold text-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-max text-xs font-bold text-on-solid">
             {account.initial}
           </span>
-          <p className="min-w-0 flex-1 break-words text-xs font-semibold text-slate-900">
+          <p className="min-w-0 flex-1 break-words text-xs font-semibold text-ink-deep">
             {account.name}
           </p>
-          <span className="font-numbers text-xs font-bold text-emerald-700">
+          <span className="font-numbers text-xs font-bold text-income-text">
             {account.value}
           </span>
         </div>
@@ -187,32 +187,32 @@ const AppMockup: React.FC<{ slideId: string }> = ({ slideId }) => (
     className="animate-float relative mx-auto w-full max-w-[300px] [--tilt:0deg]"
     aria-hidden="true"
   >
-    <div className="rounded-[2rem] border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-900/10">
+    <div className="rounded-hero border border-border-soft bg-card p-4 shadow-sheet shadow-elevation/10">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-2">
           <LumenLogo className="h-6 w-6" />
-          <span className="font-display text-sm font-bold text-slate-950">Lumen</span>
+          <span className="font-display text-sm font-bold text-ink-max">Lumen</span>
         </span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-tint text-accent-text">
           <Wallet className="h-4 w-4" />
         </span>
       </div>
 
-      <div className="mt-4 rounded-3xl bg-slate-950 p-4 text-white">
-        <p className="text-xs font-medium text-slate-300">Saldo em contas</p>
+      <div className="mt-4 rounded-panel bg-primary-max p-card text-on-solid">
+        <p className="text-xs font-medium text-ink-on-dark">Saldo em contas</p>
         <p className="font-numbers mt-1 flex items-center gap-2 text-2xl font-bold">
           R$ 2.130,78
-          <Eye className="h-4 w-4 text-slate-300" />
+          <Eye className="h-4 w-4 text-ink-on-dark" />
         </p>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div>
-            <p className="flex items-center gap-1 text-xs font-semibold text-emerald-400">
+            <p className="flex items-center gap-1 text-xs font-semibold text-income-soft-text">
               <ArrowUpRight className="h-3.5 w-3.5" /> Receitas
             </p>
             <p className="font-numbers mt-0.5 text-sm font-bold">R$ 5.400,00</p>
           </div>
           <div>
-            <p className="flex items-center gap-1 text-xs font-semibold text-rose-400">
+            <p className="flex items-center gap-1 text-xs font-semibold text-expense-soft-text">
               <ArrowDownRight className="h-3.5 w-3.5" /> Despesas
             </p>
             <p className="font-numbers mt-0.5 text-sm font-bold">R$ 3.269,22</p>
@@ -278,7 +278,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     >
       <div className="relative order-1">
         <div
-          className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400/25 blur-3xl"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/25 blur-3xl"
           aria-hidden="true"
         />
         <AppMockup slideId={slide.id} />
@@ -287,16 +287,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
       <div className="order-2 mx-auto w-full max-w-[440px] text-center lg:mx-0 lg:text-left">
         <div className="mb-6 hidden items-center gap-2.5 lg:flex">
           <LumenLogo className="h-9 w-9" />
-          <span className="font-display text-xl font-bold tracking-tight text-slate-950">
+          <span className="font-display text-xl font-bold tracking-tight text-ink-max">
             Lumen
           </span>
         </div>
 
         <div aria-live="polite">
-          <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-slate-950 sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-ink-max sm:text-4xl">
             {slide.title}
           </h1>
-          <p className="mx-auto mt-3 max-w-[38ch] text-base leading-relaxed text-slate-600 lg:mx-0">
+          <p className="mx-auto mt-3 max-w-[38ch] text-base leading-relaxed text-ink-muted-soft lg:mx-0">
             {slide.subtitle}
           </p>
         </div>
@@ -320,7 +320,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             >
               <span
                 className={`h-2 rounded-full transition-all duration-300 ${
-                  i === index ? 'w-7 bg-amber-500' : 'w-2 bg-slate-300'
+                  i === index ? 'w-7 bg-accent-strong' : 'w-2 bg-track-strong'
                 }`}
               />
             </button>
@@ -330,14 +330,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         <button
           type="button"
           onClick={onRegister}
-          className="mt-4 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-full bg-slate-950 px-6 py-4 text-base font-bold text-white shadow-lg shadow-slate-900/15 transition-colors hover:bg-slate-800 active:scale-[0.99]"
+          className="mt-4 flex min-h-14 w-full cursor-pointer items-center justify-center rounded-full bg-primary-max px-6 py-4 text-base font-bold text-on-solid shadow-float shadow-elevation/15 transition-colors hover:bg-primary-soft-hover active:scale-[0.99]"
         >
           Cadastrar
         </button>
         <button
           type="button"
           onClick={onLogin}
-          className="mt-2 min-h-[44px] w-full cursor-pointer rounded-full px-6 py-3 text-base font-bold text-amber-700 transition-colors hover:text-amber-800"
+          className="mt-2 min-h-[44px] w-full cursor-pointer rounded-full px-6 py-3 text-base font-bold text-accent-text transition-colors hover:text-accent-text-deep-hover"
         >
           Já sou cadastrado
         </button>
@@ -363,19 +363,19 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
       type="button"
       onClick={onBack}
       aria-label="Voltar para as boas-vindas"
-      className="absolute -top-2 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:text-slate-950"
+      className="absolute -top-2 left-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border-soft bg-card text-ink-secondary-soft shadow-sm transition-colors hover:text-ink-max-hover"
     >
       <ArrowLeft className="h-5 w-5" aria-hidden="true" />
     </button>
 
     <div className="flex flex-col items-center pt-10">
-      <span className="flex h-20 w-20 items-center justify-center rounded-3xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10">
+      <span className="flex h-20 w-20 items-center justify-center rounded-panel border border-border-soft bg-card shadow-float shadow-elevation/10">
         <LumenLogo className="h-11 w-11" />
       </span>
-      <h1 className="font-display mt-6 text-3xl font-bold tracking-tight text-slate-950">
+      <h1 className="font-display mt-6 text-3xl font-bold tracking-tight text-ink-max">
         Bem-vindo de volta!
       </h1>
-      <p className="mt-2 text-sm text-slate-600">
+      <p className="mt-2 text-sm text-ink-muted-soft">
         Entre com seu e-mail para continuar.
       </p>
     </div>
@@ -383,7 +383,7 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
     <button
       type="button"
       onClick={onEmail}
-      className="mt-10 flex min-h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-amber-400 px-6 py-4 text-base font-bold text-slate-950 shadow-lg shadow-amber-500/25 transition-colors hover:bg-amber-300 active:scale-[0.99]"
+      className="mt-10 flex min-h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-accent px-6 py-4 text-base font-bold text-on-accent shadow-float shadow-accent-strong/25 transition-colors hover:bg-accent-hover active:scale-[0.99]"
     >
       <Mail className="h-5 w-5" aria-hidden="true" />
       Continuar com E-mail
@@ -391,12 +391,12 @@ export const EntryScreen: React.FC<EntryScreenProps> = ({
     <button
       type="button"
       onClick={onRegister}
-      className="mt-2 min-h-[44px] w-full cursor-pointer rounded-full px-6 py-3 text-base font-bold text-amber-700 transition-colors hover:text-amber-800"
+      className="mt-2 min-h-[44px] w-full cursor-pointer rounded-full px-6 py-3 text-base font-bold text-accent-text transition-colors hover:text-accent-text-deep-hover"
     >
       Cadastrar
     </button>
 
-    <p className="mt-8 text-xs leading-relaxed text-slate-600">
+    <p className="mt-8 text-xs leading-relaxed text-ink-muted-soft">
       Ambiente privado e isolado. Seus dados não são compartilhados.
     </p>
   </section>

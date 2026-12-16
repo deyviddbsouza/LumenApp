@@ -82,23 +82,23 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
       type="button"
       onClick={onClick}
       aria-expanded={active}
-      className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer transition-colors hover:bg-[#F8FAFC] ${
-        active ? 'bg-amber-50/70' : ''
+      className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer transition-colors hover:bg-surface-subtle-hover ${
+        active ? 'bg-accent-tint-soft' : ''
       }`}
     >
-      <span className="h-10 w-10 shrink-0 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
+      <span className="h-10 w-10 shrink-0 rounded-full bg-accent-tint text-accent-text-strong flex items-center justify-center">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[#0F172A] break-words">
+        <span className="block text-sm font-semibold text-ink break-words">
           {label}
         </span>
         {subtitle && (
-          <span className="block text-xs text-[#64748B] break-words">{subtitle}</span>
+          <span className="block text-xs text-ink-faint break-words">{subtitle}</span>
         )}
       </span>
       <ChevronRight
-        className={`h-4 w-4 shrink-0 text-[#475569] transition-transform ${
+        className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${
           active ? 'rotate-90' : ''
         }`}
         aria-hidden="true"
@@ -108,10 +108,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
 
   const menuGroup = (title: string, items: React.ReactNode) => (
     <div>
-      <h3 className="px-1 pb-1.5 text-xs font-bold uppercase tracking-wider text-[#475569]">
+      <h3 className="px-1 pb-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
         {title}
       </h3>
-      <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 divide-y divide-[#F1F5F9] overflow-hidden">
+      <div className="lumen-card rounded-panel bg-card shadow-card divide-y divide-border-subtle overflow-hidden">
         {items}
       </div>
     </div>
@@ -120,25 +120,25 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
       {/* Topo claro na identidade Lumen */}
-      <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6">
+      <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg">
         <div className="flex flex-col items-center text-center gap-3">
           <div
-            className="h-20 w-20 sm:h-24 sm:w-24 rounded-full flex items-center justify-center text-white font-display font-bold text-2xl sm:text-3xl shrink-0 ring-4 ring-amber-400/70 shadow-sm"
+            className="h-20 w-20 sm:h-24 sm:w-24 rounded-full flex items-center justify-center text-on-solid font-display font-bold text-2xl sm:text-3xl shrink-0 ring-4 ring-accent/70 shadow-sm"
             style={{ backgroundColor: user.avatarColor || '#0F172A' }}
           >
             {initials || 'U'}
           </div>
           <div className="min-w-0 w-full max-w-full space-y-1">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F172A] break-words">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-ink break-words">
               {user.name}
             </h2>
-            <p className="text-sm text-[#64748B] [overflow-wrap:anywhere]">{user.email}</p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+            <p className="text-sm text-ink-faint [overflow-wrap:anywhere]">{user.email}</p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent-tint px-2.5 py-0.5 text-xs font-semibold text-accent-text">
               <UserCheck className="h-3 w-3" aria-hidden="true" />
               Conta privada ativa
             </span>
           </div>
-          <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
+          <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
             {user.occupation && (
               <span className="inline-flex items-center gap-1 max-w-full break-words">
                 <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
@@ -165,7 +165,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
 
           {/* Cor do avatar */}
           <div className="flex flex-wrap justify-center items-center gap-2 pt-1">
-            <span className="text-xs text-[#475569] mr-1">Cor do perfil:</span>
+            <span className="text-xs text-ink-muted mr-1">Cor do perfil:</span>
             {AVATAR_SWATCHES.map((sw) => {
               const selected = user.avatarColor === sw.color;
               return (
@@ -182,8 +182,8 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                     aria-hidden="true"
                     className={`h-5 w-5 rounded-full border-2 transition-transform ${
                       selected
-                        ? 'border-amber-700 scale-115 shadow-sm'
-                        : 'border-[#E2E8F0]'
+                        ? 'border-accent-border scale-115 shadow-sm'
+                        : 'border-border'
                     }`}
                     style={{ backgroundColor: sw.color }}
                   />
@@ -194,38 +194,38 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
 
           {/* Estatísticas */}
           <div className="grid grid-cols-3 gap-2 pt-2 text-center w-full max-w-sm">
-            <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
-              <span className="font-numbers text-base font-bold text-[#0F172A] block">
+            <div className="rounded-card bg-surface-subtle py-2.5 px-1">
+              <span className="font-numbers text-base font-bold text-ink block">
                 {state.accounts.length}
               </span>
-              <span className="text-xs text-[#475569]">Contas</span>
+              <span className="text-xs text-ink-muted">Contas</span>
             </div>
-            <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
-              <span className="font-numbers text-base font-bold text-[#0F172A] block">
+            <div className="rounded-card bg-surface-subtle py-2.5 px-1">
+              <span className="font-numbers text-base font-bold text-ink block">
                 {state.cards.length}
               </span>
-              <span className="text-xs text-[#475569]">Cartões</span>
+              <span className="text-xs text-ink-muted">Cartões</span>
             </div>
-            <div className="rounded-2xl bg-[#F8FAFC] py-2.5 px-1">
-              <span className="font-numbers text-base font-bold text-[#0F172A] block">
+            <div className="rounded-card bg-surface-subtle py-2.5 px-1">
+              <span className="font-numbers text-base font-bold text-ink block">
                 {state.transactions.length}
               </span>
-              <span className="text-xs text-[#475569]">Registros</span>
+              <span className="text-xs text-ink-muted">Registros</span>
             </div>
           </div>
 
           {/* Completude do perfil */}
           <div className="w-full max-w-sm space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#475569] font-medium">
+              <span className="text-ink-muted font-medium">
                 Completude do perfil
               </span>
-              <span className="font-numbers font-bold text-amber-600">
+              <span className="font-numbers font-bold text-accent-text-strong">
                 {completeness}%
               </span>
             </div>
             <div
-              className="h-2 w-full rounded-full bg-[#E2E8F0] overflow-hidden"
+              className="h-2 w-full rounded-full bg-surface-strong overflow-hidden"
               role="progressbar"
               aria-label="Completude do perfil"
               aria-valuemin={0}
@@ -234,7 +234,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
               aria-valuetext={`${completeness}% do perfil completo`}
             >
               <div
-                className="lumen-progress-bar h-full rounded-full bg-amber-500"
+                className="lumen-progress-bar h-full rounded-full bg-accent-strong"
                 style={{ width: `${completeness}%` }}
               />
             </div>
@@ -245,17 +245,17 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
       {profileFeedback && (
         <div
           role={profileFeedback.type === 'err' ? 'alert' : 'status'}
-          className={`rounded-2xl border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 ${
+          className={`rounded-card border px-4 py-3 text-xs font-medium flex items-center justify-between gap-3 ${
             profileFeedback.type === 'ok'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'bg-income-tint border-income-border text-income-text-strong'
+              : 'bg-expense-tint border-expense-border text-expense-text-strong'
           }`}
         >
           <span>{profileFeedback.text}</span>
           <button
             type="button"
             onClick={() => setProfileFeedback(null)}
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full hover:bg-black/5 cursor-pointer shrink-0"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full hover:bg-overlay-hover-5 cursor-pointer shrink-0"
             aria-label="Fechar aviso"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -377,16 +377,16 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
             </>
           )}
 
-          <div className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 overflow-hidden">
+          <div className="lumen-card rounded-panel bg-card shadow-card overflow-hidden">
             <button
               type="button"
               onClick={onLogout}
-              className="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-rose-50"
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-expense-tint-hover"
             >
-              <span className="h-10 w-10 shrink-0 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+              <span className="h-10 w-10 shrink-0 rounded-full bg-expense-tint text-expense-text-bright flex items-center justify-center">
                 <LogOut className="h-5 w-5" aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold text-rose-700">
+              <span className="text-sm font-semibold text-expense-text">
                 Sair da conta
               </span>
             </button>
@@ -396,12 +396,12 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
         {/* Seção aberta */}
         <div ref={sectionContentRef} className="scroll-mt-4 min-w-0">
           {openSection === null && (
-            <div className="lumen-card rounded-3xl border border-dashed border-[#E2E8F0] bg-white p-6 sm:p-8 text-center">
-              <User className="h-6 w-6 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
-              <p className="text-sm font-semibold text-[#1E293B]">
+            <div className="lumen-card rounded-panel border border-dashed border-border bg-card p-card-lg sm:p-card-2xl text-center">
+              <User className="h-6 w-6 text-ink-faint mx-auto mb-2" aria-hidden="true" />
+              <p className="text-sm font-semibold text-ink-strong">
                 Toque em um item do menu
               </p>
-              <p className="mt-1 text-xs text-[#475569]">
+              <p className="mt-1 text-xs text-ink-muted">
                 Dados pessoais, segurança e controle da conta abrem aqui.
               </p>
             </div>

@@ -1,14 +1,188 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* =====================================================================
+   Tokens de design do Lumen (identidade atual, sem mudança visual)
+   ---------------------------------------------------------------------
+   Extraídos dos valores que já definiam o app: off-white, branco,
+   slate/preto, âmbar como acento, verde/vermelho semânticos e laranja
+   de atenção. Ajuste visual futuro = trocar o valor aqui, num só lugar.
+
+   Convenções:
+   - Token é SEMÂNTICO por papel (surface/card/ink/primary/accent/
+     income/expense/attention/border/track/scrim), não pelo nome da
+     cor: o mesmo hex tinha mapeamentos escuros diferentes conforme o
+     papel (ex.: #0F172A fundo vira #334155, texto vira #F1F5F9).
+   - Valores nomeados do Tailwind (amber/slate/rose/emerald/orange)
+     foram copiados em oklch, exatamente como o Tailwind 4 os gera —
+     trocar por hex aproximado mudaria a cor renderizada. O comentário
+     ao lado diz de qual tom veio.
+   - Hex arbitrário que já existia (#F7F7F4, #0F172A…) ficou hex.
+   - Tema escuro = redefinição destes tokens sob html.dark (fim do
+     arquivo); token sem redefinição mantém o valor nos dois temas.
+   - Raios: card 1rem, panel 1.5rem, control .75rem, chip .5rem,
+     sheet 28px (modais), hero 2rem. Sombras: card (a dos cards,
+     slate-900 a 5%), float/raised/sheet = lg/xl/2xl do Tailwind.
+   - Espaçamento: base --spacing .25rem (escala do Tailwind) +
+     padding de card em 4 tamanhos (card/md/lg/xl/2xl).
+   - Fontes: Outfit (títulos), Plus Jakarta Sans (texto),
+     Sora (números, tabular), mono do sistema.
+   ===================================================================== */
+@theme {
+  --font-display: 'Outfit Variable', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  /* Mono só num campo de confirmação: stack do sistema basta. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-numbers: 'Sora Variable', system-ui, sans-serif;
+
+  --spacing: 0.25rem;
+  --spacing-card: 1rem;
+  --spacing-card-md: 1.25rem;
+  --spacing-card-lg: 1.5rem;
+  --spacing-card-xl: 1.75rem;
+  --spacing-card-2xl: 2rem;
+
+  --radius-chip: 0.5rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.5rem;
+  --radius-sheet: 28px;
+  --radius-hero: 2rem;
+
+  --shadow-card: 0 1px 3px 0 rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.05);
+  --shadow-float: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-raised: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-sheet: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+
+  /* Superfícies */
+  --color-surface: #F7F7F4;
+  --color-card: #FFFFFF;
+  --color-card-hover: #FFFFFF;
+  --color-surface-subtle: #F8FAFC;
+  --color-surface-subtle-hover: #F8FAFC;
+  --color-surface-soft: oklch(98.4% 0.003 247.858); /* slate-50 */
+  --color-surface-muted: #F1F5F9;
+  --color-surface-muted-hover: #F1F5F9;
+  --color-surface-soft-muted: oklch(96.8% 0.007 247.896); /* slate-100 */
+  --color-surface-soft-muted-hover: oklch(96.8% 0.007 247.896); /* slate-100 */
+  --color-surface-strong: #E2E8F0;
+  --color-surface-strong-hover: #E2E8F0;
+  --color-surface-strong-disabled: #E2E8F0;
+  --color-track-strong: oklch(86.9% 0.022 252.894); /* slate-300 */
+
+  /* Texto (ink) */
+  --color-ink: #0F172A;
+  --color-ink-hover: #0F172A;
+  --color-ink-max: oklch(12.9% 0.042 264.695); /* slate-950 */
+  --color-ink-max-hover: oklch(12.9% 0.042 264.695); /* slate-950 */
+  --color-ink-deep: oklch(20.8% 0.042 265.755); /* slate-900 */
+  --color-ink-strong: #1E293B;
+  --color-ink-secondary: #334155;
+  --color-ink-secondary-soft: oklch(37.2% 0.044 257.287); /* slate-700 */
+  --color-ink-secondary-hover: oklch(37.2% 0.044 257.287); /* slate-700 */
+  --color-ink-muted: #475569;
+  --color-ink-muted-soft: oklch(44.6% 0.043 257.281); /* slate-600 */
+  --color-ink-faint: #64748B;
+  --color-ink-faint-soft: oklch(55.4% 0.046 257.417); /* slate-500 */
+  --color-ink-placeholder: #64748B;
+  --color-ink-placeholder-soft: oklch(55.4% 0.046 257.417); /* slate-500 */
+  --color-ink-disabled: #64748B;
+  --color-ink-inverse: #F8FAFC;
+  --color-ink-on-dark: oklch(86.9% 0.022 252.894); /* slate-300 */
+  --color-on-solid: #FFFFFF;
+  --color-on-accent: oklch(12.9% 0.042 264.695); /* slate-950 sobre âmbar */
+
+  /* Primário (botões/pílulas slate escuros) */
+  --color-primary: #0F172A;
+  --color-primary-hover: #1E293B;
+  --color-primary-max: oklch(12.9% 0.042 264.695); /* slate-950 */ /* slate-800 */
+  --color-primary-soft-hover: oklch(27.9% 0.041 260.031); /* slate-800 */
+
+  /* Bordas, anéis e véus */
+  --color-border: #E2E8F0;
+  --color-border-soft: oklch(92.9% 0.013 255.508); /* slate-200 */
+  --color-border-soft-faded: color-mix(in oklab, oklch(92.9% 0.013 255.508) 80%, transparent);
+  --color-border-subtle: #F1F5F9;
+  --color-border-faint: #F8FAFC;
+  --color-border-strong: #CBD5E1;
+  --color-border-strong-soft: oklch(86.9% 0.022 252.894); /* slate-300 */
+  --color-border-strong-soft-hover: oklch(86.9% 0.022 252.894); /* slate-300 */
+  --color-border-ink: #0F172A;
+  --color-border-ink-soft: rgb(15 23 42 / 0.3);
+  --color-border-focus: #0F172A;
+  --color-ring-soft: rgb(15 23 42 / 0.3);
+  --color-scrim-50: rgb(2 6 23 / 0.5);
+  --color-scrim-60: rgb(2 6 23 / 0.6);
+  --color-scrim-65: rgb(2 6 23 / 0.65);
+  --color-ink-overlay-10: rgb(15 23 42 / 0.1);
+  --color-overlay-hover-5: rgb(0 0 0 / 0.05);
+  --color-elevation: oklch(20.8% 0.042 265.755); /* slate-900, cor de sombra */
+
+  /* Acento âmbar */
+  --color-accent: oklch(82.8% 0.189 84.429); /* amber-400 */
+  --color-accent-hover: oklch(87.9% 0.169 91.605); /* amber-300 */
+  --color-accent-strong: oklch(76.9% 0.188 70.08); /* amber-500 = #F59E0B da logo */
+  --color-accent-deep: oklch(66.6% 0.179 58.318); /* amber-600 */
+  --color-accent-soft-text: #FCD34D;
+  --color-accent-tint: oklch(98.7% 0.022 95.277); /* amber-50 */
+  --color-accent-tint-hover: oklch(98.7% 0.022 95.277); /* amber-50 */
+  --color-accent-tint-soft: color-mix(in oklab, oklch(98.7% 0.022 95.277) 70%, transparent);
+  --color-accent-tint-strong: oklch(96.2% 0.059 95.617); /* amber-100 */
+  --color-accent-text: #B45309; /* amber-700, contraste ≥ 4,5:1 */
+  --color-accent-text-hover: #B45309;
+  --color-accent-text-hover-soft: oklch(55.5% 0.163 48.998); /* amber-700 */
+  --color-accent-text-bright: oklch(76.9% 0.188 70.08); /* amber-500 */
+  --color-accent-text-strong: oklch(66.6% 0.179 58.318); /* amber-600 */
+  --color-accent-text-deep: #92400E; /* amber-800 */
+  --color-accent-text-deep-hover: oklch(47.3% 0.137 46.201); /* amber-800 */
+  --color-accent-border: oklch(55.5% 0.163 48.998); /* amber-700 */
+  --color-accent-border-soft: oklch(92.4% 0.12 95.746); /* amber-200 */
+  --color-accent-border-softer: oklch(87.9% 0.169 91.605); /* amber-300 */
+  --color-accent-ring: oklch(55.5% 0.163 48.998); /* amber-700 */
+  --color-accent-ring-soft: color-mix(in oklab, oklch(55.5% 0.163 48.998) 30%, transparent);
+  --color-accent-ring-tint: oklch(96.2% 0.059 95.617); /* amber-100 */
+
+  /* Despesa (rose) */
+  --color-expense: oklch(58.6% 0.253 17.585); /* rose-600 */
+  --color-expense-strong: oklch(51.4% 0.222 16.935); /* rose-700 */
+  --color-expense-bright: oklch(64.5% 0.246 16.439); /* rose-500 */
+  --color-expense-soft-text: oklch(71.2% 0.194 13.428); /* rose-400 */
+  --color-expense-tint: oklch(96.9% 0.015 12.422); /* rose-50 */
+  --color-expense-tint-hover: oklch(96.9% 0.015 12.422); /* rose-50 */
+  --color-expense-tint-soft: color-mix(in oklab, oklch(96.9% 0.015 12.422) 40%, transparent);
+  --color-expense-tint-strong: oklch(94.1% 0.03 12.58); /* rose-100 */
+  --color-expense-text: oklch(51.4% 0.222 16.935); /* rose-700 */
+  --color-expense-text-bright: oklch(58.6% 0.253 17.585); /* rose-600 */
+  --color-expense-text-strong: oklch(45.5% 0.188 13.697); /* rose-800 */
+  --color-expense-text-deep: oklch(41% 0.159 10.272); /* rose-900 */
+  --color-expense-text-hover: oklch(51.4% 0.222 16.935); /* rose-700 */
+  --color-expense-border: oklch(89.2% 0.058 10.001); /* rose-200 */
+  --color-expense-border-strong: oklch(81% 0.117 11.638); /* rose-300 */
+  --color-expense-border-strong-hover: oklch(81% 0.117 11.638); /* rose-300 */
+  --color-expense-border-bright: oklch(71.2% 0.194 13.428); /* rose-400 */
+
+  /* Receita (emerald) */
+  --color-income: oklch(59.6% 0.145 163.225); /* emerald-600 */
+  --color-income-bright: oklch(69.6% 0.17 162.48); /* emerald-500 */
+  --color-income-strong: oklch(50.8% 0.118 165.612); /* emerald-700 */
+  --color-income-soft-text: oklch(76.5% 0.177 163.223); /* emerald-400 */
+  --color-income-tint: oklch(97.9% 0.021 166.113); /* emerald-50 */
+  --color-income-tint-hover: oklch(97.9% 0.021 166.113); /* emerald-50 */
+  --color-income-tint-strong-hover: oklch(95% 0.052 163.051); /* emerald-100 */
+  --color-income-text: oklch(50.8% 0.118 165.612); /* emerald-700 */
+  --color-income-text-bright: oklch(59.6% 0.145 163.225); /* emerald-600 */
+  --color-income-text-strong: oklch(43.2% 0.095 166.913); /* emerald-800 */
+  --color-income-border: oklch(90.5% 0.093 164.15); /* emerald-200 */
+
+  /* Atenção (orange forte, sempre com ícone+texto/listras) */
+  --color-attention: oklch(64.6% 0.222 41.116); /* orange-600 */
+  --color-attention-text: oklch(55.3% 0.195 38.402); /* orange-700 */
+  --color-attention-tint: oklch(98% 0.016 73.684); /* orange-50 */
+}
+
 @layer base {
   :root {
     color-scheme: light;
-    --font-display: 'Outfit Variable', system-ui, sans-serif;
-    --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-    /* Mono só num campo de confirmação: stack do sistema basta. */
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --font-numbers: 'Sora Variable', system-ui, sans-serif;
   }
 
   html {
@@ -40,7 +214,7 @@
 
   /* Foco visível consistente para navegação por teclado em todo o app */
   :focus-visible {
-    outline: 2px solid #B45309;
+    outline: 2px solid var(--color-accent-text);
     outline-offset: 2px;
   }
 
@@ -410,25 +584,113 @@ html.lumen-page-hidden .animate-spin {
 }
 
 /* --- Tema escuro opcional (Mais → App → Tema; padrão continua claro) ---
-   O código usa utilitários de cor claros (hex arbitrário slate/off-white
-   e classes nomeadas). Em vez de reescrever cada tela com dark:, o tema
-   escuro remapeia esses utilitários sob html.dark — o claro fica
-   pixel-igual. Paleta: fundo #0C1017, card #161D2B, elevado #1E293B,
+   Só redefine os tokens: fundo #0C1017, card #161D2B, elevado #1E293B,
    borda #263146, texto #F1F5F9/#CBD5E1/#A9B8CC/#94A3B8 (todos ≥ 5,7:1
-   sobre card/elevado), âmbar segue acento, rose/emerald clareados. */
+   sobre card/elevado), âmbar segue acento, rose/emerald clareados.
+   Token sem redefinição aqui mantém o valor do claro (ex.: âmbar de
+   fundo, texto sobre sólido/âmbar, cor de sombra). */
 html.dark {
   color-scheme: dark;
+
+  --color-surface: #0C1017;
+  --color-card: #161D2B;
+  --color-card-hover: #1B2436;
+  --color-surface-subtle: #1B2436;
+  --color-surface-subtle-hover: #1E293B;
+  --color-surface-soft: #1B2436;
+  --color-surface-muted: #232F45;
+  --color-surface-muted-hover: #2A3850;
+  --color-surface-soft-muted: #232F45;
+  --color-surface-soft-muted-hover: #1E293B;
+  --color-surface-strong: #2A3850;
+  --color-surface-strong-hover: #334155;
+  --color-surface-strong-disabled: #232F45;
+  --color-track-strong: #334155;
+
+  --color-ink: #F1F5F9;
+  --color-ink-hover: #F8FAFC;
+  --color-ink-max: #F1F5F9;
+  --color-ink-max-hover: #F8FAFC;
+  --color-ink-deep: #F1F5F9;
+  --color-ink-strong: #E2E8F0;
+  --color-ink-secondary: #CBD5E1;
+  --color-ink-secondary-soft: #CBD5E1;
+  --color-ink-secondary-hover: #E2E8F0;
+  --color-ink-muted: #A9B8CC;
+  --color-ink-muted-soft: #A9B8CC;
+  --color-ink-faint: #94A3B8;
+  --color-ink-faint-soft: #94A3B8;
+  --color-ink-placeholder: #7D8EA6;
+  --color-ink-placeholder-soft: #7D8EA6;
+  --color-ink-disabled: #7D8EA6;
+  --color-on-accent: #020617;
+
+  --color-primary: #334155;
+  --color-primary-hover: #475569;
+  --color-primary-max: #334155;
+  --color-primary-soft-hover: #475569;
+
+  --color-border: #263146;
+  --color-border-soft: #263146;
+  --color-border-soft-faded: #263146;
+  --color-border-subtle: #1F293D;
+  --color-border-faint: #1B2436;
+  --color-border-strong: #334155;
+  --color-border-strong-soft: #334155;
+  --color-border-strong-soft-hover: #475569;
+  --color-border-ink: #E2E8F0;
+  --color-border-ink-soft: rgb(226 232 240 / 0.3);
+  --color-border-focus: #FBBF24;
+  --color-ring-soft: rgb(226 232 240 / 0.3);
+  --color-scrim-50: rgb(2 6 23 / 0.65);
+  --color-scrim-60: rgb(2 6 23 / 0.72);
+  --color-scrim-65: rgb(2 6 23 / 0.78);
+  --color-ink-overlay-10: rgb(148 163 184 / 0.16);
+
+  --color-accent-tint: rgb(245 158 11 / 0.12);
+  --color-accent-tint-hover: rgb(245 158 11 / 0.16);
+  --color-accent-tint-soft: rgb(245 158 11 / 0.1);
+  --color-accent-tint-strong: rgb(245 158 11 / 0.2);
+  --color-accent-text: #FBBF24;
+  --color-accent-text-hover: #FCD34D;
+  --color-accent-text-bright: #FBBF24;
+  --color-accent-text-strong: #FBBF24;
+  --color-accent-text-deep: #FCD34D;
+  --color-accent-border: #F59E0B;
+  --color-accent-border-soft: rgb(245 158 11 / 0.4);
+  --color-accent-border-softer: rgb(245 158 11 / 0.4);
+  --color-accent-ring: #FBBF24;
+  --color-accent-ring-soft: rgb(245 158 11 / 0.35);
+
+  --color-expense-tint: rgb(244 63 94 / 0.12);
+  --color-expense-tint-hover: rgb(244 63 94 / 0.18);
+  --color-expense-tint-soft: rgb(244 63 94 / 0.08);
+  --color-expense-text: #FB7185;
+  --color-expense-text-bright: #FB7185;
+  --color-expense-text-strong: #FB7185;
+  --color-expense-text-deep: #FB7185;
+  --color-expense-text-hover: #FDA4AF;
+  --color-expense-border: rgb(244 63 94 / 0.4);
+  --color-expense-border-strong: rgb(244 63 94 / 0.4);
+
+  --color-income-tint: rgb(16 185 129 / 0.12);
+  --color-income-tint-hover: rgb(16 185 129 / 0.18);
+  --color-income-tint-strong-hover: rgb(16 185 129 / 0.24);
+  --color-income-text: #34D399;
+  --color-income-text-bright: #34D399;
+  --color-income-text-strong: #34D399;
+  --color-income-border: rgb(16 185 129 / 0.4);
+
+  --color-attention-text: #FB923C;
+  --color-attention-tint: rgb(234 88 12 / 0.14);
 }
 html.dark body {
-  background-color: #0c1017;
-  color: #f1f5f9;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
 }
 html.dark ::selection {
   background-color: rgba(245, 158, 11, 0.35);
   color: #f8fafc;
-}
-html.dark :focus-visible {
-  outline-color: #fbbf24;
 }
 html.dark ::-webkit-scrollbar-thumb {
   background: rgba(148, 163, 184, 0.35);
@@ -444,144 +706,16 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   }
 }
 
-/* Fundos */
-html.dark .bg-\[\#F7F7F4\] { background-color: #0c1017; }
-html.dark .bg-white,
-html.dark .bg-\[\#FFFFFF\] { background-color: #161d2b; }
-html.dark .bg-white\/80 { background-color: rgba(22, 29, 43, 0.8); }
-html.dark .bg-white\/85 { background-color: rgba(22, 29, 43, 0.85); }
-html.dark .bg-white\/95 { background-color: rgba(22, 29, 43, 0.95); }
-html.dark .bg-\[\#F8FAFC\],
-html.dark .bg-slate-50 { background-color: #1b2436; }
-html.dark .bg-\[\#F1F5F9\],
-html.dark .bg-slate-100 { background-color: #232f45; }
-html.dark .bg-\[\#E2E8F0\] { background-color: #2a3850; }
-html.dark .hover\:bg-\[\#F8FAFC\]:hover,
-html.dark .hover\:bg-slate-100:hover { background-color: #1e293b; }
-html.dark .hover\:bg-\[\#F1F5F9\]:hover,
-html.dark .focus-visible\:bg-\[\#F1F5F9\]:focus-visible { background-color: #2a3850; }
-html.dark .hover\:bg-\[\#E2E8F0\]:hover { background-color: #334155; }
-html.dark .disabled\:bg-\[\#F1F5F9\]:disabled,
-html.dark .disabled\:bg-\[\#E2E8F0\]:disabled { background-color: #232f45; }
-html.dark .bg-black\/5 { background-color: rgba(255, 255, 255, 0.06); }
-/* Botões/pílulas slate escuros no claro viram slate-700 com texto branco */
-html.dark .bg-\[\#0F172A\],
-html.dark .bg-\[\#1E293B\],
-html.dark .bg-slate-950 { background-color: #334155; }
-html.dark .hover\:bg-\[\#1E293B\]:hover,
-html.dark .hover\:bg-slate-800:hover { background-color: #475569; }
-html.dark .bg-\[\#0F172A\]\/10 { background-color: rgba(148, 163, 184, 0.16); }
-html.dark .bg-\[\#020617\]\/60 { background-color: rgba(2, 6, 23, 0.72); }
-html.dark .bg-\[\#020617\]\/65 { background-color: rgba(2, 6, 23, 0.78); }
-html.dark .bg-slate-950\/50 { background-color: rgba(2, 6, 23, 0.65); }
-
-/* Textos */
-html.dark .text-\[\#0F172A\],
-html.dark .text-slate-950,
-html.dark .text-slate-900 { color: #f1f5f9; }
-html.dark .text-\[\#1E293B\] { color: #e2e8f0; }
-html.dark .text-\[\#334155\],
-html.dark .text-slate-700 { color: #cbd5e1; }
-html.dark .text-\[\#475569\],
-html.dark .text-slate-600 { color: #a9b8cc; }
-html.dark .text-\[\#64748B\],
-html.dark .text-slate-500 { color: #94a3b8; }
-html.dark .hover\:text-\[\#0F172A\]:hover,
-html.dark .hover\:text-slate-950:hover { color: #f8fafc; }
-html.dark .placeholder\:text-\[\#64748B\]::placeholder { color: #7d8ea6; }
-html.dark .disabled\:text-\[\#64748B\]:disabled { color: #7d8ea6; }
-/* Texto escuro sobre âmbar continua escuro (botões, selos, toast) */
-html.dark .bg-amber-400.text-slate-950,
-html.dark .bg-amber-300.text-slate-950,
-html.dark .bg-amber-500.text-slate-950 { color: #020617; }
-
-/* Bordas e divisores */
-html.dark .border-\[\#E2E8F0\],
-html.dark .border-slate-200,
-html.dark .border-slate-200\/80 { border-color: #263146; }
-html.dark .border-\[\#F1F5F9\],
-html.dark .divide-\[\#F1F5F9\] > :not([hidden]) ~ :not([hidden]) { border-color: #1f293d; }
-html.dark .divide-\[\#F8FAFC\] > :not([hidden]) ~ :not([hidden]) { border-color: #1b2436; }
-html.dark .border-\[\#CBD5E1\],
-html.dark .border-slate-300 { border-color: #334155; }
-html.dark .hover\:border-slate-300:hover { border-color: #475569; }
-html.dark .border-\[\#0F172A\],
-html.dark .hover\:border-\[\#0F172A\]:hover { border-color: #e2e8f0; }
-html.dark .ring-\[\#0F172A\] { --tw-ring-color: #e2e8f0; }
-html.dark .focus\:border-\[\#0F172A\]:focus { border-color: #fbbf24; }
-
-/* Âmbar: acento mantido, tints e texto ajustados pro escuro */
-html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.12); }
-html.dark .bg-amber-50\/70 { background-color: rgba(245, 158, 11, 0.1); }
-html.dark .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, 0.16); }
-html.dark .bg-amber-100,
-html.dark .hover\:bg-amber-100:hover { background-color: rgba(245, 158, 11, 0.2); }
-html.dark .text-amber-500,
-html.dark .text-amber-600,
-html.dark .text-amber-700,
-html.dark .text-amber-800,
-html.dark .text-\[\#B45309\],
-html.dark .text-\[\#D97706\] { color: #fbbf24; }
-html.dark .hover\:text-\[\#B45309\]:hover { color: #fcd34d; }
-html.dark .text-\[\#92400E\] { color: #fcd34d; }
-html.dark .border-amber-200,
-html.dark .border-amber-300 { border-color: rgba(245, 158, 11, 0.4); }
-html.dark .border-amber-700,
-html.dark .focus\:border-amber-700:focus { border-color: #f59e0b; }
-html.dark .focus\:ring-amber-700\/30:focus,
-html.dark .ring-amber-700\/30 { --tw-ring-color: rgba(245, 158, 11, 0.35); }
-html.dark .focus-visible\:ring-amber-700:focus-visible,
-html.dark .ring-amber-700 { --tw-ring-color: #fbbf24; }
-html.dark .accent-amber-700 { accent-color: #f59e0b; }
-
-/* Semânticos: despesas (rose) e receitas (emerald) legíveis no escuro */
-html.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.12); }
-html.dark .bg-rose-50\/40 { background-color: rgba(244, 63, 94, 0.08); }
-html.dark .hover\:bg-rose-50:hover,
-html.dark .focus-visible\:bg-rose-50:focus-visible { background-color: rgba(244, 63, 94, 0.18); }
-html.dark .text-rose-600,
-html.dark .text-rose-700,
-html.dark .text-rose-800,
-html.dark .text-rose-900 { color: #fb7185; }
-html.dark .hover\:text-rose-700:hover { color: #fda4af; }
-html.dark .border-rose-200,
-html.dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.4); }
-html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.12); }
-html.dark .hover\:bg-emerald-50:hover { background-color: rgba(16, 185, 129, 0.18); }
-html.dark .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.24); }
-html.dark .text-emerald-600,
-html.dark .text-emerald-700,
-html.dark .text-emerald-800 { color: #34d399; }
-html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.4); }
-html.dark .bg-orange-50 { background-color: rgba(234, 88, 12, 0.14); }
-html.dark .text-orange-700 { color: #fb923c; }
-
-/* SVG: ponto da logo, linhas de gráfico e separadores do donut */
+/* SVG: ponto da logo, linhas de gráfico e separadores do donut
+   (atributos de apresentação não leem token; remapeia por atributo) */
 html.dark svg [fill="#0F172A"] { fill: #f8fafc; }
 html.dark svg [stroke="#0F172A"] { stroke: #e2e8f0; }
 html.dark svg stop[stop-color="#0F172A"] { stop-color: #94a3b8; }
 html.dark svg [stroke="#F8FAFC"] { stroke: #161d2b; }
-html.dark .fill-\[\#475569\] { fill: #94a3b8; }
-html.dark .bg-\[\#F7F7F4\]\/95 { background-color: rgba(12, 16, 23, 0.95); }
-html.dark .bg-\[\#F8FAFC\]\/80,
-html.dark .hover\:bg-\[\#F8FAFC\]\/80:hover { background-color: rgba(27, 36, 54, 0.8); }
-html.dark .hover\:bg-white:hover { background-color: #1b2436; }
-html.dark .bg-\[\#E2E8F0\]\/70 { background-color: rgba(42, 56, 80, 0.7); }
-html.dark .bg-\[\#0F172A\]\/20 { background-color: rgba(148, 163, 184, 0.22); }
-html.dark .bg-black { background-color: #020617; }
-html.dark .bg-slate-300 { background-color: #334155; }
-html.dark .bg-slate-800 { background-color: #334155; }
-html.dark .border-\[\#0F172A\]\/30 { border-color: rgba(226, 232, 240, 0.3); }
-html.dark .ring-\[\#0F172A\]\/30,
-html.dark .focus\:ring-\[\#0F172A\]\/30:focus { --tw-ring-color: rgba(226, 232, 240, 0.3); }
-html.dark .hover\:text-slate-700:hover { color: #e2e8f0; }
-html.dark .placeholder\:text-slate-500::placeholder { color: #7d8ea6; }
 
 /* Contraste (revisão dos elementos novos): no escuro a borda interna
    das barras vira clara (a escura sumiria no trilho #2A3850; a clara
-   composta atinge ≥ 3,9:1, incl. rose-600 que sozinho dá 2,51:1) e
-   o anel do segmentado selecionado clareia (≥ 5,2:1 contra o trilho). */
+   composta atinge ≥ 3,9:1, incl. rose-600 que sozinho dá 2,51:1). */
 html.dark .lumen-progress-bar {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
-html.dark .ring-\[\#64748B\] { --tw-ring-color: #94a3b8; }

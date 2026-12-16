@@ -25,16 +25,16 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
     handleChangePassword,
   } = form;
   return (
-    <section className="lumen-card rounded-3xl bg-white shadow-sm shadow-slate-900/5 p-4 sm:p-6 space-y-4">
-      <div className="flex items-center gap-2.5 pb-3 border-b border-[#F1F5F9]">
-        <div className="h-8 w-8 rounded-lg bg-[#0F172A]/10 text-[#0F172A] flex items-center justify-center shrink-0">
+    <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
+      <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
+        <div className="h-8 w-8 rounded-chip bg-ink-overlay-10 text-ink flex items-center justify-center shrink-0">
           <KeyRound className="h-4 w-4" aria-hidden="true" />
         </div>
         <div>
-          <h3 className="font-display text-sm font-bold text-[#0F172A]">
+          <h3 className="font-display text-sm font-bold text-ink">
             Segurança de Acesso
           </h3>
-          <p className="text-xs text-[#475569]">
+          <p className="text-xs text-ink-muted">
             Altere sua senha de acesso privado
           </p>
         </div>
@@ -45,7 +45,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
           <div>
             <label
               htmlFor="pwd-current"
-              className="block text-xs font-semibold text-[#1E293B] mb-1"
+              className="block text-xs font-semibold text-ink-strong mb-1"
             >
               Senha atual
             </label>
@@ -56,21 +56,21 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Sua senha atual"
                   autoComplete="current-password"
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F172A]/30"
+              className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-ring-soft"
             />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
               <label
                 htmlFor="pwd-new"
-                className="block text-xs font-semibold text-[#1E293B]"
+                className="block text-xs font-semibold text-ink-strong"
               >
                 Nova senha (mín. 8)
               </label>
               <button
                 type="button"
                 onClick={() => setShowNewPassword((prev) => !prev)}
-                className="text-xs font-medium text-[#0F172A] hover:underline cursor-pointer"
+                className="text-xs font-medium text-ink hover:underline cursor-pointer"
               >
                 {showNewPassword ? 'Ocultar' : 'Mostrar'}
               </button>
@@ -82,18 +82,18 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Mín. 8 caracteres fortes"
                   autoComplete="new-password"
-              className={`w-full rounded-lg border px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-chip border px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 ${
                 (passwordSubmitted || newPassword.length > 0) &&
                 !newPasswordValidation.valid
-                  ? 'border-rose-400 bg-rose-50/40 focus:ring-rose-500/20'
-                  : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#0F172A]/30'
+                  ? 'border-expense-border-bright bg-expense-tint-soft focus:ring-expense-bright/20'
+                  : 'border-border bg-surface-subtle focus:ring-ring-soft'
               }`}
             />
           </div>
         </div>
 
         {(newPassword.length > 0 || passwordSubmitted) && (
-          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl border border-[#F1F5F9] bg-[#F8FAFC] p-2.5 text-xs">
+          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-control border border-border-subtle bg-surface-subtle p-2.5 text-xs">
             {[
               { label: '8+ caracteres', ok: newPasswordChecks.minLength },
               { label: '1 maiúscula', ok: newPasswordChecks.hasUppercase },
@@ -104,7 +104,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               <li
                 key={item.label}
                 className={`flex items-center gap-1 font-medium ${
-                  item.ok ? 'text-emerald-700' : 'text-rose-700'
+                  item.ok ? 'text-income-text' : 'text-expense-text'
                 }`}
               >
                 <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -116,10 +116,10 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
 
         {passwordFeedback && (
           <p
-            className={`text-xs rounded-lg px-3 py-2 border ${
+            className={`text-xs rounded-chip px-3 py-2 border ${
               passwordFeedback.type === 'ok'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                : 'bg-rose-50 border-rose-200 text-rose-700'
+                ? 'bg-income-tint border-income-border text-income-text'
+                : 'bg-expense-tint border-expense-border text-expense-text'
             }`}
           >
             {passwordFeedback.text}
@@ -130,7 +130,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
           <button
             type="submit"
             disabled={savingPassword}
-            className="w-full sm:w-auto min-h-[40px] rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer"
+            className="w-full sm:w-auto min-h-[40px] rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 px-4 py-2 text-xs font-bold text-on-accent cursor-pointer"
           >
             {savingPassword ? 'Atualizando...' : 'Atualizar senha'}
           </button>

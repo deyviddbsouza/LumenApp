@@ -166,21 +166,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
       {/* Balance hero, Mobills-inspired: month, big balance, income/expense */}
-      <section className="lumen-card rounded-3xl bg-white px-5 py-6 sm:px-8 sm:py-8 shadow-sm shadow-slate-900/5">
+      <section className="lumen-card rounded-panel bg-card px-5 py-6 sm:px-8 sm:py-8 shadow-card">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="h-10 w-10 rounded-full flex items-center justify-center text-white text-xs font-display font-bold shrink-0"
+              className="h-10 w-10 rounded-full flex items-center justify-center text-on-solid text-xs font-display font-bold shrink-0"
               style={{ backgroundColor: user.avatarColor || '#0F172A' }}
               aria-hidden="true"
             >
               {firstName.slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-[#0F172A] break-words">
+              <p className="text-sm font-bold text-ink break-words">
                 Olá, {firstName}
               </p>
-              <p className="text-xs text-[#475569] break-words">
+              <p className="text-xs text-ink-muted break-words">
                 Suas finanças em um só lugar
               </p>
             </div>
@@ -189,7 +189,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={() => onNavigate('profile')}
             aria-label="Meu perfil"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#B45309] hover:bg-amber-50 cursor-pointer shrink-0"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-accent-text hover:bg-accent-tint-hover cursor-pointer shrink-0"
           >
             <UserCircle className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -200,26 +200,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={() => onShiftMonth(-1)}
             aria-label="Mês anterior"
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-ink-secondary hover:bg-surface-muted-hover cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <span className="min-w-[150px] text-center text-sm font-bold text-[#0F172A] capitalize">
+          <span className="min-w-[150px] text-center text-sm font-bold text-ink capitalize">
             {formatMonthLabel(selectedMonth)}
           </span>
           <button
             type="button"
             onClick={() => onShiftMonth(1)}
             aria-label="Próximo mês"
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-ink-secondary hover:bg-surface-muted-hover cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="mt-3 text-center">
-          <p className="text-sm text-[#475569]">Saldo atual em contas</p>
-          <p className="mt-1 font-numbers text-[clamp(1.75rem,9vw,2.25rem)] sm:text-5xl font-bold tracking-tight text-[#0F172A] whitespace-nowrap">
+          <p className="text-sm text-ink-muted">Saldo atual em contas</p>
+          <p className="mt-1 font-numbers text-[clamp(1.75rem,9vw,2.25rem)] sm:text-5xl font-bold tracking-tight text-ink whitespace-nowrap">
             <span className="sr-only">{mask(formatBRL(totalBalanceCents))}</span>
             <span aria-hidden="true">
               {mask(formatBRL(animatedBalanceCents))}
@@ -229,7 +229,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={onTogglePrivacy}
             aria-label={privacyHidden ? 'Mostrar valores' : 'Ocultar valores'}
-            className="mt-1 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+            className="mt-1 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-ink-secondary hover:bg-surface-muted-hover cursor-pointer"
           >
             {privacyHidden ? (
               <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -244,14 +244,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={() => onViewTransactionsByType('income')}
             aria-label="Ver receitas do mês em Transações"
-            className="lumen-press flex min-w-0 flex-col items-start gap-1.5 rounded-2xl px-3 py-2.5 text-left hover:bg-emerald-50 transition-colors cursor-pointer"
+            className="lumen-press flex min-w-0 flex-col items-start gap-1.5 rounded-card px-3 py-2.5 text-left hover:bg-income-tint-hover transition-colors cursor-pointer"
           >
-            <span className="flex items-center gap-2"><span className="h-8 w-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+            <span className="flex items-center gap-2"><span className="h-8 w-8 rounded-full bg-income-bright text-on-solid flex items-center justify-center shrink-0">
               <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="text-xs text-[#475569]">Receitas</span>
+              <span className="text-xs text-ink-muted">Receitas</span>
             </span>
-            <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-emerald-700 whitespace-nowrap">
+            <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-income-text whitespace-nowrap">
               {mask(formatBRL(monthIncomeCents))}
             </span>
           </button>
@@ -259,14 +259,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             type="button"
             onClick={() => onViewTransactionsByType('expense')}
             aria-label="Ver despesas do mês em Transações"
-            className="lumen-press flex min-w-0 flex-col items-start gap-1.5 rounded-2xl px-3 py-2.5 text-left hover:bg-rose-50 transition-colors cursor-pointer"
+            className="lumen-press flex min-w-0 flex-col items-start gap-1.5 rounded-card px-3 py-2.5 text-left hover:bg-expense-tint-hover transition-colors cursor-pointer"
           >
-            <span className="flex items-center gap-2"><span className="h-8 w-8 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0">
+            <span className="flex items-center gap-2"><span className="h-8 w-8 rounded-full bg-expense-bright text-on-solid flex items-center justify-center shrink-0">
               <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </span>
-              <span className="text-xs text-[#475569]">Despesas</span>
+              <span className="text-xs text-ink-muted">Despesas</span>
             </span>
-            <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-rose-700 whitespace-nowrap">
+            <span className="block max-w-full font-numbers text-sm sm:text-lg font-bold text-expense-text whitespace-nowrap">
               {mask(formatBRL(monthExpenseCents))}
             </span>
           </button>
@@ -276,7 +276,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenNewTransaction('expense')}
-            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-amber-400 hover:bg-amber-300 px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
+            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover px-5 py-2.5 text-xs font-bold text-on-accent transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Novo lançamento
@@ -284,9 +284,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenNewTransaction('transfer')}
-            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-5 py-2.5 text-xs font-semibold text-[#334155] transition-colors cursor-pointer"
+            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-full border border-border hover:bg-surface-subtle-hover px-5 py-2.5 text-xs font-semibold text-ink-secondary transition-colors cursor-pointer"
           >
-            <ArrowLeftRight className="h-4 w-4 text-[#B45309]" aria-hidden="true" />
+            <ArrowLeftRight className="h-4 w-4 text-accent-text" aria-hidden="true" />
             Transferir
           </button>
         </div>
@@ -294,22 +294,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Onboarding Banner: automatically disappears when any account, card, or record is added */}
       {showOnboarding && (
-        <section className="lumen-card relative rounded-xl border-2 border-[#0F172A]/30 bg-white p-4 sm:p-5 shadow-xs">
+        <section className="lumen-card relative rounded-control border-2 border-border-ink-soft bg-card p-card sm:p-card-md shadow-xs">
           <button
             type="button"
             onClick={() => setBannerDismissed(true)}
             aria-label="Dispensar aviso"
-            className="absolute top-2 right-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+            className="absolute top-2 right-2 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-md text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4 pr-7">
             <div>
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#0F172A]">
+              <h3 className="font-display text-sm sm:text-base font-bold text-ink">
                 Comece cadastrando sua primeira conta ou cartão
               </h3>
-              <p className="mt-1 text-xs text-[#475569]">
+              <p className="mt-1 text-xs text-ink-muted">
                 Assim que você adicionar sua primeira conta bancária ou cartão de crédito, este aviso desaparece automaticamente.
               </p>
             </div>
@@ -317,7 +317,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenNewAccount}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-chip bg-primary hover:bg-primary-hover px-4 py-2 text-xs font-semibold text-on-solid transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Criar primeira conta</span>
@@ -325,9 +325,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenNewCard}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-chip border border-border hover:bg-surface-subtle-hover px-4 py-2 text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap"
               >
-                <CardIcon className="h-3.5 w-3.5 text-[#0F172A]" aria-hidden="true" />
+                <CardIcon className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
                 <span>Adicionar cartão</span>
               </button>
             </div>
@@ -353,35 +353,35 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Planejamento mensal */}
       <section>
         <div className="flex items-center justify-between px-1 mb-2.5">
-          <h2 className="text-[15px] font-bold text-[#334155]">
+          <h2 className="text-[15px] font-bold text-ink-secondary">
             Planejamento mensal
           </h2>
           <button
             type="button"
             onClick={() => onNavigate('budgets')}
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B45309] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-text hover:underline cursor-pointer"
           >
             Ver planejamento
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="lumen-card rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
           {state.budgets.length === 0 ? (
             <div className="text-center py-3">
               <ReceiptText
-                className="h-10 w-10 text-[#0F172A] mx-auto mb-3"
+                className="h-10 w-10 text-ink mx-auto mb-3"
                 aria-hidden="true"
               />
-              <p className="text-sm font-semibold text-[#0F172A] max-w-sm mx-auto">
+              <p className="text-sm font-semibold text-ink max-w-sm mx-auto">
                 Você ainda não possui um planejamento definido para este mês.
               </p>
-              <p className="mt-2 text-xs text-[#475569]">
+              <p className="mt-2 text-xs text-ink-muted">
                 Defina limites por categoria e acompanhe seus gastos de perto.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('budgets')}
-                className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+                className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-accent hover:bg-accent-hover px-6 py-3 text-sm font-bold text-on-accent transition-colors cursor-pointer"
               >
                 Definir novo planejamento
               </button>
@@ -412,15 +412,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     className="lumen-press w-full text-left cursor-pointer"
                   >
                     <span className="block text-sm">
-                      <span className="block font-semibold text-[#0F172A] break-words">
+                      <span className="block font-semibold text-ink break-words">
                         {budget.category}
                       </span>
-                      <span className="mt-0.5 block text-xs text-[#475569] whitespace-nowrap">
+                      <span className="mt-0.5 block text-xs text-ink-muted whitespace-nowrap">
                         <span
                           className={`font-numbers ${
                             over
-                              ? 'font-bold text-rose-700'
-                              : 'font-bold text-[#0F172A]'
+                              ? 'font-bold text-expense-text'
+                              : 'font-bold text-ink'
                           }`}
                         >
                           {mask(formatBRL(spent))}
@@ -435,8 +435,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       <span
                         className={
                           over
-                            ? 'font-bold text-rose-700'
-                            : 'font-semibold text-[#475569]'
+                            ? 'font-bold text-expense-text'
+                            : 'font-semibold text-ink-muted'
                         }
                       >
                         {over
@@ -446,7 +446,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             : `${pct}% usado`}
                       </span>
                       {!privacyHidden && (
-                        <span className="font-numbers text-[#475569] whitespace-nowrap shrink-0">
+                        <span className="font-numbers text-ink-muted whitespace-nowrap shrink-0">
                           {over
                             ? `passou ${formatBRL(spent - budget.limitCents)}`
                             : `restam ${formatBRL(budget.limitCents - spent)}`}
@@ -454,12 +454,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       )}
                     </span>
                     <span
-                      className="mt-1.5 block h-2 rounded-full bg-[#F1F5F9] overflow-hidden"
+                      className="mt-1.5 block h-2 rounded-full bg-surface-muted overflow-hidden"
                       aria-hidden="true"
                     >
                       <span
                         className={`lumen-progress-bar block h-full rounded-full ${
-                          over ? 'bg-rose-500' : 'bg-amber-400'
+                          over ? 'bg-expense-bright' : 'bg-accent'
                         }`}
                         style={{ width: `${Math.round(ratio * 100)}%` }}
                       />
@@ -470,7 +470,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('budgets')}
-                className="w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-6 py-2.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer"
+                className="w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full border border-border hover:bg-surface-subtle-hover px-6 py-2.5 text-sm font-semibold text-ink-secondary transition-colors cursor-pointer"
               >
                 Definir novo planejamento
               </button>
@@ -480,7 +480,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </section>
 
       {/* Despesas por categoria */}
-      <section className="lumen-card rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+      <section className="lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
         {/* Gráfico com boundary próprio: se ele falhar, o resto do
             dashboard continua; trocar de mês tenta de novo sozinho. */}
         <ErrorBoundary
@@ -500,30 +500,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Balanço mensal */}
       <section>
         <div className="flex items-center justify-between px-1 mb-2.5">
-          <h2 className="text-[15px] font-bold text-[#334155]">
+          <h2 className="text-[15px] font-bold text-ink-secondary">
             Balanço mensal
           </h2>
-          <span className="text-xs text-[#475569]">
+          <span className="text-xs text-ink-muted">
             {formatMonthLabel(selectedMonth)}
           </span>
         </div>
-        <div className="lumen-card rounded-3xl bg-white p-5 sm:p-6 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
           {monthIncomeCents === 0 && monthExpenseCents === 0 ? (
             <div className="text-center py-3">
               <Scale
-                className="h-10 w-10 text-[#0F172A] mx-auto mb-3"
+                className="h-10 w-10 text-ink mx-auto mb-3"
                 aria-hidden="true"
               />
-              <p className="text-sm font-semibold text-[#0F172A] max-w-sm mx-auto">
+              <p className="text-sm font-semibold text-ink max-w-sm mx-auto">
                 Nenhuma movimentação neste mês ainda.
               </p>
-              <p className="mt-2 text-xs text-[#475569]">
+              <p className="mt-2 text-xs text-ink-muted">
                 Lance suas receitas e despesas para ver o balanço do mês.
               </p>
               <button
                 type="button"
                 onClick={() => onOpenNewTransaction('expense')}
-                className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+                className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-accent hover:bg-accent-hover px-6 py-3 text-sm font-bold text-on-accent transition-colors cursor-pointer"
               >
                 Novo lançamento
               </button>
@@ -534,8 +534,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {
                   label: 'Receitas',
                   cents: monthIncomeCents,
-                  bar: 'bg-emerald-500',
-                  text: 'text-emerald-700',
+                  bar: 'bg-income-bright',
+                  text: 'text-income-text',
                   comparison: monthComparisonLabel(
                     'receitas',
                     monthIncomeCents,
@@ -546,8 +546,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {
                   label: 'Despesas',
                   cents: monthExpenseCents,
-                  bar: 'bg-rose-500',
-                  text: 'text-rose-700',
+                  bar: 'bg-expense-bright',
+                  text: 'text-expense-text',
                   comparison: monthComparisonLabel(
                     'despesas',
                     monthExpenseCents,
@@ -560,7 +560,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 return (
                   <div key={row.label}>
                     <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="font-semibold text-[#0F172A]">
+                      <span className="font-semibold text-ink">
                         {row.label}
                       </span>
                       <span
@@ -570,7 +570,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       </span>
                     </div>
                     <div
-                      className="mt-1.5 h-2.5 rounded-full bg-[#F1F5F9] overflow-hidden"
+                      className="mt-1.5 h-2.5 rounded-full bg-surface-muted overflow-hidden"
                       aria-hidden="true"
                     >
                       <div
@@ -581,7 +581,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       />
                     </div>
                     {!privacyHidden && row.comparison && (
-                      <p className="mt-1 text-xs text-[#475569]">
+                      <p className="mt-1 text-xs text-ink-muted">
                         {row.comparison.charAt(0).toUpperCase() +
                           row.comparison.slice(1)}
                       </p>
@@ -589,13 +589,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   </div>
                 );
               })}
-              <div className="pt-4 border-t border-[#F1F5F9] flex items-center justify-between">
-                <span className="text-sm font-semibold text-[#0F172A]">
+              <div className="pt-4 border-t border-border-subtle flex items-center justify-between">
+                <span className="text-sm font-semibold text-ink">
                   Resultado do mês
                 </span>
                 <span
                   className={`font-numbers text-base font-bold ${
-                    monthNetCents >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                    monthNetCents >= 0 ? 'text-income-text' : 'text-expense-text'
                   }`}
                 >
                   {mask(formatBRL(monthNetCents, true))}
@@ -609,23 +609,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Accounts list */}
       <section>
         <div className="flex items-center justify-between px-1 mb-2.5">
-          <h2 className="text-[15px] font-bold text-[#334155]">Contas</h2>
+          <h2 className="text-[15px] font-bold text-ink-secondary">Contas</h2>
           <button
             type="button"
             onClick={() => onNavigate('accounts')}
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B45309] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-text hover:underline cursor-pointer"
           >
             Ver todas
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="lumen-card rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-panel bg-card p-card-md shadow-card">
           {state.accounts.length === 0 ? (
-            <p className="text-sm text-[#475569] text-center py-2">
+            <p className="text-sm text-ink-muted text-center py-2">
               Nenhuma conta cadastrada ainda.
             </p>
           ) : (
-            <div className="divide-y divide-[#F1F5F9]">
+            <div className="divide-y divide-border-subtle">
               {state.accounts.map((acc) => (
                 <button
                   key={acc.id}
@@ -633,18 +633,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   onClick={() => onNavigate('accounts')}
                   className="lumen-press w-full flex items-center gap-3 py-3 text-left cursor-pointer"
                 >
-                  <span className="h-10 w-10 rounded-xl border border-amber-200 text-[#B45309] flex items-center justify-center shrink-0">
+                  <span className="h-10 w-10 rounded-control border border-accent-border-soft text-accent-text flex items-center justify-center shrink-0">
                     <Wallet className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-semibold text-[#0F172A] break-words">
+                    <span className="block text-sm font-semibold text-ink break-words">
                       {acc.name}
                     </span>
                     <span
                       className={`block font-numbers text-sm font-semibold ${
                         (accountBalances.get(acc.id) ?? 0) < 0
-                          ? 'text-rose-700'
-                          : 'text-emerald-700'
+                          ? 'text-expense-text'
+                          : 'text-income-text'
                       }`}
                     >
                       {mask(
@@ -652,7 +652,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       )}
                     </span>
                   </span>
-                  <ChevronRight className="h-5 w-5 text-[#B45309] shrink-0" aria-hidden="true" />
+                  <ChevronRight className="h-5 w-5 text-accent-text shrink-0" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -660,13 +660,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={onOpenNewAccount}
-            className={state.accounts.length > 0 ? 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-6 py-2.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer' : 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer'}
+            className={state.accounts.length > 0 ? 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full border border-border hover:bg-surface-subtle-hover px-6 py-2.5 text-sm font-semibold text-ink-secondary transition-colors cursor-pointer' : 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-accent hover:bg-accent-hover px-6 py-3 text-sm font-bold text-on-accent transition-colors cursor-pointer'}
           >
             Adicionar conta
           </button>
-          <div className="mt-4 pt-4 border-t border-[#F1F5F9] flex items-center justify-between">
-            <span className="text-sm font-semibold text-[#0F172A]">Total</span>
-            <span className="font-numbers text-sm font-bold text-[#0F172A]">
+          <div className="mt-4 pt-4 border-t border-border-subtle flex items-center justify-between">
+            <span className="text-sm font-semibold text-ink">Total</span>
+            <span className="font-numbers text-sm font-bold text-ink">
               {mask(formatBRL(totalBalanceCents))}
             </span>
           </div>
@@ -676,28 +676,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Credit cards list */}
       <section>
         <div className="flex items-center justify-between px-1 mb-2.5">
-          <h2 className="text-[15px] font-bold text-[#334155]">
+          <h2 className="text-[15px] font-bold text-ink-secondary">
             Cartões de crédito
           </h2>
           <button
             type="button"
             onClick={() => onNavigate('accounts')}
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B45309] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent-text hover:underline cursor-pointer"
           >
             Ver todos
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
-        <div className="lumen-card rounded-3xl bg-white p-5 shadow-sm shadow-slate-900/5">
+        <div className="lumen-card rounded-panel bg-card p-card-md shadow-card">
           {state.cards.length === 0 ? (
             <div className="text-center py-3">
-              <CardIcon className="h-8 w-8 text-[#64748B] mx-auto mb-2" aria-hidden="true" />
-              <p className="text-sm text-[#475569]">
+              <CardIcon className="h-8 w-8 text-ink-faint mx-auto mb-2" aria-hidden="true" />
+              <p className="text-sm text-ink-muted">
                 Você ainda não tem cartões de crédito cadastrados.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-[#F1F5F9]">
+            <div className="divide-y divide-border-subtle">
               {state.cards.map((card) => (
                 <button
                   key={card.id}
@@ -705,26 +705,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   onClick={() => onNavigate('accounts')}
                   className="lumen-press w-full flex items-center gap-3 py-3 text-left cursor-pointer"
                 >
-                  <span className="h-10 w-10 rounded-xl border border-amber-200 text-[#B45309] flex items-center justify-center shrink-0">
+                  <span className="h-10 w-10 rounded-control border border-accent-border-soft text-accent-text flex items-center justify-center shrink-0">
                     <CardIcon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-semibold text-[#0F172A] break-words">
+                    <span className="block text-sm font-semibold text-ink break-words">
                       {card.issuer} {card.name}
                     </span>
-                    <span className="block text-xs text-[#475569]">
+                    <span className="block text-xs text-ink-muted">
                       Fatura atual:{' '}
-                      <span className="font-numbers font-semibold text-rose-700">
+                      <span className="font-numbers font-semibold text-expense-text">
                         {mask(formatBRL(cardInvoices.get(card.id) ?? 0))}
                       </span>
                     </span>
-                    <span className="block text-xs text-[#475569]">
+                    <span className="block text-xs text-ink-muted">
                       vence dia {card.dueDay}
                       {!privacyHidden &&
                         ` · ${cardLimitUsagePct(cardInvoices.get(card.id) ?? 0, card.limitCents)}% do limite`}
                     </span>
                   </span>
-                  <ChevronRight className="h-4 w-4 text-[#64748B] shrink-0" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4 text-ink-faint shrink-0" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -732,7 +732,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={onOpenNewCard}
-            className={state.cards.length > 0 ? 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full border border-[#E2E8F0] hover:bg-[#F8FAFC] px-6 py-2.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer' : 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-amber-400 hover:bg-amber-300 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer'}
+            className={state.cards.length > 0 ? 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full border border-border hover:bg-surface-subtle-hover px-6 py-2.5 text-sm font-semibold text-ink-secondary transition-colors cursor-pointer' : 'mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex items-center justify-center rounded-full bg-accent hover:bg-accent-hover px-6 py-3 text-sm font-bold text-on-accent transition-colors cursor-pointer'}
           >
             Adicionar cartão
           </button>

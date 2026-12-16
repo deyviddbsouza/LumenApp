@@ -102,7 +102,7 @@ export function IntroSplash() {
     <div
       role="status"
       aria-label="Carregando o Lumen"
-      className={`lumen-intro fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#F7F7F4] ${
+      className={`lumen-intro fixed inset-0 z-[100] flex flex-col items-center justify-center bg-surface ${
         leaving ? 'lumen-intro-leaving pointer-events-none' : ''
       }`}
     >
@@ -132,10 +132,10 @@ export function IntroSplash() {
             fill="#0F172A"
           />
         </svg>
-        <p className="lumen-intro-word font-display mt-2 text-5xl font-bold tracking-tight text-slate-950">
+        <p className="lumen-intro-word font-display mt-2 text-5xl font-bold tracking-tight text-ink-max">
           Lumen
         </p>
-        <p className="lumen-intro-tagline mt-3 text-base text-slate-600">
+        <p className="lumen-intro-tagline mt-3 text-base text-ink-muted-soft">
           Suas finanças em um só lugar
         </p>
       </div>

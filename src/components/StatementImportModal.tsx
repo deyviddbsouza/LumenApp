@@ -281,22 +281,22 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
   return (
     <ModalPortal>
     <div
-      className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#020617]/60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
+      className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-scrim-60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-import-title"
     >
-      <div ref={dialogRef} className="w-full min-w-0 max-w-2xl animate-sheet-in lumen-modal-card rounded-[28px] bg-white p-5 sm:p-7 shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden">
-        <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
+      <div ref={dialogRef} className="w-full min-w-0 max-w-2xl animate-sheet-in lumen-modal-card rounded-sheet bg-card p-card-md sm:p-card-xl shadow-sheet max-h-[92dvh] overflow-y-auto overflow-x-hidden">
+        <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-surface-strong" aria-hidden="true" />
         <div className="lumen-modal-header flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-amber-500" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 28 28" className="h-8 w-8 shrink-0 text-accent-text-bright" fill="none" aria-hidden="true">
               <circle cx="14" cy="14" r="10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="47 16" transform="rotate(-25 14 14)" />
               <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
             </svg>
           <h2
             id="modal-import-title"
-            className="font-display text-base sm:text-lg font-bold text-[#0F172A]"
+            className="font-display text-base sm:text-lg font-bold text-ink"
           >
             Importar extrato do banco
           </h2>
@@ -306,7 +306,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             onClick={onClose}
             disabled={importing}
             aria-label="Fechar"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer shrink-0"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -314,7 +314,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
 
         <div className="lumen-modal-form min-w-0">
           <div className="lumen-modal-scroll space-y-4">
-          <p className="text-sm text-[#64748B]">
+          <p className="text-sm text-ink-faint">
             Exporte o extrato no app do seu banco em <strong>OFX</strong>,{' '}
             <strong>CSV</strong> ou <strong>PDF</strong> e selecione o
             arquivo. Você revisa tudo antes de importar, lançamentos
@@ -324,7 +324,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           <div>
             <label
               htmlFor="import-destination"
-              className="block text-[13px] font-semibold text-[#334155] mb-2"
+              className="block text-[13px] font-semibold text-ink-secondary mb-2"
             >
               Importar para
             </label>
@@ -333,7 +333,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               value={destination}
               disabled={importing}
               onChange={(e) => handleDestinationChange(e.target.value)}
-              className="w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+              className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             >
               {destination === '' && (
                 <option value="" disabled>
@@ -352,7 +352,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               ))}
             </select>
             {accounts.length === 0 && (
-              <p className="mt-1.5 text-xs text-rose-600">
+              <p className="mt-1.5 text-xs text-expense-text-bright">
                 Cadastre uma conta antes de importar o extrato.
               </p>
             )}
@@ -374,24 +374,24 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
             type="button"
             disabled={importing}
             onClick={() => fileInputRef.current?.click()}
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#CBD5E1] hover:border-amber-400 hover:bg-amber-50 px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-chip border border-dashed border-border-strong hover:border-accent hover:bg-accent-tint-hover px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer"
           >
-            <FileUp className="h-4 w-4 text-amber-500" aria-hidden="true" />
+            <FileUp className="h-4 w-4 text-accent-text-bright" aria-hidden="true" />
             <span className="min-w-0 [overflow-wrap:anywhere] text-left">{fileName ? `Arquivo: ${fileName}` : 'Selecionar arquivo OFX, CSV ou PDF'}</span>
           </button>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-ink-faint">
             PDF: na primeira vez, precisa de internet para baixar o leitor.
             OFX e CSV funcionam offline.
           </p>
 
           {error && (
-            <p role="alert" className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-sm text-rose-700">
+            <p role="alert" className="rounded-chip bg-expense-tint border border-expense-border px-3 py-2 text-sm text-expense-text">
               {error}
             </p>
           )}
 
           {importedCount !== null && (
-            <p className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-700">
+            <p className="rounded-chip bg-income-tint border border-income-border px-3 py-2 text-sm text-income-text">
               {importedCount}{' '}
               {importedCount === 1
                 ? 'lançamento importado'
@@ -404,7 +404,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
 
           {rows.length > 0 && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-faint">
                 <span>
                   {rows.length} lançamentos encontrados
                   {duplicateCount > 0 &&
@@ -414,17 +414,17 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                 </span>
                 <span>
                   Selecionados: {selectedRows.length} · Entradas{' '}
-                  <strong className="font-numbers text-emerald-600">
+                  <strong className="font-numbers text-income-text-bright">
                     {formatBRL(selectedTotals.income)}
                   </strong>{' '}
                   · Saídas{' '}
-                  <strong className="font-numbers text-rose-600">
+                  <strong className="font-numbers text-expense-text-bright">
                     {formatBRL(selectedTotals.expense)}
                   </strong>
                 </span>
               </div>
 
-              <ul className="divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0] max-h-[40dvh] overflow-y-auto">
+              <ul className="divide-y divide-border-subtle rounded-control border border-border max-h-[40dvh] overflow-y-auto">
                 {rows.map((row, i) => (
                   <li
                     key={`${row.entry.date}-${row.entry.title}-${i}`}
@@ -446,18 +446,18 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="h-5 w-5 shrink-0 accent-amber-700 cursor-pointer"
+                      className="h-5 w-5 shrink-0 accent-accent-border cursor-pointer"
                     />
                     <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-auto">
-                      <p className="text-sm font-medium text-[#0F172A] break-words">
+                      <p className="text-sm font-medium text-ink break-words">
                         {row.entry.title}
                         {row.duplicate && (
-                          <span className="ml-2 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-xs font-semibold text-[#475569]">
+                          <span className="ml-2 rounded-md bg-surface-muted px-1.5 py-0.5 text-xs font-semibold text-ink-muted">
                             já existe
                           </span>
                         )}
                       </p>
-                      <p className="font-numbers text-xs text-[#475569]">
+                      <p className="font-numbers text-xs text-ink-muted">
                         {formatFullDateBR(row.entry.date)}
                       </p>
                     </div>
@@ -474,7 +474,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                           )
                         )
                       }
-                      className="block min-w-0 flex-1 sm:flex-none sm:w-auto sm:max-w-[160px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2 min-h-[40px] text-xs text-[#1E293B] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+                      className="block min-w-0 flex-1 sm:flex-none sm:w-auto sm:max-w-[160px] rounded-chip border border-border bg-surface-subtle px-2 py-2 min-h-[40px] text-xs text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
                     >
                       {(categoryNamesForKind(
                         customCategories,
@@ -497,8 +497,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     <span
                       className={`shrink-0 font-numbers text-sm font-semibold ${
                         row.entry.type === 'income'
-                          ? 'text-emerald-600'
-                          : 'text-rose-600'
+                          ? 'text-income-text-bright'
+                          : 'text-expense-text-bright'
                       }`}
                     >
                       {row.entry.type === 'income' ? '+' : '-'}
@@ -509,9 +509,9 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               </ul>
 
               {isCardDestination ? (
-                <p className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 text-xs text-[#475569]">
+                <p className="rounded-chip bg-surface-subtle border border-border px-3 py-2 text-xs text-ink-muted">
                   Total a importar no cartão:{' '}
-                  <strong className="font-numbers text-[#1E293B]">
+                  <strong className="font-numbers text-ink-strong">
                     {formatBRL(selectedTotals.expense - selectedTotals.income)}
                   </strong>{' '}
                   (saídas menos entradas selecionadas). A conferência de
@@ -520,12 +520,12 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
               ) : reconciliation ? (
                 <section
                   aria-label="Conferência de saldo"
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 space-y-2"
+                  className="rounded-control border border-border bg-surface-subtle px-3 py-3 space-y-2"
                 >
-                  <h3 className="text-[13px] font-bold text-[#0F172A]">
+                  <h3 className="text-[13px] font-bold text-ink">
                     Conferência de saldo
                   </h3>
-                  <dl className="space-y-1 text-sm text-[#334155]">
+                  <dl className="space-y-1 text-sm text-ink-secondary">
                     <div className="flex flex-wrap justify-between gap-x-3">
                       <dt>Saldo atual no Lumen</dt>
                       <dd className="font-numbers font-semibold">
@@ -548,10 +548,10 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                   <div>
                     <label
                       htmlFor="import-bank-balance"
-                      className="block text-[13px] font-semibold text-[#334155] mb-1.5"
+                      className="block text-[13px] font-semibold text-ink-secondary mb-1.5"
                     >
                       Saldo atual no banco{' '}
-                      <span className="font-normal text-[#64748B]">
+                      <span className="font-normal text-ink-faint">
                         (opcional)
                       </span>
                     </label>
@@ -566,25 +566,25 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                       placeholder="Ex.: 2.130,78"
                       aria-describedby="import-bank-balance-hint"
                       aria-invalid={bankBalanceInvalid}
-                      className="w-full rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm font-numbers text-[#0F172A] focus:outline-none focus:border-amber-700 focus:ring-2 focus:ring-amber-700/30"
+                      className="w-full rounded-card border border-border bg-card px-4 py-3 text-sm font-numbers text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
                     />
                     <p
                       id="import-bank-balance-hint"
-                      className="mt-1.5 text-xs text-[#475569]"
+                      className="mt-1.5 text-xs text-ink-muted"
                     >
                       {fileBalance
                         ? `Lido do extrato${fileBalance.date ? ` de ${formatFullDateBR(fileBalance.date)}` : ''}. Confira e ajuste se o saldo de hoje for outro.`
                         : 'O extrato não trouxe o saldo final. Informe o saldo atual do banco para conferir antes de importar.'}
                     </p>
                     {bankBalanceInvalid && (
-                      <p role="alert" className="mt-1.5 text-xs font-medium text-rose-700">
+                      <p role="alert" className="mt-1.5 text-xs font-medium text-expense-text">
                         Informe um valor válido, ex.: 2.130,78 — ou apague o
                         campo para importar sem conferir.
                       </p>
                     )}
                   </div>
                   {reconciliation.matches === true && (
-                    <p className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-700">
+                    <p className="flex items-start gap-2 rounded-chip bg-income-tint border border-income-border px-3 py-2 text-sm font-semibold text-income-text">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                       Saldo confere com o extrato — pode importar direto.
                     </p>
@@ -593,7 +593,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     reconciliation.differenceCents !== null && (
                       <p
                         role="alert"
-                        className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-sm text-amber-800"
+                        className="flex items-start gap-2 rounded-chip bg-accent-tint border border-accent-border-softer px-3 py-2 text-sm text-accent-text-deep"
                       >
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>
@@ -614,7 +614,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                       </p>
                     )}
                   {reconciliation.matches === null && !bankBalanceInvalid && (
-                    <p className="text-xs text-[#475569]">
+                    <p className="text-xs text-ink-muted">
                       Extrato sem saldo final — conferência não feita.
                     </p>
                   )}
@@ -632,7 +632,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                   type="button"
                   onClick={() => void handleImport('adjust')}
                   disabled={importing || selectedRows.length === 0 || accounts.length === 0}
-                  className="w-full min-h-[44px] rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] rounded-chip bg-accent hover:bg-accent-hover disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-on-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   {importing
                     ? 'Importando...'
@@ -643,7 +643,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     type="button"
                     onClick={onClose}
                     disabled={importing}
-                    className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+                    className="flex-1 min-h-[44px] rounded-chip border border-border hover:bg-surface-subtle-hover px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -651,7 +651,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     type="button"
                     onClick={() => void handleImport('without-adjust')}
                     disabled={importing || selectedRows.length === 0 || accounts.length === 0}
-                    className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] disabled:opacity-40 px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    className="flex-1 min-h-[44px] rounded-chip border border-border hover:bg-surface-subtle-hover disabled:opacity-40 px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
                     Importar sem ajustar
                   </button>
@@ -663,7 +663,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                   type="button"
                   onClick={onClose}
                   disabled={importing}
-                  className="flex-1 min-h-[44px] rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors cursor-pointer"
+                  className="flex-1 min-h-[44px] rounded-chip border border-border hover:bg-surface-subtle-hover px-4 py-2.5 text-sm font-semibold text-ink-strong transition-colors cursor-pointer"
                 >
                   {importedCount !== null ? 'Fechar' : 'Cancelar'}
                 </button>
@@ -676,7 +676,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     accounts.length === 0 ||
                     bankBalanceInvalid
                   }
-                  className="flex-1 min-h-[44px] rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="flex-1 min-h-[44px] rounded-chip bg-accent hover:bg-accent-hover disabled:opacity-40 px-4 py-2.5 text-sm font-bold text-on-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   {importing
                     ? 'Importando...'

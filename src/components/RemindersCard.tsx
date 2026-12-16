@@ -47,7 +47,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
     if (r.kind === 'card-due') {
       return (
         <>
-          <span className="font-numbers font-semibold text-rose-700">
+          <span className="font-numbers font-semibold text-expense-text">
             {money(r.amountCents)}
           </span>
           {r.dueDate && (
@@ -63,7 +63,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
     if (r.kind === 'overdue-pending') {
       return (
         <>
-          <span className="font-numbers font-semibold text-rose-700">
+          <span className="font-numbers font-semibold text-expense-text">
             {money(r.amountCents)}
           </span>{' '}
           pendente
@@ -79,7 +79,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
     }
     return (
       <>
-        <span className="font-numbers font-semibold text-[#0F172A]">
+        <span className="font-numbers font-semibold text-ink">
           {money(r.amountCents)}
         </span>{' '}
         de <span className="font-numbers">{money(r.limitCents ?? 0)}</span> (
@@ -92,13 +92,13 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
   return (
     <section aria-label="Avisos">
       <div className="flex items-center gap-2 px-1 mb-2.5">
-        <h2 className="text-[15px] font-bold text-[#334155]">Avisos</h2>
-        <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 font-numbers text-xs font-bold text-slate-950">
+        <h2 className="text-[15px] font-bold text-ink-secondary">Avisos</h2>
+        <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-accent px-1.5 py-0.5 font-numbers text-xs font-bold text-on-accent">
           {reminders.length}
         </span>
       </div>
-      <div className="lumen-card rounded-3xl bg-white p-3 sm:p-4 shadow-sm shadow-slate-900/5">
-        <div className="divide-y divide-[#F1F5F9]">
+      <div className="lumen-card rounded-panel bg-card p-3 sm:p-4 shadow-card">
+        <div className="divide-y divide-border-subtle">
           {reminders.map((reminder) => {
             const Icon = KIND_ICON[reminder.kind];
             const danger = reminder.severity === 'danger';
@@ -107,35 +107,35 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
                 key={reminder.id}
                 type="button"
                 onClick={() => onAction(reminder)}
-                className="lumen-press w-full flex items-start gap-3 rounded-2xl px-2 py-3 text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                className="lumen-press w-full flex items-start gap-3 rounded-card px-2 py-3 text-left hover:bg-surface-subtle-hover transition-colors cursor-pointer"
               >
                 <span
                   className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${
                     danger
-                      ? 'bg-rose-50 text-rose-600'
-                      : 'bg-amber-50 text-amber-600'
+                      ? 'bg-expense-tint text-expense-text-bright'
+                      : 'bg-accent-tint text-accent-text-strong'
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-semibold text-[#0F172A] break-words">
+                  <span className="block text-sm font-semibold text-ink break-words">
                     {title(reminder)}
                   </span>
-                  <span className="block text-xs text-[#475569] break-words">
+                  <span className="block text-xs text-ink-muted break-words">
                     {detail(reminder)}
                   </span>
                 </span>
                 <ChevronRight
-                  className="h-4 w-4 text-[#B45309] shrink-0"
+                  className="h-4 w-4 text-accent-text shrink-0"
                   aria-hidden="true"
                 />
               </button>
             );
           })}
         </div>
-        <p className="flex items-center gap-1.5 px-2 pt-2.5 text-xs text-[#475569]">
-          <Bell className="h-3.5 w-3.5 text-[#B45309]" aria-hidden="true" />
+        <p className="flex items-center gap-1.5 px-2 pt-2.5 text-xs text-ink-muted">
+          <Bell className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
           Liga e desliga cada aviso em Mais → Lembretes.
         </p>
       </div>

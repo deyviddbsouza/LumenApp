@@ -116,11 +116,11 @@ const authLoadingFallback = (
   <div
     aria-busy="true"
     role="status"
-    className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-[#F7F7F4]"
+    className="min-h-dvh flex flex-col items-center justify-center gap-4 bg-surface"
   >
     <svg
       viewBox="0 0 28 28"
-      className="h-12 w-12 text-amber-500 motion-safe:animate-pulse"
+      className="h-12 w-12 text-accent-text-bright motion-safe:animate-pulse"
       fill="none"
       aria-hidden="true"
     >
@@ -136,7 +136,7 @@ const authLoadingFallback = (
       />
       <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
     </svg>
-    <p className="text-sm text-slate-600">Carregando sua conta...</p>
+    <p className="text-sm text-ink-muted-soft">Carregando sua conta...</p>
   </div>
 );
 
@@ -391,18 +391,18 @@ export default function App() {
       aria-live="polite"
       className="animate-toast-in fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+6rem)] sm:bottom-8 z-[60] -translate-x-1/2 w-max max-w-[calc(100vw-2rem)]"
     >
-      <div className={`flex items-center gap-2.5 rounded-full bg-[#0F172A] pl-3 py-2.5 shadow-xl shadow-slate-900/25 ${toast.action ? 'pr-2' : 'pr-5'}`}>
+      <div className={`flex items-center gap-2.5 rounded-full bg-primary pl-3 py-2.5 shadow-raised shadow-elevation/25 ${toast.action ? 'pr-2' : 'pr-5'}`}>
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
             toast.kind === 'success'
-              ? 'bg-amber-400 text-slate-950'
-              : 'bg-rose-500 text-white'
+              ? 'bg-accent text-on-accent'
+              : 'bg-expense-bright text-on-solid'
           }`}
           aria-hidden="true"
         >
           {toast.kind === 'success' ? '✓' : '!'}
         </span>
-        <span className="min-w-0 break-words text-sm font-semibold text-white">
+        <span className="min-w-0 break-words text-sm font-semibold text-on-solid">
           {toast.message}
         </span>
         {toast.action && (
@@ -413,7 +413,7 @@ export default function App() {
               setToast(null);
               action?.onClick();
             }}
-            className="min-h-[40px] shrink-0 rounded-full bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+            className="min-h-[40px] shrink-0 rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-on-accent cursor-pointer"
           >
             {toast.action.label}
           </button>
@@ -478,7 +478,7 @@ export default function App() {
 
 
   return (
-    <div className="min-h-dvh flex bg-[#F7F7F4] text-[#0F172A]">
+    <div className="min-h-dvh flex bg-surface text-ink">
       <Sidebar
         user={user}
         activeSection={activeSection}
@@ -514,23 +514,23 @@ export default function App() {
         <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
           {(activeSection === 'transactions' ||
             activeSection === 'budgets') && (
-            <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2 py-1.5 shadow-2xs">
+            <div className="sm:hidden mb-3.5 flex items-center justify-between gap-2 rounded-control border border-border bg-card px-2 py-1.5 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
                 aria-label="Mês anterior"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink hover:bg-surface-subtle-hover cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <span className="text-xs font-semibold text-[#0F172A] capitalize">
+              <span className="text-xs font-semibold text-ink capitalize">
                 {formatMonthLabel(selectedMonth)}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
                 aria-label="Próximo mês"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-chip text-ink hover:bg-surface-subtle-hover cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>

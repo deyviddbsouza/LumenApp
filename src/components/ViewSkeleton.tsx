@@ -5,7 +5,7 @@
  * para não haver salto grosseiro quando o conteúdo entra.
  *
  * Identidade Lumen: cards brancos arredondados sobre o off-white; no
- * tema escuro, bg-white e bg-[#E2E8F0] são remapeados pelo index.css.
+ * tema escuro, bg-card e bg-surface-strong são remapeados pelo index.css.
  * O pulso é motion-safe: com prefers-reduced-motion fica estático
  * (além da regra global do index.css). Aba oculta já pausa via
  * html.lumen-page-hidden .animate-pulse.
@@ -30,7 +30,7 @@ function Bar({
 }) {
   return (
     <div
-      className={`${rounded} bg-[#E2E8F0] motion-safe:animate-pulse ${className}`}
+      className={`${rounded} bg-surface-strong motion-safe:animate-pulse ${className}`}
     />
   );
 }
@@ -46,7 +46,7 @@ function Card({
 }) {
   return (
     <section
-      className={`rounded-3xl bg-white shadow-sm shadow-slate-900/5 ${padded ? 'p-4 sm:p-6' : ''} ${className}`}
+      className={`rounded-panel bg-card shadow-card ${padded ? 'p-card sm:p-card-lg' : ''} ${className}`}
     >
       {children}
     </section>
@@ -96,7 +96,7 @@ function ListCard({
   return (
     <Card className="space-y-2">
       {header && <HeaderBars />}
-      <div className="divide-y divide-[#F1F5F9]">
+      <div className="divide-y divide-border-subtle">
         {Array.from({ length: rows }, (_, i) => (
           <ListRow key={i} withProgress={withProgress} />
         ))}
@@ -134,13 +134,13 @@ function TransactionsSkeleton() {
     <>
       {/* Toolbar: busca, ações, filtros e resumo compacto */}
       <Card padded={false} className="space-y-3.5 p-3.5 sm:p-5">
-        <Bar rounded="rounded-2xl" className="h-12 w-full" />
+        <Bar rounded="rounded-card" className="h-12 w-full" />
         <div className="flex flex-wrap gap-2">
           {['w-20', 'w-24', 'w-28', 'w-24'].map((w, i) => (
             <Bar key={i} className={`h-9 ${w}`} />
           ))}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-[#F1F5F9] pt-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-border-subtle pt-3.5">
           {[0, 1, 2].map((i) => (
             <div key={i} className="space-y-2">
               <Bar className="h-3 w-16" />
@@ -201,7 +201,7 @@ function ProfileSkeleton() {
       </Card>
       {/* Menu agrupado */}
       <Card padded={false} className="overflow-hidden">
-        <div className="divide-y divide-[#F1F5F9] px-4 sm:px-6">
+        <div className="divide-y divide-border-subtle px-4 sm:px-6">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="flex min-h-[56px] items-center gap-3 py-3">
               <Bar className="h-9 w-9 shrink-0" />

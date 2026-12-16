@@ -33,9 +33,9 @@ export function EmailConfirmedScreen({
   return (
     <main
       role={confirmed ? 'status' : 'alert'}
-      className="flex min-h-dvh flex-col items-center justify-center bg-[#F7F7F4] px-5 py-10 text-[#0F172A]"
+      className="flex min-h-dvh flex-col items-center justify-center bg-surface px-5 py-10 text-ink"
     >
-      <div className="w-full max-w-sm rounded-3xl border border-[#E2E8F0] bg-white px-6 py-8 text-center shadow-sm sm:px-8">
+      <div className="w-full max-w-sm rounded-panel border border-border bg-card px-6 py-8 text-center shadow-sm sm:px-8">
         <div className="flex items-center justify-center gap-2.5">
           <LumenLogo className="h-9 w-9" />
           <span className="font-display text-2xl font-bold tracking-tight">
@@ -46,8 +46,8 @@ export function EmailConfirmedScreen({
         <div
           className={`mx-auto mt-7 flex h-16 w-16 items-center justify-center rounded-full ${
             confirmed
-              ? 'bg-amber-400 text-slate-950'
-              : 'bg-rose-100 text-rose-700'
+              ? 'bg-accent text-on-accent'
+              : 'bg-expense-tint-strong text-expense-text'
           }`}
           aria-hidden="true"
         >
@@ -67,17 +67,17 @@ export function EmailConfirmedScreen({
         </h1>
 
         {confirmed ? (
-          <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+          <p className="mt-2.5 text-sm leading-relaxed text-ink-muted-soft">
             Sua conta está pronta. Agora é só entrar e organizar suas
             finanças.
           </p>
         ) : (
           <>
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+            <p className="mt-2.5 text-sm leading-relaxed text-ink-muted-soft">
               Este link de confirmação não é mais válido — ele pode ter
               expirado ou já ter sido usado.
             </p>
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+            <p className="mt-2.5 text-sm leading-relaxed text-ink-muted-soft">
               Para receber um novo link, entre com seu e-mail e senha —
               enviaremos um novo e-mail de confirmação para você.
             </p>
@@ -87,7 +87,7 @@ export function EmailConfirmedScreen({
         <button
           type="button"
           onClick={onContinue}
-          className="mt-7 flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300 active:scale-[0.99]"
+          className="mt-7 flex min-h-12 w-full cursor-pointer items-center justify-center rounded-control bg-accent px-5 py-3 text-sm font-bold text-on-accent transition-colors hover:bg-accent-hover active:scale-[0.99]"
         >
           {confirmed
             ? 'Entrar no Lumen'
