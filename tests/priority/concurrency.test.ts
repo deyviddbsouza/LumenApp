@@ -13,7 +13,6 @@ import {
 } from './helpers';
 import {
   EXTERNAL_ID_NOTE_PREFIX,
-  externalIdFromNotes,
   markDuplicates,
   type StatementEntry,
 } from '../../src/utils/statementImport';
@@ -163,9 +162,10 @@ describe('pagamento de fatura concorrente', () => {
 /**
  * Fluxo real de importação (StatementImportModal + rota de import):
  * o cliente lê as transações existentes, markDuplicates marca as já
- * lançadas, monta as selecionadas com o FITID nas notes e o servidor
- * gera um id NOVO por item antes do insertTransactionsBulk. Não há
- * unicidade de FITID nem trava no servidor — o dedup é só do cliente.
+ * lançadas, monta as selecionadas com o FITID em externalId (e nas
+ * notes, por compatibilidade) e o servidor gera um id NOVO por item.
+ * O servidor impõe unicidade de externalId por usuário entre visíveis
+ * (índice parcial, migração 006): duplicado é ignorado, não inserido.
  */
 const STATEMENT: StatementEntry[] = [
   {
@@ -215,13 +215,13 @@ async function importStatement(
       accountId,
       date: entry.date,
       status: 'paid',
+      externalId: entry.externalId,
       notes: `Importado do extrato bancário · ${EXTERNAL_ID_NOTE_PREFIX}${entry.externalId}`,
     })
   );
-  if (toInsert.length > 0) {
-    await db.insertTransactionsBulk(uid, toInsert);
-  }
-  return toInsert.length;
+  if (toInsert.length === 0) return 0;
+  const { created } = await db.insertTransactionsBulk(uid, toInsert);
+  return created.length;
 }
 
 describe('importação duplicada', () => {
@@ -245,40 +245,137 @@ describe('importação duplicada', () => {
     );
   });
 
-  test('LACUNA CONHECIDA: duas importações simultâneas do mesmo extrato duplicam tudo (dedup é só no cliente, sem trava/unicidade no servidor)', async () => {
+  test('duas importações simultâneas do mesmo extrato NÃO duplicam (unicidade de externalId no servidor)', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);
     const [account] = await seedTwoAccounts(db, uid);
 
     // As duas "abas/dispositivos" leem o estado ANTES de qualquer
-    // inserção — é exatamente a janela real: markDuplicates roda sobre
-    // a lista que o cliente tinha em memória ao abrir o modal.
+    // inserção — markDuplicates não vê duplicata em nenhuma das duas;
+    // quem barra a segunda é o servidor.
     const snapshot = (await db.getUserData(uid)).transactions;
     const inserted = await Promise.all([
       importStatement(db, uid, account.id, snapshot),
       importStatement(db, uid, account.id, snapshot),
     ]);
-    // Nenhuma das duas viu duplicata: ambas inseriram o extrato inteiro.
-    expect(inserted).toEqual([3, 3]);
+    expect([...inserted].sort()).toEqual([0, 3]);
 
     const data = await db.getUserData(uid);
-    expect(data.transactions).toHaveLength(6);
-    // Cada FITID existe em dobro nas notes: a informação p/ dedup no
-    // servidor estava lá, mas insertTransactionsBulk não a impõe
-    // (ids novos por importação, sem índice único de externalId).
+    expect(data.transactions).toHaveLength(3);
     for (const entry of STATEMENT) {
       const copies = data.transactions.filter(
-        (t) => externalIdFromNotes(t.notes) === entry.externalId
+        (t) => t.externalId === entry.externalId
       );
-      expect(copies).toHaveLength(2);
+      expect(copies).toHaveLength(1);
     }
-    // Efeito no dinheiro: o extrato contou duas vezes no saldo.
+    // O extrato contou uma única vez no saldo.
     expect(await accountBalanceCents(db, uid, account.id)).toBe(
-      100_000 + 2 * STATEMENT_NET_CENTS
+      100_000 + STATEMENT_NET_CENTS
     );
-    // Quando existir trava/unicidade no servidor (ex.: externalId com
-    // índice único por usuário), este teste deve passar a esperar
-    // 3 transações e saldo com STATEMENT_NET_CENTS uma única vez.
+  });
+
+  test('FITID repetido dentro do mesmo lote entra uma vez; sem externalId insere como antes', async () => {
+    const db = createTestDb();
+    const uid = await seedUser(db);
+    const [account] = await seedTwoAccounts(db, uid);
+
+    const withFitid = () =>
+      makeTx({
+        id: `tx_${crypto.randomUUID()}`,
+        accountId: account.id,
+        amountCents: 1_000,
+        externalId: 'FIT-DUP',
+      });
+    const manual = () =>
+      makeTx({
+        id: `tx_${crypto.randomUUID()}`,
+        accountId: account.id,
+        amountCents: 2_000,
+      });
+    const { created, skipped } = await db.insertTransactionsBulk(uid, [
+      withFitid(),
+      withFitid(),
+      manual(),
+      manual(),
+    ]);
+    expect(created).toHaveLength(3);
+    expect(skipped).toBe(1);
+    expect((await db.getUserData(uid)).transactions).toHaveLength(3);
+  });
+
+  test('legado só nas notas dedupa; outro usuário pode usar o mesmo FITID', async () => {
+    const db = createTestDb();
+    const uid = await seedUser(db, 'Dona Um');
+    const otherUid = await seedUser(db, 'Dono Dois');
+    const [account] = await seedTwoAccounts(db, uid);
+    const [otherAccount] = await seedTwoAccounts(db, otherUid);
+
+    // Registro antigo: FITID só nas notes, sem externalId.
+    await db.upsertTransaction(
+      uid,
+      makeTx({
+        accountId: account.id,
+        amountCents: 5_000,
+        notes: 'Importado do extrato bancário · FITID:FIT-LEGADO',
+      }),
+      false
+    );
+    const again = await db.insertTransactionsBulk(uid, [
+      makeTx({
+        id: `tx_${crypto.randomUUID()}`,
+        accountId: account.id,
+        amountCents: 5_000,
+        externalId: 'FIT-LEGADO',
+      }),
+    ]);
+    expect(again.created).toHaveLength(0);
+    expect(again.skipped).toBe(1);
+
+    const other = await db.insertTransactionsBulk(otherUid, [
+      makeTx({
+        id: `tx_${crypto.randomUUID()}`,
+        accountId: otherAccount.id,
+        amountCents: 5_000,
+        externalId: 'FIT-LEGADO',
+      }),
+    ]);
+    expect(other.created).toHaveLength(1);
+  });
+
+  test('soft-deleted não bloqueia reimportação; restaurar o antigo depois responde 409', async () => {
+    const db = createTestDb();
+    const uid = await seedUser(db);
+    const [account] = await seedTwoAccounts(db, uid);
+
+    const original = makeTx({
+      accountId: account.id,
+      amountCents: 7_000,
+      externalId: 'FIT-DEL',
+    });
+    await db.upsertTransaction(uid, original, false);
+    await db.deleteTransaction(uid, original.id);
+
+    const reimported = await db.insertTransactionsBulk(uid, [
+      makeTx({
+        id: `tx_${crypto.randomUUID()}`,
+        accountId: account.id,
+        amountCents: 7_000,
+        externalId: 'FIT-DEL',
+      }),
+    ]);
+    expect(reimported.created).toHaveLength(1);
+    expect(await accountBalanceCents(db, uid, account.id)).toBe(93_000);
+
+    // Desfazer a exclusão antiga duplicaria o dinheiro: 409, saldo intacto.
+    let status: number | null = 0;
+    try {
+      await db.restoreTransaction(uid, original.id);
+    } catch (err) {
+      status = httpStatus(err);
+    }
+    expect(status).toBe(409);
+    expect((await db.getUserData(uid)).transactions).toHaveLength(1);
+    expect(await accountBalanceCents(db, uid, account.id)).toBe(93_000);
   });
 });
 

@@ -119,6 +119,36 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   // Soft delete: excluir marca deleted_at; o Desfazer limpa e restaura o
   // mesmo id. Purge oportunista apaga de vez após a retenção (30 dias).
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;`,
+  // external_id (FITID do extrato): dedup de importação imposto pelo
+  // servidor. Backfill das notas antigas + índice único parcial entre
+  // visíveis — mesmo desenho da migração 006 (REST depende dela).
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS external_id TEXT;`,
+  `WITH candidatos AS (
+     SELECT id, user_id, deleted_at,
+       substring(notes FROM 'FITID:([^[:space:]·]+)') AS fitid,
+       ROW_NUMBER() OVER (
+         PARTITION BY user_id,
+           substring(notes FROM 'FITID:([^[:space:]·]+)'),
+           (deleted_at IS NOT NULL)
+         ORDER BY created_at, id
+       ) AS rn
+     FROM public.lumen_transactions
+     WHERE external_id IS NULL
+       AND notes ~ 'FITID:[^[:space:]·]+'
+       AND char_length(substring(notes FROM 'FITID:([^[:space:]·]+)')) <= 255
+   )
+   UPDATE public.lumen_transactions t
+   SET external_id = c.fitid
+   FROM candidatos c
+   WHERE t.id = c.id
+     AND (c.deleted_at IS NOT NULL OR c.rn = 1)
+     AND (c.deleted_at IS NOT NULL OR NOT EXISTS (
+       SELECT 1 FROM public.lumen_transactions existing
+       WHERE existing.user_id = c.user_id
+         AND existing.external_id = c.fitid
+         AND existing.deleted_at IS NULL
+         AND existing.id <> t.id
+     ));`,
 
   `CREATE TABLE IF NOT EXISTS public.lumen_subscriptions (
     id TEXT PRIMARY KEY,
@@ -245,6 +275,9 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   // Índice parcial só das linhas excluídas: purge por usuário/prazo sem
   // pesar nas consultas normais (que filtram deleted_at IS NULL).
   `CREATE INDEX IF NOT EXISTS idx_lumen_tx_deleted_at ON public.lumen_transactions(user_id, deleted_at) WHERE deleted_at IS NOT NULL;`,
+  // Único por usuário entre visíveis: reimportação concorrente não
+  // duplica; soft-deleted libera reimportar; NULL (manual) nunca conflita.
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_lumen_tx_user_external_id ON public.lumen_transactions(user_id, external_id) WHERE external_id IS NOT NULL AND deleted_at IS NULL;`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_subs_user ON public.lumen_subscriptions(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_budgets_user ON public.lumen_budgets(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_goals_user ON public.lumen_goals(user_id);`,

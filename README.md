@@ -100,6 +100,8 @@ ordem** e antes do deploy do código que depende delas:
    instâncias (RPC atômica, chave hasheada).
 5. `005_lumen_supabase_sessions.sql` — refresh token do Supabase
    cifrado (AES-256-GCM) para sobreviver entre instâncias.
+6. `006_lumen_transactions_external_id.sql` — FITID em coluna própria
+   com índice único parcial por usuário (reimportação não duplica).
 
 RLS ligado em tudo: `authenticated` só lê os próprios registros
 (SELECT), `anon` não acessa nada e **toda escrita passa pelo

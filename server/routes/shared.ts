@@ -76,6 +76,24 @@ export function parseTransactionInput(
     return 'Parcela atual maior que o total de parcelas.';
   }
 
+  const notes = isNonEmptyString(b.notes)
+    ? b.notes.trim().slice(0, 500)
+    : undefined;
+  // Identificador externo (FITID): campo dedicado; cliente antigo que só
+  // grava "FITID:..." nas notas continua dedupado pelo servidor.
+  let externalId: string | undefined;
+  if (b.externalId !== undefined && b.externalId !== null && b.externalId !== '') {
+    if (
+      typeof b.externalId !== 'string' ||
+      !/^[^\s·]{1,255}$/.test(b.externalId.trim())
+    ) {
+      return 'Identificador externo inválido.';
+    }
+    externalId = b.externalId.trim();
+  } else if (notes) {
+    externalId = notes.match(/FITID:([^\s·]+)/)?.[1]?.slice(0, 255);
+  }
+
   return {
     title: b.title.trim().slice(0, 160),
     amountCents: b.amountCents,
@@ -91,6 +109,7 @@ export function parseTransactionInput(
       typeof installmentCurrent === 'number' ? installmentCurrent : undefined,
     installmentTotal:
       typeof installmentTotal === 'number' ? installmentTotal : undefined,
-    notes: isNonEmptyString(b.notes) ? b.notes.trim().slice(0, 500) : undefined,
+    notes,
+    externalId,
   };
 }

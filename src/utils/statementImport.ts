@@ -492,8 +492,10 @@ export function statementEntryKey(entry: {
  * chosen destination, or that repeat inside the file itself.
  */
 /**
- * Marker stored in the transaction notes so the bank's FITID survives the
- * round-trip to the server (Transaction has no externalId field yet).
+ * Marker kept in the transaction notes for compatibility with records
+ * imported before Transaction.externalId existed; new imports send the
+ * FITID in the dedicated field and keep the note as a human-readable
+ * trace. Dedup reads the field first, then the legacy note.
  */
 export const EXTERNAL_ID_NOTE_PREFIX = 'FITID:';
 
@@ -516,7 +518,7 @@ export function markDuplicates(
       : !tx.cardId && tx.accountId === destination.accountId;
     if (!sameDestination) continue;
     seenKeys.add(statementEntryKey(tx));
-    const externalId = externalIdFromNotes(tx.notes);
+    const externalId = tx.externalId ?? externalIdFromNotes(tx.notes);
     if (externalId) seenExternalIds.add(externalId);
   }
   return entries.map((entry) => {

@@ -4,6 +4,34 @@ import { purgeExpiredInList, restoreInList, softDeleteCutoffISO, softDeleteInLis
 import { DbHttpError, throwIfRestError, TRANSACTION_COLUMNS, mapRowToTransaction } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
+/**
+ * FITID efetivo: campo dedicado ou, em registros/clientes antigos, o
+ * marcador "FITID:..." nas notas. É a chave de dedup da importação.
+ */
+function effectiveExternalId(tx: Transaction): string | undefined {
+  return tx.externalId ?? tx.notes?.match(/FITID:([^\s·]+)/)?.[1]?.slice(0, 255);
+}
+
+function withEffectiveExternalId(tx: Transaction): Transaction {
+  const externalId = effectiveExternalId(tx);
+  return externalId === tx.externalId ? tx : { ...tx, externalId };
+}
+
+function duplicateExternalIdError(): DbHttpError {
+  return new DbHttpError(
+    409,
+    'Já existe um lançamento com este identificador externo.'
+  );
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: unknown }).code === '23505'
+  );
+}
+
 /** Repositório de transações: CRUD, bulk/importação, soft-delete e purge. */
 export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
   return class extends Base {
@@ -70,67 +98,77 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
         installment_current: tx.installmentCurrent ?? null,
         installment_total: tx.installmentTotal ?? null,
         notes: tx.notes ?? null,
+        external_id: effectiveExternalId(tx) ?? null,
         updated_at: new Date().toISOString(),
       };
     }
 
     async upsertTransaction(
       userId: string,
-      tx: Transaction,
+      inputTx: Transaction,
       isEdit: boolean
     ): Promise<Transaction> {
+      const tx = withEffectiveExternalId(inputTx);
       if (this.isPostgresActive() && this.pool) {
-        if (isEdit) {
-          const res = await this.pool.query(
-            `UPDATE public.lumen_transactions
-             SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
-                 target_account_id = $6, card_id = $7, date = $8, status = $9,
-                 is_recurring = $10, installment_current = $11, installment_total = $12, notes = $13, updated_at = NOW()
-             WHERE id = $14 AND user_id = $15 AND deleted_at IS NULL`,
-            [
-              tx.title,
-              tx.amountCents,
-              tx.type,
-              tx.category,
-              tx.accountId,
-              tx.targetAccountId ?? null,
-              tx.cardId ?? null,
-              tx.date,
-              tx.status,
-              Boolean(tx.isRecurring),
-              tx.installmentCurrent ?? null,
-              tx.installmentTotal ?? null,
-              tx.notes ?? null,
-              tx.id,
-              userId,
-            ]
-          );
-          if ((res.rowCount ?? 0) === 0) {
-            throw new DbHttpError(404, 'Transação não encontrada.');
+        try {
+          if (isEdit) {
+            const res = await this.pool.query(
+              `UPDATE public.lumen_transactions
+               SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
+                   target_account_id = $6, card_id = $7, date = $8, status = $9,
+                   is_recurring = $10, installment_current = $11, installment_total = $12, notes = $13,
+                   external_id = COALESCE($14, external_id), updated_at = NOW()
+               WHERE id = $15 AND user_id = $16 AND deleted_at IS NULL`,
+              [
+                tx.title,
+                tx.amountCents,
+                tx.type,
+                tx.category,
+                tx.accountId,
+                tx.targetAccountId ?? null,
+                tx.cardId ?? null,
+                tx.date,
+                tx.status,
+                Boolean(tx.isRecurring),
+                tx.installmentCurrent ?? null,
+                tx.installmentTotal ?? null,
+                tx.notes ?? null,
+                tx.externalId ?? null,
+                tx.id,
+                userId,
+              ]
+            );
+            if ((res.rowCount ?? 0) === 0) {
+              throw new DbHttpError(404, 'Transação não encontrada.');
+            }
+          } else {
+            await this.pool.query(
+              `INSERT INTO public.lumen_transactions
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW())`,
+              [
+                tx.id,
+                userId,
+                tx.title,
+                tx.amountCents,
+                tx.type,
+                tx.category,
+                tx.accountId,
+                tx.targetAccountId ?? null,
+                tx.cardId ?? null,
+                tx.date,
+                tx.status,
+                Boolean(tx.isRecurring),
+                tx.installmentCurrent ?? null,
+                tx.installmentTotal ?? null,
+                tx.notes ?? null,
+                tx.externalId ?? null,
+              ]
+            );
           }
-        } else {
-          await this.pool.query(
-            `INSERT INTO public.lumen_transactions
-             (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())`,
-            [
-              tx.id,
-              userId,
-              tx.title,
-              tx.amountCents,
-              tx.type,
-              tx.category,
-              tx.accountId,
-              tx.targetAccountId ?? null,
-              tx.cardId ?? null,
-              tx.date,
-              tx.status,
-              Boolean(tx.isRecurring),
-              tx.installmentCurrent ?? null,
-              tx.installmentTotal ?? null,
-              tx.notes ?? null,
-            ]
-          );
+        } catch (err) {
+          if (isUniqueViolation(err)) throw duplicateExternalIdError();
+          throw err;
         }
         return tx;
       }
@@ -138,6 +176,8 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
         const payload = this.transactionPayload(userId, tx);
         if (isEdit) {
+          // Editar sem externalId preserva o FITID já gravado.
+          if (!tx.externalId) delete (payload as Record<string, unknown>).external_id;
           const { data, error } = await this.supabaseAdmin
             .from('lumen_transactions')
             .update(payload)
@@ -159,33 +199,74 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
       }
 
       const data = this.getLocalData(userId);
+      const existing = data.transactions.find((t) => t.id === tx.id && !t.deletedAt);
+      if (isEdit && !existing) {
+        throw new DbHttpError(404, 'Transação não encontrada.');
+      }
+      const saved: Transaction =
+        isEdit && existing && !tx.externalId
+          ? { ...tx, externalId: effectiveExternalId(existing) }
+          : tx;
+      if (saved.externalId) {
+        const duplicate = data.transactions.some(
+          (t) =>
+            t.id !== saved.id &&
+            !t.deletedAt &&
+            effectiveExternalId(t) === saved.externalId
+        );
+        if (duplicate) throw duplicateExternalIdError();
+      }
       if (isEdit) {
-        if (!data.transactions.some((t) => t.id === tx.id && !t.deletedAt)) {
-          throw new DbHttpError(404, 'Transação não encontrada.');
-        }
-        data.transactions = data.transactions.map((t) => (t.id === tx.id ? tx : t));
+        data.transactions = data.transactions.map((t) =>
+          t.id === saved.id ? saved : t
+        );
       } else {
-        data.transactions.unshift(tx);
+        data.transactions.unshift(saved);
       }
       this.saveLocal();
       await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
-      return tx;
+      return saved;
     }
 
-    /** Inserção em lote atômica (transação no PG, insert único no REST). */
+    /**
+     * Inserção em lote da importação. Lançamento com externalId (FITID)
+     * já existente visível — ou repetido dentro do lote — é IGNORADO,
+     * não duplica nem derruba o lote: é o que torna duas importações
+     * simultâneas do mesmo extrato seguras. Sem externalId, comporta-se
+     * como antes (insere tudo). Devolve criados e ignorados.
+     */
     async insertTransactionsBulk(
       userId: string,
-      txs: Transaction[]
-    ): Promise<Transaction[]> {
+      inputTxs: Transaction[]
+    ): Promise<{ created: Transaction[]; skipped: number }> {
+      const seenInBatch = new Set<string>();
+      const txs: Transaction[] = [];
+      let skipped = 0;
+      for (const input of inputTxs) {
+        const tx = withEffectiveExternalId(input);
+        if (tx.externalId) {
+          if (seenInBatch.has(tx.externalId)) {
+            skipped += 1;
+            continue;
+          }
+          seenInBatch.add(tx.externalId);
+        }
+        txs.push(tx);
+      }
+      if (txs.length === 0) return { created: [], skipped };
+
       if (this.isPostgresActive() && this.pool) {
         const client = await this.pool.connect();
         try {
           await client.query('BEGIN');
+          const created: Transaction[] = [];
           for (const tx of txs) {
-            await client.query(
+            const res = await client.query(
               `INSERT INTO public.lumen_transactions
-               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())`,
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW())
+               ON CONFLICT DO NOTHING
+               RETURNING id`,
               [
                 tx.id,
                 userId,
@@ -202,32 +283,101 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
                 tx.installmentCurrent ?? null,
                 tx.installmentTotal ?? null,
                 tx.notes ?? null,
+                tx.externalId ?? null,
               ]
             );
+            if ((res.rowCount ?? 0) > 0) created.push(tx);
+            else skipped += 1;
           }
           await client.query('COMMIT');
+          return { created, skipped };
         } catch (err) {
           await client.query('ROLLBACK');
           throw err;
         } finally {
           client.release();
         }
-        return txs;
       }
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-        const { error } = await this.supabaseAdmin
+        const admin = this.supabaseAdmin;
+        // Pré-filtra os FITIDs já visíveis; o índice único parcial não
+        // pode ser alvo de ON CONFLICT via PostgREST (sem predicado),
+        // então uma corrida residual cai no insert linha a linha abaixo.
+        const externalIds = txs
+          .map((t) => t.externalId)
+          .filter((id): id is string => Boolean(id));
+        let toInsert = txs;
+        if (externalIds.length > 0) {
+          const existing = await admin
+            .from('lumen_transactions')
+            .select('external_id')
+            .eq('user_id', userId)
+            .is('deleted_at', null)
+            .in('external_id', externalIds);
+          throwIfRestError(existing.error, 'Erro ao importar lançamentos');
+          const existingIds = new Set(
+            (existing.data ?? []).map((r) => String(r.external_id))
+          );
+          toInsert = txs.filter((t) => {
+            if (t.externalId && existingIds.has(t.externalId)) {
+              skipped += 1;
+              return false;
+            }
+            return true;
+          });
+        }
+        if (toInsert.length === 0) return { created: [], skipped };
+        const bulk = await admin
           .from('lumen_transactions')
-          .insert(txs.map((tx) => this.transactionPayload(userId, tx)));
-        throwIfRestError(error, 'Erro ao importar lançamentos');
-        return txs;
+          .insert(toInsert.map((tx) => this.transactionPayload(userId, tx)))
+          .select('id');
+        if (!bulk.error) {
+          const insertedIds = new Set((bulk.data ?? []).map((r) => String(r.id)));
+          return {
+            created: toInsert.filter((t) => insertedIds.has(t.id)),
+            skipped,
+          };
+        }
+        if (bulk.error.code !== '23505') {
+          throwIfRestError(bulk.error, 'Erro ao importar lançamentos');
+        }
+        // Corrida: outra importação inseriu parte do lote entre a
+        // pré-checagem e o insert. Linha a linha, conflito = ignorado.
+        const created: Transaction[] = [];
+        for (const tx of toInsert) {
+          const { error } = await admin
+            .from('lumen_transactions')
+            .insert(this.transactionPayload(userId, tx));
+          if (!error) {
+            created.push(tx);
+          } else if (error.code === '23505') {
+            skipped += 1;
+          } else {
+            throwIfRestError(error, 'Erro ao importar lançamentos');
+          }
+        }
+        return { created, skipped };
       }
 
       const data = this.getLocalData(userId);
-      data.transactions = [...txs, ...data.transactions];
+      const existingIds = new Set(
+        data.transactions
+          .filter((t) => !t.deletedAt)
+          .map((t) => effectiveExternalId(t))
+          .filter((id): id is string => Boolean(id))
+      );
+      const created = txs.filter((t) => {
+        if (t.externalId && existingIds.has(t.externalId)) {
+          skipped += 1;
+          return false;
+        }
+        return true;
+      });
+      data.transactions = [...created, ...data.transactions];
       this.saveLocal();
       await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
-      return txs;
+      return { created, skipped };
     }
 
     async toggleTransactionStatus(userId: string, txId: string): Promise<void> {
@@ -340,18 +490,25 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
      * transação como está).
      */
     async restoreTransaction(userId: string, txId: string): Promise<Transaction> {
+      // Excluído cujo FITID foi reimportado (nova cópia visível): restaurar
+      // duplicaria o dinheiro — 409, a cópia visível continua valendo.
       if (this.isPostgresActive() && this.pool) {
-        const res = await this.pool.query(
-          `UPDATE public.lumen_transactions
-           SET deleted_at = NULL, updated_at = NOW()
-           WHERE id = $1 AND user_id = $2
-           RETURNING ${TRANSACTION_COLUMNS}`,
-          [txId, userId]
-        );
-        if (res.rows.length === 0) {
-          throw new DbHttpError(404, 'Transação não encontrada.');
+        try {
+          const res = await this.pool.query(
+            `UPDATE public.lumen_transactions
+             SET deleted_at = NULL, updated_at = NOW()
+             WHERE id = $1 AND user_id = $2
+             RETURNING ${TRANSACTION_COLUMNS}`,
+            [txId, userId]
+          );
+          if (res.rows.length === 0) {
+            throw new DbHttpError(404, 'Transação não encontrada.');
+          }
+          return mapRowToTransaction(res.rows[0]);
+        } catch (err) {
+          if (isUniqueViolation(err)) throw duplicateExternalIdError();
+          throw err;
         }
-        return mapRowToTransaction(res.rows[0]);
       }
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
@@ -361,6 +518,7 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
           .eq('id', txId)
           .eq('user_id', userId)
           .select(TRANSACTION_COLUMNS);
+        // 23505 (FITID já reimportado) vira 409 em throwIfRestError.
         throwIfRestError(error, 'Erro ao restaurar transação');
         if (!data || data.length === 0) {
           throw new DbHttpError(404, 'Transação não encontrada.');
@@ -369,6 +527,21 @@ export function withTransactions<TBase extends DbConstructor>(Base: TBase) {
       }
 
       const data = this.getLocalData(userId);
+      const target = data.transactions.find((t) => t.id === txId);
+      if (target?.deletedAt) {
+        const externalId = effectiveExternalId(target);
+        if (
+          externalId &&
+          data.transactions.some(
+            (t) =>
+              t.id !== txId &&
+              !t.deletedAt &&
+              effectiveExternalId(t) === externalId
+          )
+        ) {
+          throw duplicateExternalIdError();
+        }
+      }
       const { transactions, restored } = restoreInList(data.transactions, txId);
       if (!restored) {
         throw new DbHttpError(404, 'Transação não encontrada.');

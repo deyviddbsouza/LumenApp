@@ -55,8 +55,11 @@ app.post(
       }
       txs.push({ id: `tx_${crypto.randomUUID()}`, ...parsed });
     }
-    const created = await lumenDb.insertTransactionsBulk(req.userId!, txs);
-    res.status(201).json({ created });
+    const { created, skipped } = await lumenDb.insertTransactionsBulk(
+      req.userId!,
+      txs
+    );
+    res.status(201).json({ created, skipped });
   })
 );
 

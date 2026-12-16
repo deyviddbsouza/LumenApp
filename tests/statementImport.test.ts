@@ -159,6 +159,15 @@ describe('markDuplicates', () => {
     expect(flags).toEqual([true, false, false]);
   });
 
+  test('FITID já importado (campo externalId) é duplicado', () => {
+    const withFitid: Transaction[] = [
+      { ...must(existing[0]), externalId: 'abc123' },
+    ];
+    const { entries } = parseStatement(OFX_SAMPLE);
+    const flags = markDuplicates(entries, withFitid, { accountId: 'acc-1' });
+    expect(flags).toEqual([true, false, false]);
+  });
+
   test('sem FITID, duplicado por conteúdo continua detectado', () => {
     const { entries } = parseStatement(
       'Data;Descrição;Valor\n08/12/2026;Mercado Livre;-185,40'

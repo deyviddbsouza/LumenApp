@@ -245,6 +245,10 @@ export function withSync<TBase extends DbConstructor>(Base: TBase) {
             installment_current: t.installmentCurrent ?? null,
             installment_total: t.installmentTotal ?? null,
             notes: t.notes ?? null,
+            external_id:
+              t.externalId ??
+              t.notes?.match(/FITID:([^\s·]+)/)?.[1]?.slice(0, 255) ??
+              null,
             // Propaga o soft delete: sem isto o sync ressuscitaria o
             // lançamento excluído no Supabase.
             deleted_at: t.deletedAt ?? null,
@@ -433,8 +437,8 @@ export function withSync<TBase extends DbConstructor>(Base: TBase) {
             for (const tx of d.transactions) {
               await client.query(
                 `INSERT INTO public.lumen_transactions
-                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, deleted_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW())
+                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id, deleted_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    title = EXCLUDED.title,
                    amount_cents = EXCLUDED.amount_cents,
@@ -449,6 +453,7 @@ export function withSync<TBase extends DbConstructor>(Base: TBase) {
                    installment_current = EXCLUDED.installment_current,
                    installment_total = EXCLUDED.installment_total,
                    notes = EXCLUDED.notes,
+                   external_id = EXCLUDED.external_id,
                    deleted_at = EXCLUDED.deleted_at,
                    updated_at = NOW()`,
                 [
@@ -467,6 +472,9 @@ export function withSync<TBase extends DbConstructor>(Base: TBase) {
                   tx.installmentCurrent ?? null,
                   tx.installmentTotal ?? null,
                   tx.notes ?? null,
+                  tx.externalId ??
+                    tx.notes?.match(/FITID:([^\s·]+)/)?.[1]?.slice(0, 255) ??
+                    null,
                   tx.deletedAt ?? null,
                 ]
               );

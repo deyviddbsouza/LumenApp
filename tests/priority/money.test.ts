@@ -264,53 +264,171 @@ describe('pagamento de fatura', () => {
       TODAY
     );
 
-    // Futuras (30_000) e excluída (9_999) fora do débito. O valor é o
-    // bruto das despesas vencidas — ver o teste de LACUNA abaixo sobre
-    // o crédito pending não abatido pelo servidor.
-    expect(payment.amountCents).toBe(DUE_EXPENSES_CENTS);
+    // Futuras (30_000) e excluída (9_999) fora do débito; o crédito
+    // pending vencido (5_000) abate: cobra o líquido exibido.
+    expect(payment.amountCents).toBe(DUE_NET_CENTS);
     expect(payment.type).toBe('expense');
     expect(payment.status).toBe('paid');
     expect(payment.accountId).toBe(fx.account.id);
     expect(await accountBalanceCents(db, uid, fx.account.id)).toBe(
-      200_000 - DUE_EXPENSES_CENTS
+      200_000 - DUE_NET_CENTS
     );
 
     const data = await db.getUserData(uid);
     const byId = new Map(data.transactions.map((t) => [t.id, t]));
-    // Vencidas baixadas; futura e crédito continuam pending; a excluída
-    // segue invisível (não foi ressuscitada nem paga).
+    // Vencidas e crédito consumido baixados; futura continua pending;
+    // a excluída segue invisível (não foi ressuscitada nem paga).
     expect(must(byId.get(fx.dueA.id)).status).toBe('paid');
     expect(must(byId.get(fx.dueB.id)).status).toBe('paid');
     expect(must(byId.get(fx.future.id)).status).toBe('pending');
-    expect(must(byId.get(fx.credit.id)).status).toBe('pending');
+    expect(must(byId.get(fx.credit.id)).status).toBe('paid');
     expect(byId.has(fx.deleted.id)).toBe(false);
     expect(paymentTxs(data.transactions)).toHaveLength(1);
   });
 
-  test('LACUNA CONHECIDA: crédito/estorno pending abate a fatura exibida na UI, mas payCardInvoice cobra o bruto', async () => {
+  test('crédito/estorno pending abate a fatura: exibido = cobrado', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);
     const fx = await seedInvoice(db, uid);
 
     // O que a UI mostra como fatura aberta (e os Avisos usam): líquido.
     const before = await db.getUserData(uid);
-    expect(getCardOpenInvoiceCents(fx.card, before.transactions, TODAY)).toBe(
-      DUE_NET_CENTS
+    const displayed = getCardOpenInvoiceCents(
+      fx.card,
+      before.transactions,
+      TODAY
     );
+    expect(displayed).toBe(DUE_NET_CENTS);
 
-    // O que o servidor debita de fato: bruto, sem abater o crédito, e o
-    // crédito continua pending (não é baixado junto). Divergência real
-    // entre exibido (60_500) e cobrado (65_500) — documentada, não
-    // mascarada: quando o servidor passar a abater/baixar o crédito,
-    // este teste deve ser atualizado para o valor líquido.
     const payment = await db.payCardInvoice(
       uid,
       fx.card.id,
       fx.account.id,
       TODAY
     );
-    expect(payment.amountCents).toBe(DUE_EXPENSES_CENTS);
-    expect(payment.amountCents).not.toBe(DUE_NET_CENTS);
+    expect(payment.amountCents).toBe(displayed);
+
+    // Depois do pagamento não resta fatura vencida aberta (só a futura).
+    const after = await db.getUserData(uid);
+    expect(getCardOpenInvoiceCents(fx.card, after.transactions, TODAY)).toBe(0);
+  });
+
+  test('crédito igual às despesas: líquido zero, nada debitado, tudo baixado', async () => {
+    const db = createTestDb();
+    const uid = await seedUser(db);
+    const [account] = (await seedAccounts(db, uid, [200_000])) as [Account];
+    const card = makeCard();
+    await db.upsertCard(uid, card, false);
+    const expense = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      amountCents: 10_000, date: '2026-12-01',
+    });
+    const credit = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      type: 'income', amountCents: 10_000, date: '2026-12-02',
+    });
+    await db.upsertTransaction(uid, expense, false);
+    await db.upsertTransaction(uid, credit, false);
+
+    const payment = await db.payCardInvoice(uid, card.id, account.id, TODAY);
+    expect(payment.amountCents).toBe(0);
+    expect(await accountBalanceCents(db, uid, account.id)).toBe(200_000);
+    const data = await db.getUserData(uid);
+    expect(paymentTxs(data.transactions)).toHaveLength(0);
+    expect(data.transactions.every((t) => t.status === 'paid')).toBe(true);
+  });
+
+  test('crédito maior que as despesas: sem débito e excedente vira crédito pending do próximo ciclo', async () => {
+    const db = createTestDb();
+    const uid = await seedUser(db);
+    const [account] = (await seedAccounts(db, uid, [200_000])) as [Account];
+    const card = makeCard();
+    await db.upsertCard(uid, card, false);
+    const expense = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      amountCents: 10_000, date: '2026-12-01',
+    });
+    const credit = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      type: 'income', amountCents: 15_000, date: '2026-12-02',
+    });
+    await db.upsertTransaction(uid, expense, false);
+    await db.upsertTransaction(uid, credit, false);
+
+    const payment = await db.payCardInvoice(uid, card.id, account.id, TODAY);
+    expect(payment.amountCents).toBe(0);
+    expect(await accountBalanceCents(db, uid, account.id)).toBe(200_000);
+
+    const data = await db.getUserData(uid);
+    expect(paymentTxs(data.transactions)).toHaveLength(0);
+    const byId = new Map(data.transactions.map((t) => [t.id, t]));
+    expect(must(byId.get(expense.id)).status).toBe('paid');
+    expect(must(byId.get(credit.id)).status).toBe('paid');
+    // Excedente de 5_000 não some: crédito pending novo no cartão.
+    const remainder = data.transactions.filter(
+      (t) => t.title.startsWith('Crédito de fatura')
+    );
+    expect(remainder).toHaveLength(1);
+    expect(must(remainder[0]).amountCents).toBe(5_000);
+    expect(must(remainder[0]).status).toBe('pending');
+    expect(must(remainder[0]).type).toBe('income');
+
+    // Próximo ciclo: compra de 8_000 vencida cobra só 3_000 líquidos.
+    const next = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      amountCents: 8_000, date: '2026-12-14',
+    });
+    await db.upsertTransaction(uid, next, false);
+    const second = await db.payCardInvoice(uid, card.id, account.id, TODAY);
+    expect(second.amountCents).toBe(3_000);
+    expect(await accountBalanceCents(db, uid, account.id)).toBe(197_000);
+  });
+
+  test('só crédito pending, sem despesa vencida: 400 e crédito continua pending', async () => {
+    const db = createTestDb();
+    const uid = await seedUser(db);
+    const [account] = (await seedAccounts(db, uid, [200_000])) as [Account];
+    const card = makeCard();
+    await db.upsertCard(uid, card, false);
+    const credit = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      type: 'income', amountCents: 5_000, date: '2026-12-02',
+    });
+    await db.upsertTransaction(uid, credit, false);
+
+    const err = await captureError(() =>
+      db.payCardInvoice(uid, card.id, account.id, TODAY)
+    );
+    expect(httpStatus(err)).toBe(400);
+    const data = await db.getUserData(uid);
+    expect(must(data.transactions[0]).status).toBe('pending');
+    expect(await accountBalanceCents(db, uid, account.id)).toBe(200_000);
+  });
+
+  test('crédito com data futura não abate a fatura vencida de hoje', async () => {
+    const db = createTestDb();
+    const uid = await seedUser(db);
+    const [account] = (await seedAccounts(db, uid, [200_000])) as [Account];
+    const card = makeCard();
+    await db.upsertCard(uid, card, false);
+    const expense = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      amountCents: 10_000, date: '2026-12-01',
+    });
+    const futureCredit = makeTx({
+      accountId: account.id, cardId: card.id, status: 'pending',
+      type: 'income', amountCents: 4_000, date: '2027-01-05',
+    });
+    await db.upsertTransaction(uid, expense, false);
+    await db.upsertTransaction(uid, futureCredit, false);
+
+    const before = await db.getUserData(uid);
+    expect(getCardOpenInvoiceCents(card, before.transactions, TODAY)).toBe(10_000);
+    const payment = await db.payCardInvoice(uid, card.id, account.id, TODAY);
+    expect(payment.amountCents).toBe(10_000);
+    const data = await db.getUserData(uid);
+    const byId = new Map(data.transactions.map((t) => [t.id, t]));
+    expect(must(byId.get(futureCredit.id)).status).toBe('pending');
   });
 
   test('segunda chamada sequencial lança 400 e não gera segundo débito', async () => {
@@ -324,7 +442,7 @@ describe('pagamento de fatura', () => {
       uid,
       fx.account.id
     );
-    expect(balanceAfterFirst).toBe(200_000 - DUE_EXPENSES_CENTS);
+    expect(balanceAfterFirst).toBe(200_000 - DUE_NET_CENTS);
 
     const err = await captureError(() =>
       db.payCardInvoice(uid, fx.card.id, fx.account.id, TODAY)

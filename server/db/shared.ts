@@ -223,7 +223,7 @@ export function createEmptyUserData(): UserFinancialData {
 
 /** Colunas de transação devolvidas ao cliente (sem deleted_at). */
 export const TRANSACTION_COLUMNS =
-  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes';
+  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id';
 
 export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
   return {
@@ -247,6 +247,7 @@ export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
         ? Number(r.installment_total)
         : undefined,
     notes: r.notes ? String(r.notes) : undefined,
+    externalId: r.external_id ? String(r.external_id) : undefined,
   };
 }
 

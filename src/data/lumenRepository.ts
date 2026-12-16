@@ -61,23 +61,24 @@ export function getAccountBalanceCents(
 }
 
 /**
- * Computes the open invoice amount for a credit card: pending expenses up
- * to the end of the current month, minus pending credits/refunds (income
- * posted to the card). Future-dated purchases (next cycles/installments)
- * are not part of the open invoice yet. Never negative.
+ * Computes the open invoice amount for a credit card: pending expenses
+ * due up to the reference date, minus pending credits/refunds (income
+ * posted to the card) due up to the same date. Future-dated purchases
+ * (next cycles/installments) are not part of the open invoice yet.
+ * Never negative. This is exactly what payCardInvoice charges (net), so
+ * displayed == charged.
  */
 export function getCardOpenInvoiceCents(
   card: CreditCard,
   transactions: Transaction[],
   referenceDate: string = getTodayISO()
 ): number {
-  const currentMonthKey = referenceDate.slice(0, 7);
   const total = transactions
     .filter(
       (tx) =>
         tx.cardId === card.id &&
         tx.status === 'pending' &&
-        tx.date.slice(0, 7) <= currentMonthKey &&
+        tx.date <= referenceDate &&
         (tx.type === 'expense' || tx.type === 'income')
     )
     .reduce(

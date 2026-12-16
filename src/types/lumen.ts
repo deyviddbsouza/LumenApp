@@ -55,6 +55,13 @@ export interface Transaction {
   installmentTotal?: number;
   notes?: string;
   /**
+   * Identificador externo estável (FITID do extrato), quando importado.
+   * Único por usuário entre lançamentos visíveis no servidor: reimportar
+   * o mesmo extrato (mesmo em paralelo) não duplica. Lançamentos antigos
+   * podem ter o FITID só nas notas ("FITID:...").
+   */
+  externalId?: string;
+  /**
    * Soft delete (só no servidor/armazenamento local): lançamento com
    * deletedAt não aparece em nenhuma lista/saldo e é apagado de vez
    * após a retenção. A API nunca devolve lançamentos excluídos, então

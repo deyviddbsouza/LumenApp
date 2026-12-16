@@ -493,3 +493,35 @@ describe('RLS — divergência conhecida da migração 001 (documentada, não es
     }
   });
 });
+
+describe('external_id — migração 006 (dedup de importação)', () => {
+  const sql006 = req(
+    migrations.get('006_lumen_transactions_external_id.sql'),
+    'migração 006'
+  );
+
+  test('coluna aditiva e idempotente, sem apagar notas', () => {
+    expect(sql006).toMatch(
+      /ADD COLUMN IF NOT EXISTS external_id TEXT/i
+    );
+    expect(sql006).not.toMatch(/\bDROP\b/i);
+    expect(sql006).not.toMatch(/SET notes/i);
+  });
+
+  test('backfill lê FITID das notas e só preenche external_id vazio', () => {
+    expect(sql006).toMatch(/substring\(notes FROM 'FITID:/i);
+    expect(sql006).toMatch(/external_id IS NULL/i);
+  });
+
+  test('índice único parcial por usuário entre visíveis', () => {
+    expect(sql006).toMatch(
+      /CREATE UNIQUE INDEX IF NOT EXISTS idx_lumen_tx_user_external_id\s+ON public\.lumen_transactions\(user_id, external_id\)\s+WHERE external_id IS NOT NULL AND deleted_at IS NULL/i
+    );
+  });
+
+  test('bootstrap schema.ts espelha coluna, backfill e índice', () => {
+    expect(schemaTs).toMatch(/ADD COLUMN IF NOT EXISTS external_id TEXT/i);
+    expect(schemaTs).toMatch(/idx_lumen_tx_user_external_id/i);
+    expect(schemaTs).toMatch(/substring\(notes FROM 'FITID:/i);
+  });
+});
