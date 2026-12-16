@@ -13,7 +13,6 @@ import {
   useState,
 } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { EmailConfirmedScreen } from './components/EmailConfirmedScreen';
 import type { SectionId, Transaction } from './types/lumen';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -59,6 +58,12 @@ import {
 const AuthScreen = lazy(() =>
   import('./components/AuthScreen').then((m) => ({
     default: m.AuthScreen,
+  }))
+);
+// Tela rara (retorno do link de confirmação): fora do bundle inicial.
+const EmailConfirmedScreen = lazy(() =>
+  import('./components/EmailConfirmedScreen').then((m) => ({
+    default: m.EmailConfirmedScreen,
   }))
 );
 const TransactionModal = lazy(() =>
@@ -432,11 +437,13 @@ export default function App() {
   if (emailConfirmation) {
     return (
       <>
-        <EmailConfirmedScreen
-          result={emailConfirmation}
-          hasSession={Boolean(user)}
-          onContinue={dismissEmailConfirmation}
-        />
+        <Suspense fallback={authLoadingFallback}>
+          <EmailConfirmedScreen
+            result={emailConfirmation}
+            hasSession={Boolean(user)}
+            onContinue={dismissEmailConfirmation}
+          />
+        </Suspense>
         {toastElement}
         <OfflineIndicator />
       </>

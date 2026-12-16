@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import type { LumenState } from '../../data/lumenRepository';
 import type { Account, Transaction, TransactionType } from '../../types/lumen';
-import { StatementImportModal } from '../StatementImportModal';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { formatBRL, getTodayISO } from '../../utils/formatters';
 import { allCategoryNames } from '../../utils/categories';
@@ -29,6 +28,15 @@ import {
   TRANSACTIONS_PAGE_SIZE,
 } from '../../utils/transactionsList';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
+
+// Modal pesado (parser de extrato): só baixa ao abrir a importação.
+// O chunk fica no precache do PWA, então abrir offline continua ok;
+// só o pdfjs (escolha de PDF) é sob demanda de verdade.
+const StatementImportModal = lazy(() =>
+  import('../StatementImportModal').then((m) => ({
+    default: m.StatementImportModal,
+  }))
+);
 
 interface TransactionsViewProps {
   state: LumenState;
@@ -866,15 +874,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           secondaryLabel="Fechar"
           onSecondaryAction={() => setImportOpen(false)}
         >
-          <StatementImportModal
-            accounts={state.accounts}
-            cards={state.cards}
-            customCategories={state.categories}
-            existingTransactions={state.transactions}
-            onClose={() => setImportOpen(false)}
-            onImport={onImportTransactions}
-            onAdjustAccountBalance={onAdjustAccountBalance}
-          />
+          <Suspense fallback={null}>
+            <StatementImportModal
+              accounts={state.accounts}
+              cards={state.cards}
+              customCategories={state.categories}
+              existingTransactions={state.transactions}
+              onClose={() => setImportOpen(false)}
+              onImport={onImportTransactions}
+              onAdjustAccountBalance={onAdjustAccountBalance}
+            />
+          </Suspense>
         </ErrorBoundary>
       )}
     </div>

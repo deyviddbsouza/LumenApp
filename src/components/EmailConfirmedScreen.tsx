@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
-import { LumenLogo } from './WelcomeScreen';
+import { LumenLogo } from './LumenLogo';
 import type { EmailConfirmationReturn } from '../utils/emailConfirmation';
 
 /**

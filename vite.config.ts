@@ -5,9 +5,45 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
+// Pré-carrega só o subset latin das duas fontes (Sora + Plus Jakarta):
+// é o que o pt-BR usa no primeiro paint. Os demais subsets seguem sob
+// demanda via unicode-range, sem preload. Os nomes têm hash, então os
+// <link> são injetados a partir do bundle final.
+const preloadLatinFonts = {
+  name: 'preload-latin-fonts',
+  apply: 'build' as const,
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler(
+      _html: string,
+      ctx: {bundle?: Record<string, unknown>}
+    ): Array<{
+      tag: string;
+      attrs: Record<string, string>;
+      injectTo: 'head';
+    }> {
+      const files = Object.keys(ctx.bundle ?? {}).filter((file) =>
+        /(?:sora|plus-jakarta-sans)-latin-wght-normal-[^/]+\.woff2$/.test(file)
+      );
+      return files.sort().map((file) => ({
+        tag: 'link',
+        attrs: {
+          rel: 'preload',
+          as: 'font',
+          type: 'font/woff2',
+          crossorigin: 'anonymous',
+          href: `/${file}`,
+        },
+        injectTo: 'head' as const,
+      }));
+    },
+  },
+};
+
 export default defineConfig(() => {
   return {
     plugins: [
+      preloadLatinFonts,
       react(),
       tailwindcss(),
       VitePWA({
@@ -66,6 +102,7 @@ export default defineConfig(() => {
             // para não pesar a instalação; baixa na primeira importação.
             '**/pdf-*.js',
             '**/pdf.worker*.js',
+            '**/pdfStatement-*.js',
           ],
           navigateFallbackDenylist: [/^\/api\//],
         },
@@ -101,6 +138,20 @@ export default defineConfig(() => {
     },
     build: {
       sourcemap: false,
+      rolldownOptions: {
+        output: {
+          // React muda raramente: chunk próprio mantém o cache (e a
+          // revisão do precache) entre deploys do app.
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              },
+            ],
+          },
+        },
+      },
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
