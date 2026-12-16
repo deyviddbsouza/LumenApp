@@ -4,6 +4,7 @@ import path from 'path';
 import { Pool } from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ensureSupabaseSchema } from './schema.ts';
+import { logError, logNotice, sanitizePgErrorMessage } from './logError.ts';
 import {
   createSupabaseAdminClient,
   createSupabaseAnonClient,
@@ -114,19 +115,28 @@ export function isProductionRuntime(): boolean {
   return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 }
 
-/** Propaga erro do PostgREST em vez de responder sucesso silencioso. */
-function throwIfRestError(
+/**
+ * Propaga erro do PostgREST em vez de responder sucesso silencioso.
+ * O detalhe original (tabela/coluna/constraint) fica só no log do
+ * servidor, sanitizado; o cliente recebe mensagem genérica por
+ * contexto, mantendo o status mapeado (409/404/500).
+ */
+export function throwIfRestError(
   error: { message?: string; code?: string } | null | undefined,
   context: string
 ): void {
   if (!error) return;
   const statusCode =
     error.code === '23505' ? 409 : error.code === 'PGRST116' ? 404 : 500;
-  throw new DbHttpError(
-    statusCode,
-    `${context}: ${error.message ?? 'erro no Supabase REST'}`,
-    error.code
-  );
+  logError(`[Lumen DB] REST error (${context}):`, error);
+  const safeContext = context.replace(/\blumen_[a-z_]+\b/g, 'dados');
+  const clientMessage =
+    statusCode === 409
+      ? 'Registro já existente.'
+      : statusCode === 404
+        ? 'Registro não encontrado.'
+        : `${safeContext}. Tente novamente.`;
+  throw new DbHttpError(statusCode, clientMessage, error.code);
 }
 
 const SAFE_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
@@ -441,12 +451,6 @@ function parsePostgresConnectionString(rawUrl: string): ParsedPgDiagnostic {
   };
 }
 
-function sanitizePgErrorMessage(raw: string): string {
-  return raw
-    .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[uri-redacted]')
-    .slice(0, 180);
-}
-
 class LumenDatabase {
   private pool: Pool | null = null;
   private pgReady = false;
@@ -532,7 +536,7 @@ class LumenDatabase {
               connectionTimeoutMillis: process.env.VERCEL ? 4500 : 6000,
             });
             candidatePool.on('error', (err) => {
-              console.log('[Lumen DB] Idle Postgres pool notice:', err.message);
+              logNotice('[Lumen DB] Idle Postgres pool notice:', err);
             });
 
             await ensureSupabaseSchema(candidatePool);
@@ -577,13 +581,13 @@ class LumenDatabase {
           this.supabaseRestReady = true;
           console.log('[Lumen DB] Connected via REST API.');
           await this.migrateLocalStoreToSupabase().catch((err) => {
-            console.log('[Lumen DB] Background local-to-REST sync notice:', err);
+            logNotice('[Lumen DB] Background local-to-REST sync notice:', err);
           });
           return;
         }
-        console.log('[Lumen DB] REST table check notice:', error.message);
+        logNotice('[Lumen DB] REST table check notice:', error);
       } catch (err) {
-        console.log('[Lumen DB] REST init notice:', err);
+        logNotice('[Lumen DB] REST init notice:', err);
       }
     }
 
@@ -1456,10 +1460,7 @@ class LumenDatabase {
     try {
       fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(this.localCache, null, 2), 'utf8');
     } catch (err) {
-      console.log(
-        '[Lumen DB] Local cache write skipped:',
-        err instanceof Error ? err.message : String(err)
-      );
+      logNotice('[Lumen DB] Local cache write skipped:', err);
     }
   }
 
@@ -1950,10 +1951,7 @@ class LumenDatabase {
         }
       }
     } catch (err) {
-      console.log(
-        '[Lumen DB] Session version persist notice:',
-        err instanceof Error ? err.message : String(err)
-      );
+      logNotice('[Lumen DB] Session version persist notice:', err);
     }
     return next;
   }
@@ -2075,7 +2073,7 @@ class LumenDatabase {
     } catch (err) {
       // Ex.: coluna deleted_at ainda não migrada no REST — a listagem
       // segue; o próximo ciclo tenta de novo.
-      console.error('Purge de transações excluídas falhou:', err);
+      logError('Purge de transações excluídas falhou:', err);
       return 0;
     }
   }

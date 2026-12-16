@@ -37,6 +37,8 @@ import {
   resolvePasswordResetRedirectUrl,
 } from './src/utils/passwordRecovery.ts';
 import { resolveEmailConfirmationRedirectUrl } from './src/utils/emailConfirmation.ts';
+import { logError, logNotice } from './server/logError.ts';
+import { shouldUseSecureCookie } from './server/sessionCookie.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -138,19 +140,20 @@ interface AuthenticatedRequest extends Request {
 
 const SESSION_COOKIE = 'lumen_session';
 
-function isHttpsRequest(req: Request): boolean {
-  const proto = req.headers['x-forwarded-proto'];
-  return (
-    req.secure ||
-    (typeof proto === 'string' && proto.split(',')[0].trim() === 'https')
-  );
+function isSecureCookieRequest(req: Request): boolean {
+  // Secure forçado em produção, sem depender do proxy detectar HTTPS.
+  return shouldUseSecureCookie({
+    isProduction: isProductionRuntime(),
+    reqSecure: req.secure,
+    forwardedProto: req.headers['x-forwarded-proto'],
+  });
 }
 
 function setSessionCookie(req: Request, res: Response, token: string): void {
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: isHttpsRequest(req),
+    secure: isSecureCookieRequest(req),
     path: '/',
     maxAge: SESSION_MAX_AGE_MS,
   });
@@ -160,7 +163,7 @@ function clearSessionCookie(req: Request, res: Response): void {
   res.clearCookie(SESSION_COOKIE, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: isHttpsRequest(req),
+    secure: isSecureCookieRequest(req),
     path: '/',
   });
 }
@@ -540,7 +543,7 @@ export async function createApiApp(): Promise<express.Express> {
             res.status(400).json({ error: 'Informe um e-mail válido (ex: nome@dominio.com).' });
             return;
           }
-          console.log('[Lumen Auth] Supabase signUp fallback:', error.message);
+          logNotice('[Lumen Auth] Supabase signUp fallback:', error);
         } else if (data.user?.id) {
           lumenDb.setLastAuthError(null);
           supabaseUserId = data.user.id;
@@ -568,7 +571,7 @@ export async function createApiApp(): Promise<express.Express> {
         user,
       });
     } catch (err) {
-      console.error('Register error:', err);
+      logError('Register error:', err);
       res.status(500).json({ error: 'Erro ao criar conta.' });
     }
   });
@@ -800,7 +803,7 @@ export async function createApiApp(): Promise<express.Express> {
               authSession = signUpData.session;
             } else if (signUpErr) {
               lumenDb.setLastAuthError(signUpErr.message);
-              console.log('[Lumen Auth] Supabase login signUp sync notice:', signUpErr.message);
+              logNotice('[Lumen Auth] Supabase login signUp sync notice:', signUpErr);
             } else if (emailNotConfirmed) {
               lumenDb.setLastAuthError(signInErr?.message ?? null);
             }
@@ -827,7 +830,7 @@ export async function createApiApp(): Promise<express.Express> {
           lumenDb.setLastAuthError(
             syncErr instanceof Error ? syncErr.message : String(syncErr)
           );
-          console.log('[Lumen Auth] Supabase login sync notice:', syncErr);
+          logNotice('[Lumen Auth] Supabase login sync notice:', syncErr);
         }
       }
 
@@ -838,7 +841,7 @@ export async function createApiApp(): Promise<express.Express> {
         user,
       });
     } catch (err) {
-      console.error('Login error:', err);
+      logError('Login error:', err);
       res.status(500).json({ error: 'Erro ao autenticar.' });
     }
   });
@@ -904,10 +907,7 @@ export async function createApiApp(): Promise<express.Express> {
         }
       }
     } catch (err) {
-      console.error(
-        'Forgot password error:',
-        err instanceof Error ? err.message : 'unknown'
-      );
+      logError('Forgot password error:', err);
     }
 
     await waitMinimumResponseTime(startedAt);
@@ -1023,10 +1023,7 @@ export async function createApiApp(): Promise<express.Express> {
       clearSessionCookie(req, res);
       res.json({ ok: true });
     } catch (err) {
-      console.error(
-        'Reset password error:',
-        err instanceof Error ? err.message : 'unknown'
-      );
+      logError('Reset password error:', err);
       res.status(500).json({
         error: 'Não foi possível redefinir a senha. Tente novamente.',
       });
@@ -1155,7 +1152,7 @@ export async function createApiApp(): Promise<express.Express> {
         res.status(409).json({ error: 'Este e-mail já está em uso por outra conta.' });
         return;
       }
-      console.error('Update profile error:', err);
+      logError('Update profile error:', err);
       res.status(500).json({ error: 'Erro ao atualizar perfil.' });
     }
   });
@@ -1187,7 +1184,7 @@ export async function createApiApp(): Promise<express.Express> {
       await issueToken(req, res, stored);
       res.json({ ok: true });
     } catch (err) {
-      console.error('Change password error:', err);
+      logError('Change password error:', err);
       res.status(500).json({ error: 'Erro ao alterar senha.' });
     }
   });
@@ -1198,7 +1195,7 @@ export async function createApiApp(): Promise<express.Express> {
       clearSessionCookie(req, res);
       res.json({ ok: true });
     } catch (err) {
-      console.error('Delete account error:', err);
+      logError('Delete account error:', err);
       res.status(500).json({ error: 'Erro ao excluir conta.' });
     }
   });
@@ -1217,7 +1214,7 @@ export async function createApiApp(): Promise<express.Express> {
       const data = await lumenDb.getUserData(req.userId!);
       res.json(data);
     } catch (err) {
-      console.error('Load data error:', err);
+      logError('Load data error:', err);
       res.status(500).json({ error: 'Erro ao carregar dados financeiros.' });
     }
   });
@@ -1227,7 +1224,7 @@ export async function createApiApp(): Promise<express.Express> {
       await lumenDb.clearUserData(req.userId!);
       res.json({ ok: true });
     } catch (err) {
-      console.error('Clear data error:', err);
+      logError('Clear data error:', err);
       res.status(500).json({ error: 'Erro ao limpar dados.' });
     }
   });
@@ -1850,7 +1847,7 @@ export async function createApiApp(): Promise<express.Express> {
         res.status(400).json({ error: 'JSON inválido no corpo da requisição.' });
         return;
       }
-      console.error('Unhandled API error:', err);
+      logError('Unhandled API error:', err);
       res.status(500).json({ error: 'Erro interno do servidor.' });
     }
   );
@@ -1909,7 +1906,7 @@ const isDirectExecution =
 
 if (isDirectExecution) {
   startStandaloneServer().catch((err) => {
-    console.error('Fatal server startup error:', err);
+    logError('Fatal server startup error:', err);
     process.exit(1);
   });
 }
