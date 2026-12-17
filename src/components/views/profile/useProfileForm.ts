@@ -327,6 +327,22 @@ export function useProfileForm(props: ProfileViewProps) {
         bio: bio.trim() ? bio.trim() : null,
       });
       onUserUpdated(res.user);
+      // Campos voltam ao valor gravado (normalizado pelo servidor):
+      // o indicador de "não salvo" apaga e o digitado não fica
+      // divergindo do que está na conta.
+      setName(res.user.name);
+      setEmail(res.user.email);
+      setPhone(formatPhoneBRInput(res.user.phone ?? ''));
+      setCity(res.user.city ?? '');
+      setOccupation(res.user.occupation ?? '');
+      setBirthDate(res.user.birthDate ?? '');
+      setIncomeInput(
+        res.user.monthlyIncomeCents !== null &&
+          res.user.monthlyIncomeCents !== undefined
+          ? formatCentsToInput(res.user.monthlyIncomeCents)
+          : ''
+      );
+      setBio(res.user.bio ?? '');
       setEmailChangePassword('');
       setEmailPasswordError(null);
       setProfileFeedback({
@@ -367,6 +383,14 @@ export function useProfileForm(props: ProfileViewProps) {
     try {
       const res = await lumenApi.updateProfile({ [field]: null });
       onUserUpdated(res.user);
+      // O campo apagado também limpa no formulário (senão o valor
+      // antigo continuaria digitado e "não salvo").
+      if (field === 'phone') setPhone('');
+      if (field === 'city') setCity('');
+      if (field === 'occupation') setOccupation('');
+      if (field === 'birthDate') setBirthDate('');
+      if (field === 'monthlyIncomeCents') setIncomeInput('');
+      if (field === 'bio') setBio('');
       setProfileFeedback({
         type: 'ok',
         text: 'Informação removida do seu perfil.',
@@ -395,6 +419,13 @@ export function useProfileForm(props: ProfileViewProps) {
         customFields: [],
       });
       onUserUpdated(res.user);
+      setPhone('');
+      setCity('');
+      setOccupation('');
+      setBirthDate('');
+      setIncomeInput('');
+      setBio('');
+      setCustomFields([]);
       setProfileFeedback({
         type: 'ok',
         text: 'Todas as informações opcionais do perfil foram apagadas.',
@@ -660,9 +691,110 @@ export function useProfileForm(props: ProfileViewProps) {
     }
   };
 
+  // --- Alterações não salvas por seção ---
+  // Comparação com o que está gravado na conta (user): digitar e
+  // voltar ao valor original limpa o estado sujo sozinho. Tema e
+  // lembretes salvam na hora (sem botão), então não entram aqui.
+  const editingCustomField = editingFieldId
+    ? customFields.find((f) => f.id === editingFieldId)
+    : undefined;
+  const dirtySections: Record<ProfileSection, boolean> = {
+    dados:
+      name.trim() !== user.name ||
+      email.trim().toLowerCase() !== user.email.toLowerCase() ||
+      phone !== formatPhoneBRInput(user.phone ?? '') ||
+      city.trim() !== (user.city ?? '') ||
+      occupation.trim() !== (user.occupation ?? '') ||
+      birthDate !== (user.birthDate ?? '') ||
+      incomeInput !==
+        (user.monthlyIncomeCents !== null &&
+        user.monthlyIncomeCents !== undefined
+          ? formatCentsToInput(user.monthlyIncomeCents)
+          : '') ||
+      bio.trim() !== (user.bio ?? '') ||
+      emailChangePassword !== '',
+    extras:
+      newFieldLabel.trim() !== '' ||
+      newFieldValue.trim() !== '' ||
+      (editingCustomField !== undefined &&
+        (editFieldLabel !== editingCustomField.label ||
+          editFieldValue !== editingCustomField.value)),
+    seguranca:
+      currentPassword !== '' ||
+      newPassword !== '' ||
+      logoutAllPassword !== '',
+    categorias:
+      categoryFormOpen &&
+      (editingCategory
+        ? categoryName !== editingCategory.name ||
+          categoryKind !== editingCategory.kind ||
+          categoryIconKey !== editingCategory.icon
+        : categoryName.trim() !== '' ||
+          categoryKind !== 'expense' ||
+          categoryIconKey !== 'tag'),
+    controle: deletePhrase !== '' || deletePassword !== '',
+    lembretes: false,
+    tema: false,
+    exportar: false,
+    sobre: false,
+  };
+  const hasUnsavedChanges = Object.values(dirtySections).some(Boolean);
+
+  /**
+   * Descarta a digitação pendente de todas as seções, voltando cada
+   * formulário ao que está gravado. Só é chamado depois da
+   * confirmação "Descartar alterações não salvas?".
+   */
+  const discardUnsavedChanges = () => {
+    setName(user.name);
+    setEmail(user.email);
+    setPhone(formatPhoneBRInput(user.phone ?? ''));
+    setCity(user.city ?? '');
+    setOccupation(user.occupation ?? '');
+    setBirthDate(user.birthDate ?? '');
+    setIncomeInput(
+      user.monthlyIncomeCents !== null && user.monthlyIncomeCents !== undefined
+        ? formatCentsToInput(user.monthlyIncomeCents)
+        : ''
+    );
+    setBio(user.bio ?? '');
+    setEmailChangePassword('');
+    setEmailPasswordError(null);
+
+    setNewFieldLabel('');
+    setNewFieldValue('');
+    setEditingFieldId(null);
+    setEditFieldLabel('');
+    setEditFieldValue('');
+    setCustomFieldError(null);
+
+    setCurrentPassword('');
+    setNewPassword('');
+    setPasswordSubmitted(false);
+    setPasswordFeedback(null);
+    setConfirmLogoutAll(false);
+    setLogoutAllPassword('');
+    setLogoutAllError(null);
+
+    setCategoryFormOpen(false);
+    setEditingCategory(null);
+    setCategoryName('');
+    setCategoryKind('expense');
+    setCategoryIconKey('tag');
+    setCategoryError(null);
+
+    setConfirmDeleteAccount(false);
+    setDeletePhrase('');
+    setDeletePassword('');
+    setDeletePasswordError(null);
+  };
+
   return {
     openSection,
     activeMenuItem,
+    dirtySections,
+    hasUnsavedChanges,
+    discardUnsavedChanges,
     markNavigateMenuItem,
     sectionContentRef,
     name,

@@ -1,4 +1,9 @@
 import { Button, IconButton } from '../ui/Button';
+import {
+  DiscardChangesDialog,
+  UnsavedIndicator,
+  useDiscardGuard,
+} from '../ui/UnsavedChanges';
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from '../useModalA11y';
 import { ModalPortal } from '../ModalPortal';
@@ -36,7 +41,15 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
   const [limitInput, setLimitInput] = useState('');
   const [error, setError] = useState('');
 
-  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  // Snapshot como abriu: fechar sujo pede confirmação de descarte;
+  // limpo fecha direto e salvar chama onClose direto.
+  const initialSnapshotRef = useRef<string | null>(null);
+  const dirty =
+    open &&
+    initialSnapshotRef.current !== null &&
+    initialSnapshotRef.current !== JSON.stringify([category, limitInput]);
+  const guard = useDiscardGuard({ active: open, dirty, onClose });
+  const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
   useEffect(() => {
     if (open) submittedRef.current = false;
@@ -46,23 +59,30 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
   useEffect(() => {
     if (!open) {
       initializedForRef.current = null;
+      initialSnapshotRef.current = null;
       return;
     }
     // Only initialize on open / item change; syncs must not reset the form.
     const initKey = editingBudget ? `edit:${editingBudget.id}` : 'new';
     if (initializedForRef.current === initKey) return;
     initializedForRef.current = initKey;
-    if (editingBudget) {
-      setCategory(editingBudget.category);
-      setLimitInput(formatCentsToInput(editingBudget.limitCents));
-    } else {
-      const available =
-        categoryNamesForKind(customCategories, 'expense').find(
-          (c) => !existingCategories.includes(c)
-        ) ?? EXPENSE_CATEGORIES[0] ?? '';
-      setCategory(available);
-      setLimitInput('');
-    }
+    const initial = editingBudget
+      ? {
+          category: editingBudget.category,
+          limitInput: formatCentsToInput(editingBudget.limitCents),
+        }
+      : {
+          category:
+            categoryNamesForKind(customCategories, 'expense').find(
+              (c) => !existingCategories.includes(c)
+            ) ??
+            EXPENSE_CATEGORIES[0] ??
+            '',
+          limitInput: '',
+        };
+    setCategory(initial.category);
+    setLimitInput(initial.limitInput);
+    initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingBudget, existingCategories, customCategories]);
 
@@ -110,7 +130,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
           </div>
           <IconButton
             type="button"
-            onClick={onClose}
+            onClick={guard.requestClose}
             aria-label="Fechar"
             className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
@@ -187,10 +207,14 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
 
           </div>
 
-          <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+          <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+            <UnsavedIndicator
+              show={dirty}
+              className="col-span-2 sm:col-span-1 sm:mr-auto"
+            />
             <Button variant="secondary" size="md"
               type="button"
-              onClick={onClose}
+              onClick={guard.requestClose}
               className="text-ink-muted"
             >
               Cancelar
@@ -205,6 +229,11 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
         </form>
       </div>
     </div>
+    <DiscardChangesDialog
+      open={guard.confirmOpen}
+      onContinue={guard.continueEditing}
+      onDiscard={guard.discardAndClose}
+    />
     </ModalPortal>
   );
 };
@@ -230,7 +259,15 @@ export const GoalModal: React.FC<GoalModalProps> = ({
   const [targetDate, setTargetDate] = useState(getTodayISO());
   const [error, setError] = useState('');
 
-  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  // Snapshot como abriu: fechar sujo pede confirmação de descarte;
+  // limpo fecha direto e salvar chama onClose direto.
+  const initialSnapshotRef = useRef<string | null>(null);
+  const dirty =
+    open &&
+    initialSnapshotRef.current !== null &&
+    initialSnapshotRef.current !== JSON.stringify([title, targetInput, currentInput, monthlyInput, targetDate]);
+  const guard = useDiscardGuard({ active: open, dirty, onClose });
+  const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
   useEffect(() => {
     if (open) submittedRef.current = false;
@@ -240,25 +277,34 @@ export const GoalModal: React.FC<GoalModalProps> = ({
   useEffect(() => {
     if (!open) {
       initializedForRef.current = null;
+      initialSnapshotRef.current = null;
       return;
     }
     // Only initialize on open / item change; syncs must not reset the form.
     const initKey = editingGoal ? `edit:${editingGoal.id}` : 'new';
     if (initializedForRef.current === initKey) return;
     initializedForRef.current = initKey;
-    if (editingGoal) {
-      setTitle(editingGoal.title);
-      setTargetInput(formatCentsToInput(editingGoal.targetCents));
-      setCurrentInput(formatCentsToInput(editingGoal.currentCents));
-      setMonthlyInput(formatCentsToInput(editingGoal.monthlyTargetCents));
-      setTargetDate(editingGoal.targetDate);
-    } else {
-      setTitle('');
-      setTargetInput('');
-      setCurrentInput('0,00');
-      setMonthlyInput('');
-      setTargetDate(getTodayISO());
-    }
+    const initial = editingGoal
+      ? {
+          title: editingGoal.title,
+          targetInput: formatCentsToInput(editingGoal.targetCents),
+          currentInput: formatCentsToInput(editingGoal.currentCents),
+          monthlyInput: formatCentsToInput(editingGoal.monthlyTargetCents),
+          targetDate: editingGoal.targetDate,
+        }
+      : {
+          title: '',
+          targetInput: '',
+          currentInput: '0,00',
+          monthlyInput: '',
+          targetDate: getTodayISO(),
+        };
+    setTitle(initial.title);
+    setTargetInput(initial.targetInput);
+    setCurrentInput(initial.currentInput);
+    setMonthlyInput(initial.monthlyInput);
+    setTargetDate(initial.targetDate);
+    initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingGoal]);
 
@@ -320,7 +366,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           </div>
           <IconButton
             type="button"
-            onClick={onClose}
+            onClick={guard.requestClose}
             aria-label="Fechar"
             className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
@@ -454,10 +500,14 @@ export const GoalModal: React.FC<GoalModalProps> = ({
 
           </div>
 
-          <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+          <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+            <UnsavedIndicator
+              show={dirty}
+              className="col-span-2 sm:col-span-1 sm:mr-auto"
+            />
             <Button variant="secondary" size="md"
               type="button"
-              onClick={onClose}
+              onClick={guard.requestClose}
               className="text-ink-muted"
             >
               Cancelar
@@ -472,6 +522,11 @@ export const GoalModal: React.FC<GoalModalProps> = ({
         </form>
       </div>
     </div>
+    <DiscardChangesDialog
+      open={guard.confirmOpen}
+      onContinue={guard.continueEditing}
+      onDiscard={guard.discardAndClose}
+    />
     </ModalPortal>
   );
 };
@@ -504,7 +559,15 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   const [paymentSource, setPaymentSource] = useState('');
   const [error, setError] = useState('');
 
-  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  // Snapshot como abriu: fechar sujo pede confirmação de descarte;
+  // limpo fecha direto e salvar chama onClose direto.
+  const initialSnapshotRef = useRef<string | null>(null);
+  const dirty =
+    open &&
+    initialSnapshotRef.current !== null &&
+    initialSnapshotRef.current !== JSON.stringify([name, category, amountInput, billingCycle, nextBillingDate, paymentSource]);
+  const guard = useDiscardGuard({ active: open, dirty, onClose });
+  const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
   useEffect(() => {
     if (open) submittedRef.current = false;
@@ -514,35 +577,45 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   useEffect(() => {
     if (!open) {
       initializedForRef.current = null;
+      initialSnapshotRef.current = null;
       return;
     }
     // Only initialize on open / item change; syncs must not reset the form.
     const initKey = editingSub ? `edit:${editingSub.id}` : 'new';
     if (initializedForRef.current === initKey) return;
     initializedForRef.current = initKey;
-    if (editingSub) {
-      setName(editingSub.name);
-      setCategory(editingSub.category);
-      setAmountInput(formatCentsToInput(editingSub.amountCents));
-      setBillingCycle(editingSub.billingCycle);
-      setNextBillingDate(editingSub.nextBillingDate);
-      setPaymentSource(
-        editingSub.cardId
-          ? `card:${editingSub.cardId}`
-          : editingSub.accountId
-          ? `acc:${editingSub.accountId}`
-          : ''
-      );
-    } else {
-      setName('');
-      setCategory('Assinaturas');
-      setAmountInput('');
-      setBillingCycle('monthly');
-      setNextBillingDate(getTodayISO());
-      setPaymentSource(
-        cards[0] ? `card:${cards[0].id}` : accounts[0] ? `acc:${accounts[0].id}` : ''
-      );
-    }
+    const initial = editingSub
+      ? {
+          name: editingSub.name,
+          category: editingSub.category,
+          amountInput: formatCentsToInput(editingSub.amountCents),
+          billingCycle: editingSub.billingCycle,
+          nextBillingDate: editingSub.nextBillingDate,
+          paymentSource: editingSub.cardId
+            ? `card:${editingSub.cardId}`
+            : editingSub.accountId
+            ? `acc:${editingSub.accountId}`
+            : '',
+        }
+      : {
+          name: '',
+          category: 'Assinaturas',
+          amountInput: '',
+          billingCycle: 'monthly' as const,
+          nextBillingDate: getTodayISO(),
+          paymentSource: cards[0]
+            ? `card:${cards[0].id}`
+            : accounts[0]
+            ? `acc:${accounts[0].id}`
+            : '',
+        };
+    setName(initial.name);
+    setCategory(initial.category);
+    setAmountInput(initial.amountInput);
+    setBillingCycle(initial.billingCycle);
+    setNextBillingDate(initial.nextBillingDate);
+    setPaymentSource(initial.paymentSource);
+    initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingSub, cards, accounts]);
 
@@ -611,7 +684,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
           </div>
           <IconButton
             type="button"
-            onClick={onClose}
+            onClick={guard.requestClose}
             aria-label="Fechar"
             className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
@@ -764,10 +837,14 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
 
           </div>
 
-          <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+          <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+            <UnsavedIndicator
+              show={dirty}
+              className="col-span-2 sm:col-span-1 sm:mr-auto"
+            />
             <Button variant="secondary" size="md"
               type="button"
-              onClick={onClose}
+              onClick={guard.requestClose}
               className="text-ink-muted"
             >
               Cancelar
@@ -782,6 +859,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
         </form>
       </div>
     </div>
+    <DiscardChangesDialog
+      open={guard.confirmOpen}
+      onContinue={guard.continueEditing}
+      onDiscard={guard.discardAndClose}
+    />
     </ModalPortal>
   );
 };

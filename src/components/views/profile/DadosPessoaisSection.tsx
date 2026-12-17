@@ -1,4 +1,5 @@
 import { Button } from '../../ui/Button';
+import { UnsavedIndicator } from '../../ui/UnsavedChanges';
 import {
   CapsLockWarning,
   joinDescribedBy,
@@ -54,6 +55,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
     setEmailPasswordError,
     emailPasswordRef,
     handleSaveCoreProfile,
+    dirtySections,
     handleClearSingleField,
     handleClearAllOptionalFields,
   } = form;
@@ -405,7 +407,8 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
           </div>
         </div>
 
-        <div className="pt-2 flex justify-end">
+        <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
+          <UnsavedIndicator show={dirtySections.dados} className="mr-auto" />
           <Button
             type="submit"
             disabled={savingProfile}

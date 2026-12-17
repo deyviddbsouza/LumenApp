@@ -13,6 +13,14 @@ export interface ConfirmRequest {
   title: string;
   description: string;
   confirmLabel: string;
+  /** Rótulo do botão que volta sem confirmar (padrão: "Cancelar"). */
+  cancelLabel?: string;
+  /**
+   * 'danger' (padrão): ação destrutiva, ícone/botão vermelhos.
+   * 'warning': aviso reversível (ex.: descartar alterações não
+   * salvas), ícone âmbar e botão primário da identidade.
+   */
+  tone?: 'danger' | 'warning';
   /**
    * Ação destrutiva irreversível (ex.: limpar todos os dados): exige
    * reautenticação — o modal ganha o campo "Senha atual", passa a
@@ -110,7 +118,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <div className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-surface-strong" aria-hidden="true" />
         <div className="lumen-modal-header flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-tint text-danger-text-bright">
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                request.tone === 'warning'
+                  ? 'bg-accent-tint text-accent-text-strong'
+                  : 'bg-danger-tint text-danger-text-bright'
+              }`}
+            >
               <TriangleAlert className="h-5 w-5" aria-hidden="true" />
             </span>
             <h2
@@ -209,16 +223,18 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             onClick={onCancel}
             className="flex-1 text-ink-strong"
           >
-            Cancelar
+            {request.cancelLabel ?? 'Cancelar'}
           </Button>
-          <button
+          <Button
+            variant={request.tone === 'warning' ? 'primary' : 'danger'}
+            size="md"
             type="button"
             disabled={submitting}
             onClick={() => void handleConfirm()}
-            className="flex-1 min-h-[44px] rounded-full bg-danger hover:bg-danger-strong px-4 py-2.5 text-sm font-bold text-on-solid transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="flex-1"
           >
             {submitting ? 'Aguarde...' : request.confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

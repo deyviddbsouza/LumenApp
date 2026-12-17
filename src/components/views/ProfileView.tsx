@@ -1,5 +1,9 @@
 import { Button, IconButton } from '../ui/Button';
-import React, { useState } from 'react';
+import {
+  DiscardChangesDialog,
+  useBeforeUnloadGuard,
+} from '../ui/UnsavedChanges';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Briefcase,
@@ -50,6 +54,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
     onClearFinancialData,
     onLogout,
     onNavigate,
+    onDirtyChange,
     onOpenImport,
     onDeleteCategory,
     reminderPrefs,
@@ -70,7 +75,44 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
     profileFeedback,
     setProfileFeedback,
     handleSelectAvatarColor,
+    dirtySections,
+    hasUnsavedChanges,
+    discardUnsavedChanges,
   } = form;
+
+  // --- Guarda de alterações não salvas ---
+  // Sair da seção aberta (outro item do menu, fechar a seção, ir para
+  // Contas, sair da conta) com digitação pendente pede confirmação;
+  // limpo sai direto. Importar extrato abre modal por cima e volta
+  // para cá com o digitado intacto, então não passa pela guarda.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(
+    null
+  );
+  const requestLeave = (action: () => void) => {
+    if (hasUnsavedChanges) {
+      setPendingLeave(() => action);
+    } else {
+      action();
+    }
+  };
+  const guardedOpenSection = (section: Parameters<typeof openProfileSection>[0]) =>
+    requestLeave(() => openProfileSection(section));
+
+  // Trocar de aba desmonta o Perfil: o App precisa saber do estado
+  // sujo para confirmar antes. Ao desmontar, avisa que limpou.
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+  useEffect(() => {
+    onDirtyChangeRef.current?.(hasUnsavedChanges);
+  }, [hasUnsavedChanges]);
+  useEffect(
+    () => () => {
+      onDirtyChangeRef.current?.(false);
+    },
+    []
+  );
+  // Fechar/recarregar a aba do navegador com digitação pendente.
+  useBeforeUnloadGuard(hasUnsavedChanges);
 
   const menuItem = (
     icon: React.ReactNode,
@@ -79,7 +121,9 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
     onClick: () => void,
     active = false,
     // Ação/navegação não expande seção: sem aria-expanded.
-    expandable = true
+    expandable = true,
+    // Digitação não salva nesta seção: ponto âmbar no item.
+    dirty = false
   ) => (
     <button
       type="button"
@@ -95,6 +139,15 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-ink break-words">
           {label}
+          {dirty && (
+            <>
+              <span
+                aria-hidden="true"
+                className="ml-2 inline-block h-2 w-2 rounded-full bg-accent-strong align-middle"
+              />
+              <span className="sr-only"> (alterações não salvas)</span>
+            </>
+          )}
         </span>
         {subtitle && (
           <span className="block text-xs text-ink-faint break-words">{subtitle}</span>
@@ -279,22 +332,28 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                   user.monthlyIncomeCents !== undefined
                   ? `Nome, telefone, cidade e renda mensal de ${formatBRL(user.monthlyIncomeCents)}`
                   : 'Nome, telefone, cidade, objetivo e renda mensal',
-                () => openProfileSection('dados'),
-                activeMenuItem === 'dados'
+                () => guardedOpenSection('dados'),
+                activeMenuItem === 'dados',
+                true,
+                dirtySections.dados
               )}
               {menuItem(
                 <Plus className="h-5 w-5" aria-hidden="true" />,
                 'Informações extras',
                 'Chave PIX, referências e outros dados livres',
-                () => openProfileSection('extras'),
-                activeMenuItem === 'extras'
+                () => guardedOpenSection('extras'),
+                activeMenuItem === 'extras',
+                true,
+                dirtySections.extras
               )}
               {menuItem(
                 <KeyRound className="h-5 w-5" aria-hidden="true" />,
                 'Segurança',
                 'Senha de acesso',
-                () => openProfileSection('seguranca'),
-                activeMenuItem === 'seguranca'
+                () => guardedOpenSection('seguranca'),
+                activeMenuItem === 'seguranca',
+                true,
+                dirtySections.seguranca
               )}
             </>
           )}
@@ -307,10 +366,11 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                   <CreditCard className="h-5 w-5" aria-hidden="true" />,
                   'Contas e cartões',
                   'Contas, cartões e assinaturas',
-                  () => {
-                    markNavigateMenuItem('contas');
-                    onNavigate('accounts');
-                  },
+                  () =>
+                    requestLeave(() => {
+                      markNavigateMenuItem('contas');
+                      onNavigate('accounts');
+                    }),
                   activeMenuItem === 'contas',
                   false
                 )}
@@ -318,8 +378,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 <Bell className="h-5 w-5" aria-hidden="true" />,
                 'Lembretes',
                 'Avisos na tela principal',
-                () => openProfileSection('lembretes'),
-                activeMenuItem === 'lembretes'
+                () => guardedOpenSection('lembretes'),
+                activeMenuItem === 'lembretes',
+                true,
+                dirtySections.lembretes
               )}
               {menuItem(
                 <Moon className="h-5 w-5" aria-hidden="true" />,
@@ -329,8 +391,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                   : themePreference === 'system'
                     ? 'Segue o sistema'
                     : 'Claro (padrão)',
-                () => openProfileSection('tema'),
-                activeMenuItem === 'tema'
+                () => guardedOpenSection('tema'),
+                activeMenuItem === 'tema',
+                true,
+                dirtySections.tema
               )}
               {menuItem(
                 <Tag className="h-5 w-5" aria-hidden="true" />,
@@ -338,8 +402,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 state.categories.length === 0
                   ? 'Crie as suas, além das padrão'
                   : `${state.categories.length} personalizada${state.categories.length === 1 ? '' : 's'}`,
-                () => openProfileSection('categorias'),
-                activeMenuItem === 'categorias'
+                () => guardedOpenSection('categorias'),
+                activeMenuItem === 'categorias',
+                true,
+                dirtySections.categorias
               )}
             </>
           )}
@@ -363,15 +429,19 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 <Download className="h-5 w-5" aria-hidden="true" />,
                 'Exportar dados',
                 'Baixe um JSON com tudo da sua conta',
-                () => openProfileSection('exportar'),
-                activeMenuItem === 'exportar'
+                () => guardedOpenSection('exportar'),
+                activeMenuItem === 'exportar',
+                true,
+                dirtySections.exportar
               )}
               {menuItem(
                 <Trash2 className="h-5 w-5" aria-hidden="true" />,
                 'Limpar meus dados',
                 'Apaga lançamentos, contas e cartões, com confirmação',
-                () => openProfileSection('controle'),
-                activeMenuItem === 'controle'
+                () => guardedOpenSection('controle'),
+                activeMenuItem === 'controle',
+                true,
+                dirtySections.controle
               )}
             </>
           )}
@@ -379,7 +449,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
           <div className="lumen-card rounded-panel bg-card shadow-card overflow-hidden">
             <button
               type="button"
-              onClick={onLogout}
+              onClick={() => requestLeave(onLogout)}
               className="w-full flex items-center gap-3 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-danger-tint-hover"
             >
               <span className="h-10 w-10 shrink-0 rounded-full bg-danger-tint text-danger-text-bright flex items-center justify-center">
@@ -465,8 +535,14 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
               variant="ghost"
               aria-expanded={openSection === 'sobre' && sobreDoc === doc}
               onClick={() => {
-                setSobreDoc(doc);
-                if (openSection !== 'sobre') openProfileSection('sobre');
+                if (openSection === 'sobre') {
+                  setSobreDoc(doc);
+                } else {
+                  requestLeave(() => {
+                    setSobreDoc(doc);
+                    openProfileSection('sobre');
+                  });
+                }
               }}
               className="text-ink-muted hover:text-ink"
             >
@@ -479,6 +555,18 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
           <span className="font-numbers">{APP_VERSION}</span>
         </p>
       </footer>
+
+      <DiscardChangesDialog
+        open={pendingLeave !== null}
+        onContinue={() => setPendingLeave(null)}
+        onDiscard={() => {
+          const action = pendingLeave;
+          setPendingLeave(null);
+          discardUnsavedChanges();
+          onDirtyChange?.(false);
+          action?.();
+        }}
+      />
     </div>
   );
 };

@@ -1,4 +1,9 @@
 import { Button, IconButton } from './ui/Button';
+import {
+  DiscardChangesDialog,
+  UnsavedIndicator,
+  useDiscardGuard,
+} from './ui/UnsavedChanges';
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from './useModalA11y';
 import { ModalPortal } from './ModalPortal';
@@ -61,7 +66,31 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [error, setError] = useState('');
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
 
-  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  // Snapshot do formulário como abriu: fechar (X/Cancelar/Escape)
+  // com qualquer campo diferente pede confirmação de descarte;
+  // igual ao inicial fecha direto. Salvar chama onClose direto.
+  const initialSnapshotRef = useRef<string | null>(null);
+  const dirty =
+    open &&
+    initialSnapshotRef.current !== null &&
+    initialSnapshotRef.current !==
+      JSON.stringify([
+        mode,
+        title,
+        amountInput,
+        category,
+        accountId,
+        targetAccountId,
+        cardId,
+        date,
+        status,
+        isRecurring,
+        installmentCurrent,
+        installmentTotal,
+        notes,
+      ]);
+  const guard = useDiscardGuard({ active: open, dirty, onClose });
+  const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
   useEffect(() => {
     if (open) submittedRef.current = false;
@@ -72,6 +101,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     if (!open) {
       setCategorySheetOpen(false);
       initializedForRef.current = null;
+      initialSnapshotRef.current = null;
       return;
     }
     // Initialize only when the modal opens (or switches to another item):
@@ -84,7 +114,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     initializedForRef.current = initKey;
 
     if (editingTransaction) {
-      const nextMode =
+      const nextMode: 'expense' | 'income' | 'card' | 'transfer' =
         editingTransaction.type === 'transfer'
           ? 'transfer'
           : editingTransaction.type === 'income'
@@ -93,46 +123,79 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           ? 'card'
           : 'expense';
 
-      setMode(nextMode);
-      setTitle(editingTransaction.title);
-      setAmountInput(formatCentsToInput(editingTransaction.amountCents));
-      setCategory(editingTransaction.category);
-      setAccountId(editingTransaction.accountId);
-      setTargetAccountId(
-        editingTransaction.targetAccountId ?? accounts[1]?.id ?? accounts[0]?.id ?? ''
-      );
-      setCardId(editingTransaction.cardId ?? cards[0]?.id ?? '');
-      setDate(editingTransaction.date);
-      setStatus(editingTransaction.status);
-      setIsRecurring(Boolean(editingTransaction.isRecurring));
-      setInstallmentCurrent(String(editingTransaction.installmentCurrent ?? 1));
-      setInstallmentTotal(
-        editingTransaction.installmentTotal ? String(editingTransaction.installmentTotal) : ''
-      );
-      setNotes(editingTransaction.notes ?? '');
+      const initial = {
+        mode: nextMode,
+        title: editingTransaction.title,
+        amountInput: formatCentsToInput(editingTransaction.amountCents),
+        category: editingTransaction.category,
+        accountId: editingTransaction.accountId,
+        targetAccountId:
+          editingTransaction.targetAccountId ??
+          accounts[1]?.id ??
+          accounts[0]?.id ??
+          '',
+        cardId: editingTransaction.cardId ?? cards[0]?.id ?? '',
+        date: editingTransaction.date,
+        status: editingTransaction.status,
+        isRecurring: Boolean(editingTransaction.isRecurring),
+        installmentCurrent: String(editingTransaction.installmentCurrent ?? 1),
+        installmentTotal: editingTransaction.installmentTotal
+          ? String(editingTransaction.installmentTotal)
+          : '',
+        notes: editingTransaction.notes ?? '',
+      };
+      setMode(initial.mode);
+      setTitle(initial.title);
+      setAmountInput(initial.amountInput);
+      setCategory(initial.category);
+      setAccountId(initial.accountId);
+      setTargetAccountId(initial.targetAccountId);
+      setCardId(initial.cardId);
+      setDate(initial.date);
+      setStatus(initial.status);
+      setIsRecurring(initial.isRecurring);
+      setInstallmentCurrent(initial.installmentCurrent);
+      setInstallmentTotal(initial.installmentTotal);
+      setNotes(initial.notes);
+      initialSnapshotRef.current = JSON.stringify(Object.values(initial));
       setError('');
       return;
     }
 
-    setMode(defaultMode);
-    setTitle('');
-    setAmountInput('');
-    setCategory(
-      defaultMode === 'income'
-        ? (INCOME_CATEGORIES[0] ?? '')
-        : defaultMode === 'transfer'
-        ? 'Transferência'
-        : (EXPENSE_CATEGORIES[0] ?? '')
-    );
-    setAccountId(accounts[0]?.id ?? '');
-    setTargetAccountId(accounts[1]?.id ?? accounts[0]?.id ?? '');
-    setCardId(cards[0]?.id ?? '');
-    setDate(getTodayISO());
-    setStatus(defaultMode === 'card' ? 'pending' : 'paid');
-    setIsRecurring(false);
-    setInstallmentCurrent('1');
-    setInstallmentTotal('');
-    setNotes('');
+    const initial = {
+      mode: defaultMode,
+      title: '',
+      amountInput: '',
+      category:
+        defaultMode === 'income'
+          ? (INCOME_CATEGORIES[0] ?? '')
+          : defaultMode === 'transfer'
+          ? 'Transferência'
+          : (EXPENSE_CATEGORIES[0] ?? ''),
+      accountId: accounts[0]?.id ?? '',
+      targetAccountId: accounts[1]?.id ?? accounts[0]?.id ?? '',
+      cardId: cards[0]?.id ?? '',
+      date: getTodayISO(),
+      status: (defaultMode === 'card' ? 'pending' : 'paid') as TransactionStatus,
+      isRecurring: false,
+      installmentCurrent: '1',
+      installmentTotal: '',
+      notes: '',
+    };
+    setMode(initial.mode);
+    setTitle(initial.title);
+    setAmountInput(initial.amountInput);
+    setCategory(initial.category);
+    setAccountId(initial.accountId);
+    setTargetAccountId(initial.targetAccountId);
+    setCardId(initial.cardId);
+    setDate(initial.date);
+    setStatus(initial.status);
+    setIsRecurring(initial.isRecurring);
+    setInstallmentCurrent(initial.installmentCurrent);
+    setInstallmentTotal(initial.installmentTotal);
+    setNotes(initial.notes);
+    initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingTransaction, defaultMode, accounts, cards]);
 
@@ -267,7 +330,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </div>
           <IconButton
             type="button"
-            onClick={onClose}
+            onClick={guard.requestClose}
             aria-label="Fechar"
             className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
@@ -584,9 +647,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </div>
 
           <div className="lumen-modal-footer pt-2 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+            <UnsavedIndicator
+              show={dirty}
+              className="col-span-2 sm:col-span-1 sm:mr-auto"
+            />
             <Button variant="secondary" size="md"
               type="button"
-              onClick={onClose}
+              onClick={guard.requestClose}
               className="sm:px-5 text-ink-muted"
             >
               Cancelar
@@ -601,6 +668,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         </form>
       </div>
     </div>
+    <DiscardChangesDialog
+      open={guard.confirmOpen}
+      onContinue={guard.continueEditing}
+      onDiscard={guard.discardAndClose}
+    />
     <CategoryPickerSheet
       open={categorySheetOpen && mode !== 'transfer'}
       categories={categories}

@@ -1,4 +1,9 @@
 import { Button, IconButton } from '../ui/Button';
+import {
+  DiscardChangesDialog,
+  UnsavedIndicator,
+  useDiscardGuard,
+} from '../ui/UnsavedChanges';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   CreditCard as CardIcon,
@@ -80,9 +85,16 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
     setAdjustingAccount((prev) => (adjustSavingRef.current ? prev : null));
   }, []);
   const adjustSavingRef = useRef(false);
+  // Valor digitado e não ajustado: fechar pede confirmação de
+  // descarte (durante o salvamento nem a confirmação abre).
+  const adjustGuard = useDiscardGuard({
+    active: Boolean(adjustingAccount),
+    dirty: targetBalanceInput.trim() !== '' && !adjustSaving,
+    onClose: closeAdjustDialog,
+  });
   const adjustDialogRef = useModalA11y<HTMLDivElement>(
     Boolean(adjustingAccount),
-    closeAdjustDialog
+    adjustGuard.requestClose
   );
 
   const totalAccountsCents = state.accounts.reduce(
@@ -582,7 +594,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Ajustar saldo de ${adjustingAccount.name}`}
-          onClick={closeAdjustDialog}
+          onClick={adjustGuard.requestClose}
         >
           <div
             ref={adjustDialogRef}
@@ -627,11 +639,15 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               <p id="adjust-balance-error" role="alert" className="mt-2 text-xs font-medium text-danger-text">{adjustError}</p>
             )}
             </div>
+            <UnsavedIndicator
+              show={targetBalanceInput.trim() !== ''}
+              className="mt-3"
+            />
             <div className="lumen-modal-footer flex gap-2">
               <Button variant="secondary"
                 type="button"
                 disabled={adjustSaving}
-                onClick={closeAdjustDialog}
+                onClick={adjustGuard.requestClose}
                 className="flex-1 text-ink-secondary"
               >
                 Cancelar
@@ -664,6 +680,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </div>
           </div>
         </div>
+        <DiscardChangesDialog
+          open={adjustGuard.confirmOpen}
+          onContinue={adjustGuard.continueEditing}
+          onDiscard={adjustGuard.discardAndClose}
+        />
         </ModalPortal>
       )}
     </div>

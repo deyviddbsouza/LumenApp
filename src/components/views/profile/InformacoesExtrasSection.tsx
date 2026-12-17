@@ -1,4 +1,5 @@
 import { Button, Chip, IconButton } from '../../ui/Button';
+import { UnsavedIndicator } from '../../ui/UnsavedChanges';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -208,6 +209,9 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
               className="min-h-[44px] rounded-card border border-border bg-card px-4 py-3 text-xs text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-ring-soft"
             />
           </div>
+          <UnsavedIndicator
+            show={newFieldLabel.trim() !== '' || newFieldValue.trim() !== ''}
+          />
           <Button
             type="submit"
             disabled={savingCustomField || !newFieldLabel.trim() || !newFieldValue.trim()}
@@ -278,7 +282,14 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                           className="min-h-[44px] rounded-chip border border-border bg-card px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-ring-soft"
                         />
                       </div>
-                      <div className="flex justify-end gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <UnsavedIndicator
+                          show={
+                            editFieldLabel !== item.label ||
+                            editFieldValue !== item.value
+                          }
+                          className="mr-auto"
+                        />
                         <Button
                           variant="secondary"
                           type="button"

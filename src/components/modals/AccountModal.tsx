@@ -1,4 +1,9 @@
 import { Button, IconButton } from '../ui/Button';
+import {
+  DiscardChangesDialog,
+  UnsavedIndicator,
+  useDiscardGuard,
+} from '../ui/UnsavedChanges';
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from '../useModalA11y';
 import { ModalPortal } from '../ModalPortal';
@@ -31,7 +36,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [yieldLabel, setYieldLabel] = useState('');
   const [error, setError] = useState('');
 
-  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  // Snapshot como abriu: fechar sujo pede confirmação de descarte;
+  // limpo fecha direto e salvar chama onClose direto.
+  const initialSnapshotRef = useRef<string | null>(null);
+  const dirty =
+    open &&
+    initialSnapshotRef.current !== null &&
+    initialSnapshotRef.current !== JSON.stringify([name, institution, kind, initialBalanceInput, yieldLabel]);
+  const guard = useDiscardGuard({ active: open, dirty, onClose });
+  const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
   useEffect(() => {
     if (open) submittedRef.current = false;
@@ -41,24 +54,35 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   useEffect(() => {
     if (!open) {
       initializedForRef.current = null;
+      initialSnapshotRef.current = null;
       return;
     }
     const initKey = editingAccount ? `edit:${editingAccount.id}` : 'new';
     if (initializedForRef.current === initKey) return;
     initializedForRef.current = initKey;
-    if (editingAccount) {
-      setName(editingAccount.name);
-      setInstitution(editingAccount.institution);
-      setKind(editingAccount.kind);
-      setInitialBalanceInput(formatCentsToInput(editingAccount.initialBalanceCents));
-      setYieldLabel(editingAccount.yieldLabel ?? '');
-    } else {
-      setName('');
-      setInstitution('');
-      setKind('checking');
-      setInitialBalanceInput('0,00');
-      setYieldLabel('');
-    }
+    const initial = editingAccount
+      ? {
+          name: editingAccount.name,
+          institution: editingAccount.institution,
+          kind: editingAccount.kind,
+          initialBalanceInput: formatCentsToInput(
+            editingAccount.initialBalanceCents
+          ),
+          yieldLabel: editingAccount.yieldLabel ?? '',
+        }
+      : {
+          name: '',
+          institution: '',
+          kind: 'checking' as AccountKind,
+          initialBalanceInput: '0,00',
+          yieldLabel: '',
+        };
+    setName(initial.name);
+    setInstitution(initial.institution);
+    setKind(initial.kind);
+    setInitialBalanceInput(initial.initialBalanceInput);
+    setYieldLabel(initial.yieldLabel);
+    initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingAccount]);
 
@@ -116,7 +140,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
           <IconButton
             type="button"
-            onClick={onClose}
+            onClick={guard.requestClose}
             aria-label="Fechar"
             className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
@@ -238,9 +262,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </div>
 
           <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+            <UnsavedIndicator
+              show={dirty}
+              className="col-span-2 sm:col-span-1 sm:mr-auto"
+            />
             <Button variant="secondary" size="md"
               type="button"
-              onClick={onClose}
+              onClick={guard.requestClose}
               className="text-ink-muted"
             >
               Cancelar
@@ -255,6 +283,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </form>
       </div>
     </div>
+    <DiscardChangesDialog
+      open={guard.confirmOpen}
+      onContinue={guard.continueEditing}
+      onDiscard={guard.discardAndClose}
+    />
     </ModalPortal>
   );
 };

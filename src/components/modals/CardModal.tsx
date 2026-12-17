@@ -1,4 +1,9 @@
 import { Button, IconButton } from '../ui/Button';
+import {
+  DiscardChangesDialog,
+  UnsavedIndicator,
+  useDiscardGuard,
+} from '../ui/UnsavedChanges';
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalA11y } from '../useModalA11y';
 import { ModalPortal } from '../ModalPortal';
@@ -33,7 +38,15 @@ export const CardModal: React.FC<CardModalProps> = ({
   const [dueDay, setDueDay] = useState('17');
   const [error, setError] = useState('');
 
-  const dialogRef = useModalA11y<HTMLDivElement>(open, onClose);
+  // Snapshot como abriu: fechar sujo pede confirmação de descarte;
+  // limpo fecha direto e salvar chama onClose direto.
+  const initialSnapshotRef = useRef<string | null>(null);
+  const dirty =
+    open &&
+    initialSnapshotRef.current !== null &&
+    initialSnapshotRef.current !== JSON.stringify([name, issuer, lastFour, network, limitInput, closingDay, dueDay]);
+  const guard = useDiscardGuard({ active: open, dirty, onClose });
+  const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
   useEffect(() => {
     if (open) submittedRef.current = false;
@@ -43,28 +56,39 @@ export const CardModal: React.FC<CardModalProps> = ({
   useEffect(() => {
     if (!open) {
       initializedForRef.current = null;
+      initialSnapshotRef.current = null;
       return;
     }
     const initKey = editingCard ? `edit:${editingCard.id}` : 'new';
     if (initializedForRef.current === initKey) return;
     initializedForRef.current = initKey;
-    if (editingCard) {
-      setName(editingCard.name);
-      setIssuer(editingCard.issuer);
-      setLastFour(editingCard.lastFour);
-      setNetwork(editingCard.network);
-      setLimitInput(formatCentsToInput(editingCard.limitCents));
-      setClosingDay(String(editingCard.closingDay));
-      setDueDay(String(editingCard.dueDay));
-    } else {
-      setName('');
-      setIssuer('');
-      setLastFour('');
-      setNetwork('Mastercard');
-      setLimitInput('');
-      setClosingDay('10');
-      setDueDay('17');
-    }
+    const initial = editingCard
+      ? {
+          name: editingCard.name,
+          issuer: editingCard.issuer,
+          lastFour: editingCard.lastFour,
+          network: editingCard.network,
+          limitInput: formatCentsToInput(editingCard.limitCents),
+          closingDay: String(editingCard.closingDay),
+          dueDay: String(editingCard.dueDay),
+        }
+      : {
+          name: '',
+          issuer: '',
+          lastFour: '',
+          network: 'Mastercard' as CardNetwork,
+          limitInput: '',
+          closingDay: '10',
+          dueDay: '17',
+        };
+    setName(initial.name);
+    setIssuer(initial.issuer);
+    setLastFour(initial.lastFour);
+    setNetwork(initial.network);
+    setLimitInput(initial.limitInput);
+    setClosingDay(initial.closingDay);
+    setDueDay(initial.dueDay);
+    initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingCard]);
 
@@ -140,7 +164,7 @@ export const CardModal: React.FC<CardModalProps> = ({
           </div>
           <IconButton
             type="button"
-            onClick={onClose}
+            onClick={guard.requestClose}
             aria-label="Fechar"
             className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
@@ -301,9 +325,13 @@ export const CardModal: React.FC<CardModalProps> = ({
           </div>
 
           <div className="lumen-modal-footer pt-4 border-t border-border-subtle grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 [&>*]:min-w-0">
+            <UnsavedIndicator
+              show={dirty}
+              className="col-span-2 sm:col-span-1 sm:mr-auto"
+            />
             <Button variant="secondary" size="md"
               type="button"
-              onClick={onClose}
+              onClick={guard.requestClose}
               className="text-ink-muted"
             >
               Cancelar
@@ -318,6 +346,11 @@ export const CardModal: React.FC<CardModalProps> = ({
         </form>
       </div>
     </div>
+    <DiscardChangesDialog
+      open={guard.confirmOpen}
+      onContinue={guard.continueEditing}
+      onDiscard={guard.discardAndClose}
+    />
     </ModalPortal>
   );
 };

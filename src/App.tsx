@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { DiscardChangesDialog } from './components/ui/UnsavedChanges';
 import type { SectionId, Transaction } from './types/lumen';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -215,6 +216,12 @@ export default function App() {
   } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileImportOpen, setProfileImportOpen] = useState(false);
+  // Digitação não salva no Perfil: trocar de aba desmonta o Perfil e
+  // perderia o digitado, então a navegação pede confirmação antes.
+  const profileDirtyRef = useRef(false);
+  const [pendingProfileLeave, setPendingProfileLeave] = useState<
+    { kind: 'section'; section: SectionId } | { kind: 'logout' } | null
+  >(null);
 
   const data = useData({
     showToast,
@@ -282,6 +289,34 @@ export default function App() {
       setTxCategoryFilter('all');
     },
   });
+
+  const selectSection = useCallback((sec: SectionId) => {
+    setActiveSection(sec);
+    if (sec !== 'transactions') {
+      setTxCategoryFilter('all');
+    }
+  }, []);
+  const requestSelectSection = useCallback(
+    (sec: SectionId) => {
+      if (
+        activeSection === 'profile' &&
+        sec !== 'profile' &&
+        profileDirtyRef.current
+      ) {
+        setPendingProfileLeave({ kind: 'section', section: sec });
+        return;
+      }
+      selectSection(sec);
+    },
+    [activeSection, selectSection]
+  );
+  const requestLogout = useCallback(() => {
+    if (activeSection === 'profile' && profileDirtyRef.current) {
+      setPendingProfileLeave({ kind: 'logout' });
+      return;
+    }
+    handleLogout();
+  }, [activeSection, handleLogout]);
 
   // Tema + lembretes sincronizados na conta (localStorage é só
   // cache anti-flash/offline) — ver hooks/usePreferences.
@@ -449,13 +484,8 @@ export default function App() {
       <Sidebar
         user={user}
         activeSection={activeSection}
-        onSelectSection={(sec) => {
-          setActiveSection(sec);
-          if (sec !== 'transactions') {
-            setTxCategoryFilter('all');
-          }
-        }}
-        onLogout={handleLogout}
+        onSelectSection={requestSelectSection}
+        onLogout={requestLogout}
         onClearAllData={handleClearAllData}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -665,6 +695,9 @@ export default function App() {
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}
                   onNavigate={setActiveSection}
+                  onDirtyChange={(dirty) => {
+                    profileDirtyRef.current = dirty;
+                  }}
                   onOpenImport={() => setProfileImportOpen(true)}
                   onSaveCategory={handleSaveCategory}
                   onDeleteCategory={confirmDeleteCategory}
@@ -786,11 +819,18 @@ export default function App() {
       <MobileBottomNav
         activeSection={activeSection}
         onNewTransaction={() => openCreateTransaction('expense')}
-        onSelectSection={(sec) => {
-          setActiveSection(sec);
-          if (sec !== 'transactions') {
-            setTxCategoryFilter('all');
-          }
+        onSelectSection={requestSelectSection}
+      />
+
+      <DiscardChangesDialog
+        open={pendingProfileLeave !== null}
+        onContinue={() => setPendingProfileLeave(null)}
+        onDiscard={() => {
+          const pending = pendingProfileLeave;
+          setPendingProfileLeave(null);
+          profileDirtyRef.current = false;
+          if (pending?.kind === 'section') selectSection(pending.section);
+          if (pending?.kind === 'logout') handleLogout();
         }}
       />
 

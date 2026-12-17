@@ -11,6 +11,11 @@ export interface ProfileViewProps {
   onClearFinancialData: () => Promise<boolean>;
   onLogout: () => void;
   onNavigate?: (section: SectionId) => void;
+  /**
+   * Avisa o App se há digitação não salva no Perfil, para trocar de
+   * aba (que desmonta o Perfil) pedir confirmação antes de perder.
+   */
+  onDirtyChange?: (dirty: boolean) => void;
   /** Abre o modal de importação de extrato sem sair do Perfil. */
   onOpenImport?: () => void;
   onSaveCategory: (

@@ -1,4 +1,5 @@
 import { Button, IconButton } from '../../ui/Button';
+import { UnsavedIndicator } from '../../ui/UnsavedChanges';
 import React from 'react';
 import {
   Pencil,
@@ -43,6 +44,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
     openNewCategory,
     openEditCategory,
     handleSaveCategory,
+    dirtySections,
   } = form;
   return (
     <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-5">
@@ -165,7 +167,8 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
               {categoryError}
             </p>
           )}
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <UnsavedIndicator show={dirtySections.categorias} />
             <Button variant="dark" size="md"
               type="submit"
               disabled={savingCategory}

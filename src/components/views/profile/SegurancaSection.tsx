@@ -1,4 +1,5 @@
 import { Button } from '../../ui/Button';
+import { UnsavedIndicator } from '../../ui/UnsavedChanges';
 import {
   CapsLockWarning,
   joinDescribedBy,
@@ -183,7 +184,11 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
           </p>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <UnsavedIndicator
+            show={currentPassword !== '' || newPassword !== ''}
+            className="mr-auto"
+          />
           <Button
             type="submit"
             disabled={savingPassword}
