@@ -176,6 +176,21 @@ export function useProfileForm(props: ProfileViewProps) {
   const deletePasswordRef = useRef<HTMLInputElement>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
+  // Exportar dados (JSON completo estilo LGPD, dentro do Perfil)
+  const [exportingData, setExportingData] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  // Sair de todos os aparelhos: confirmação com senha atual (o
+  // servidor revoga todas as sessões, inclusive a deste aparelho).
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+  const [logoutAllPassword, setLogoutAllPassword] = useState('');
+  const [logoutAllError, setLogoutAllError] = useState<string | null>(null);
+  const logoutAllPasswordRef = useRef<HTMLInputElement>(null);
+  const [loggingOutAll, setLoggingOutAll] = useState(false);
+
   const syncedUserIdRef = useRef(user.id);
   useEffect(() => {
     // Só ressincroniza ao trocar de usuário: updates externos (ex.: cor do
@@ -568,6 +583,73 @@ export function useProfileForm(props: ProfileViewProps) {
     }
   };
 
+  const handleExportData = async () => {
+    if (exportingData) return;
+    setExportingData(true);
+    setExportFeedback(null);
+    try {
+      const { blob, filename } = await lumenApi.exportData();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      // Revoga depois do clique para o navegador concluir o download.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportFeedback({
+        type: 'ok',
+        text: `Arquivo ${filename} gerado. Guarde-o em local seguro: ele contém todos os seus dados.`,
+      });
+    } catch (err) {
+      setExportFeedback({
+        type: 'err',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível exportar seus dados. Tente de novo.',
+      });
+    } finally {
+      setExportingData(false);
+    }
+  };
+
+  const handleLogoutAll = async () => {
+    if (loggingOutAll) return;
+    if (!logoutAllPassword) {
+      setLogoutAllError(
+        'Informe sua senha atual para sair de todos os aparelhos.'
+      );
+      logoutAllPasswordRef.current?.focus();
+      return;
+    }
+    setLoggingOutAll(true);
+    setLogoutAllError(null);
+    try {
+      await lumenApi.logoutAll(logoutAllPassword);
+      setLogoutAllPassword('');
+      // Todas as sessões foram revogadas, inclusive esta: volta pro
+      // login (onLogout também limpa o estado local).
+      onLogout();
+    } catch (err) {
+      setLoggingOutAll(false);
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível sair de todos os aparelhos. Tente de novo.';
+      if (/senha atual/i.test(message)) {
+        setLogoutAllError(
+          'Senha atual incorreta. Confira e tente de novo — você continua conectado.'
+        );
+        logoutAllPasswordRef.current?.focus();
+        logoutAllPasswordRef.current?.select();
+      } else {
+        setLogoutAllError(message);
+      }
+    }
+  };
+
   return {
     openSection,
     sectionContentRef,
@@ -670,6 +752,18 @@ export function useProfileForm(props: ProfileViewProps) {
     handleDeleteCustomField,
     handleChangePassword,
     handleDeleteAccount,
+    exportingData,
+    exportFeedback,
+    handleExportData,
+    confirmLogoutAll,
+    setConfirmLogoutAll,
+    logoutAllPassword,
+    setLogoutAllPassword,
+    logoutAllError,
+    setLogoutAllError,
+    logoutAllPasswordRef,
+    loggingOutAll,
+    handleLogoutAll,
   };
 }
 

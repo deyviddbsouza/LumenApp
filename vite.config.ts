@@ -41,7 +41,15 @@ const preloadLatinFonts = {
 };
 
 export default defineConfig(() => {
+  // Versão do rodapé do Perfil: lida do package.json no build e
+  // injetada como constante (src/utils/appVersion.ts).
+  const pkg = JSON.parse(
+    fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')
+  ) as { version?: string };
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version ?? 'dev'),
+    },
     plugins: [
       preloadLatinFonts,
       react(),

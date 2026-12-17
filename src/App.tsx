@@ -117,6 +117,14 @@ const ProfileView = lazy(() =>
     default: m.ProfileView,
   }))
 );
+// Importação aberta a partir do Perfil (o item do menu não pode ser
+// só um atalho para Transações): mesmo modal lazy da tela de
+// Transações, montado aqui para abrir de onde estiver.
+const StatementImportModal = lazy(() =>
+  import('./components/StatementImportModal').then((m) => ({
+    default: m.StatementImportModal,
+  }))
+);
 
 /** Fallback off-white (restaurando sessão / carregando a tela de login). */
 const authLoadingFallback = (
@@ -224,6 +232,7 @@ export default function App() {
   } | null>(null);
   // Lembretes: liga/desliga por tipo, salvo por usuário neste aparelho.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileImportOpen, setProfileImportOpen] = useState(false);
 
   const data = useData({
     showToast,
@@ -698,6 +707,7 @@ export default function App() {
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}
                   onNavigate={setActiveSection}
+                  onOpenImport={() => setProfileImportOpen(true)}
                   onSaveCategory={handleSaveCategory}
                   onDeleteCategory={confirmDeleteCategory}
                   reminderPrefs={reminderPrefs}
@@ -792,6 +802,28 @@ export default function App() {
       />
       </Suspense>
       </ErrorBoundary>
+
+      {profileImportOpen && (
+        <ErrorBoundary
+          variant="modal"
+          label="importação de extrato"
+          title="Algo deu errado na importação"
+          secondaryLabel="Fechar"
+          onSecondaryAction={() => setProfileImportOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <StatementImportModal
+              accounts={state.accounts}
+              cards={state.cards}
+              customCategories={state.categories}
+              existingTransactions={state.transactions}
+              onClose={() => setProfileImportOpen(false)}
+              onImport={handleImportTransactions}
+              onAdjustAccountBalance={handleAdjustAccountBalance}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
       <MobileBottomNav
         activeSection={activeSection}

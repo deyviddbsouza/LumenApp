@@ -211,6 +211,68 @@ export const lumenApi = {
     });
   },
 
+  /**
+   * Sair de todos os aparelhos (inclusive este): o servidor revoga
+   * todas as sessões e limpa o cookie. Exige a senha atual.
+   */
+  async logoutAll(currentPassword: string): Promise<void> {
+    await apiRequest('/api/auth/logout-all', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword }),
+    });
+  },
+
+  /**
+   * Baixa o JSON completo da conta (estilo LGPD) de
+   * GET /api/data/export. Não usa apiRequest porque a resposta é um
+   * arquivo (blob + Content-Disposition), não JSON de tela.
+   */
+  async exportData(): Promise<{ blob: Blob; filename: string }> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60_000);
+    let res: Response;
+    try {
+      res = await fetch('/api/data/export', {
+        headers: { 'X-Lumen-Client': '1' },
+        credentials: 'same-origin',
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new ApiError(
+          'A exportação demorou demais. Verifique sua conexão e tente de novo.',
+          0
+        );
+      }
+      throw new ApiError(
+        'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
+        0
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    if (!res.ok) {
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+      }
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: unknown;
+      };
+      throw new ApiError(
+        typeof body.error === 'string'
+          ? body.error
+          : 'Não foi possível exportar seus dados. Tente de novo.',
+        res.status
+      );
+    }
+    const disposition = res.headers.get('Content-Disposition') ?? '';
+    const match = /filename="?([^";]+)"?/.exec(disposition);
+    return {
+      blob: await res.blob(),
+      filename: match?.[1] ?? 'lumen-dados.json',
+    };
+  },
+
   async loadData(): Promise<LumenState> {
     const data = await apiRequest<LumenState>('/api/data');
     // Servidor anterior às categorias personalizadas não manda o campo.

@@ -56,6 +56,31 @@ const api = {
     };
     if (!res.ok) throw new Error(body.error ?? 'Erro ao limpar dados.');
   }),
+  // Idem para exportar dados e sair de todos os aparelhos
+  // (profileDataSecurity.test.tsx).
+  exportData: mock(async () => {
+    const res = await fetch('/api/data/export', {
+      headers: { 'X-Lumen-Client': '1' },
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(body.error ?? 'Erro ao exportar dados.');
+    }
+    const disposition = res.headers.get('Content-Disposition') ?? '';
+    const match = /filename="?([^";]+)"?/.exec(disposition);
+    return { blob: await res.blob(), filename: match?.[1] ?? 'lumen-dados.json' };
+  }),
+  logoutAll: mock(async (currentPassword: string) => {
+    const res = await fetch('/api/auth/logout-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao sair de todos os aparelhos.');
+  }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async () => {}),
   restoreTransaction: mock(async (id: string) =>

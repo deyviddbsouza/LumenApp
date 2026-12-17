@@ -11,6 +11,8 @@ export interface ProfileViewProps {
   onClearFinancialData: () => Promise<boolean>;
   onLogout: () => void;
   onNavigate?: (section: SectionId) => void;
+  /** Abre o modal de importação de extrato sem sair do Perfil. */
+  onOpenImport?: () => void;
   onSaveCategory: (
     input: Omit<CustomCategory, 'id' | 'createdAt'>,
     existingId?: string
@@ -29,4 +31,6 @@ export type ProfileSection =
   | 'controle'
   | 'categorias'
   | 'lembretes'
-  | 'tema';
+  | 'tema'
+  | 'exportar'
+  | 'sobre';

@@ -1,5 +1,5 @@
-import { IconButton } from '../ui/Button';
-import React from 'react';
+import { Button, IconButton } from '../ui/Button';
+import React, { useState } from 'react';
 import {
   Bell,
   Briefcase,
@@ -33,6 +33,9 @@ import { CategoriasSection } from './profile/CategoriasSection';
 import { LembretesSection } from './profile/LembretesSection';
 import { TemaSection } from './profile/TemaSection';
 import { ControleContaSection } from './profile/ControleContaSection';
+import { DadosExportSection } from './profile/DadosExportSection';
+import { SobreSection, type SobreDoc } from './profile/SobreSection';
+import { APP_VERSION } from '../../utils/appVersion';
 
 // Cores selecionáveis vivem em utils/avatarColors (fonte única com o
 // servidor, que valida contra a mesma lista permitida).
@@ -49,12 +52,14 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
     onClearFinancialData,
     onLogout,
     onNavigate,
+    onOpenImport,
     onDeleteCategory,
     reminderPrefs,
     onReminderPrefsChange,
     themePreference,
     onThemePreferenceChange,
   } = props;
+  const [sobreDoc, setSobreDoc] = useState<SobreDoc>('privacidade');
   const form = useProfileForm(props);
   const {
     openSection,
@@ -343,12 +348,15 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 () => openProfileSection('categorias'),
                 openSection === 'categorias'
               )}
-              {onNavigate &&
+              {(onOpenImport || onNavigate) &&
                 menuItem(
                   <FileUp className="h-5 w-5" aria-hidden="true" />,
                   'Importar extrato',
-                  'OFX ou CSV do banco, em Transações',
-                  () => onNavigate('transactions')
+                  'OFX, CSV ou PDF do banco',
+                  () =>
+                    onOpenImport
+                      ? onOpenImport()
+                      : onNavigate?.('transactions')
                 )}
             </>
           )}
@@ -356,13 +364,13 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
           {menuGroup(
             'Dados',
             <>
-              {onNavigate &&
-                menuItem(
-                  <Download className="h-5 w-5" aria-hidden="true" />,
-                  'Exportar dados',
-                  'CSV em Transações',
-                  () => onNavigate('transactions')
-                )}
+              {menuItem(
+                <Download className="h-5 w-5" aria-hidden="true" />,
+                'Exportar dados',
+                'Baixe um JSON com tudo da sua conta',
+                () => openProfileSection('exportar'),
+                openSection === 'exportar'
+              )}
               {menuItem(
                 <Trash2 className="h-5 w-5" aria-hidden="true" />,
                 'Limpar meus dados',
@@ -429,6 +437,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
               onThemePreferenceChange={onThemePreferenceChange}
             />
           )}
+          {openSection === 'exportar' && (
+            <DadosExportSection form={form} state={state} />
+          )}
+          {openSection === 'sobre' && <SobreSection doc={sobreDoc} />}
           {openSection === 'controle' && (
             <ControleContaSection
               form={form}
@@ -437,6 +449,41 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
           )}
         </div>
       </div>
+
+      {/* Rodapé padrão de "Mais": versão (do package.json, via build)
+          e Privacidade/Termos/Suporte abrindo aqui mesmo. */}
+      <footer className="pt-2 pb-1 text-center space-y-2">
+        <nav
+          aria-label="Sobre o Lumen"
+          className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1"
+        >
+          {(
+            [
+              ['privacidade', 'Privacidade'],
+              ['termos', 'Termos'],
+              ['suporte', 'Suporte'],
+            ] as Array<[SobreDoc, string]>
+          ).map(([doc, label]) => (
+            <Button
+              key={doc}
+              type="button"
+              variant="ghost"
+              aria-expanded={openSection === 'sobre' && sobreDoc === doc}
+              onClick={() => {
+                setSobreDoc(doc);
+                if (openSection !== 'sobre') openProfileSection('sobre');
+              }}
+              className="text-ink-muted hover:text-ink"
+            >
+              {label}
+            </Button>
+          ))}
+        </nav>
+        <p className="text-xs text-ink-faint">
+          Lumen · versão{' '}
+          <span className="font-numbers">{APP_VERSION}</span>
+        </p>
+      </footer>
     </div>
   );
 };

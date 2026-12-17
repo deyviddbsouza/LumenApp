@@ -3,6 +3,8 @@ import React from 'react';
 import {
   Check,
   KeyRound,
+  LogOut,
+  MonitorSmartphone,
 } from 'lucide-react';
 import type { ProfileForm } from './useProfileForm';
 
@@ -24,6 +26,15 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
     newPasswordValidation,
     newPasswordChecks,
     handleChangePassword,
+    confirmLogoutAll,
+    setConfirmLogoutAll,
+    logoutAllPassword,
+    setLogoutAllPassword,
+    logoutAllError,
+    setLogoutAllError,
+    logoutAllPasswordRef,
+    loggingOutAll,
+    handleLogoutAll,
   } = form;
   return (
     <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
@@ -137,6 +148,114 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
           </Button>
         </div>
       </form>
+
+      {/* Sessões: derruba todos os aparelhos de uma vez (inclusive
+          este), com reautenticação pela senha atual. */}
+      <div className="pt-4 border-t border-border-subtle space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="h-8 w-8 rounded-chip bg-ink-overlay-10 text-ink flex items-center justify-center shrink-0">
+            <MonitorSmartphone className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div>
+            <h4 className="font-display text-sm font-bold text-ink">
+              Sessões ativas
+            </h4>
+            <p className="text-xs text-ink-muted">
+              Encerre o acesso em todos os aparelhos conectados
+            </p>
+          </div>
+        </div>
+
+        {!confirmLogoutAll ? (
+          <Button
+            type="button"
+            variant="dangerOutline"
+            onClick={() => setConfirmLogoutAll(true)}
+            className="w-full sm:w-auto"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Sair de todos os aparelhos
+          </Button>
+        ) : (
+          <div className="rounded-control border border-danger-border bg-danger-tint p-3.5 space-y-3">
+            <p className="text-xs leading-relaxed text-danger-text-strong font-medium">
+              Isso encerra sua sessão em <strong>todos</strong> os
+              aparelhos, <strong>inclusive neste</strong>. Você vai
+              precisar entrar de novo com e-mail e senha. Informe sua
+              senha atual para confirmar:
+            </p>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="logout-all-password"
+                className="flex items-center gap-1.5 text-xs font-semibold text-danger-text-strong"
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Senha atual
+              </label>
+              <input
+                ref={logoutAllPasswordRef}
+                id="logout-all-password"
+                type="password"
+                autoComplete="current-password"
+                value={logoutAllPassword}
+                onChange={(e) => {
+                  setLogoutAllPassword(e.target.value);
+                  if (logoutAllError) setLogoutAllError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleLogoutAll();
+                  }
+                }}
+                placeholder="Sua senha atual"
+                aria-invalid={logoutAllError ? true : undefined}
+                aria-describedby={
+                  logoutAllError ? 'logout-all-password-error' : undefined
+                }
+                className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
+                  logoutAllError
+                    ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
+                    : 'border-danger-border-strong focus:ring-danger-bright/20 focus:border-danger-bright'
+                }`}
+              />
+              {logoutAllError && (
+                <p
+                  id="logout-all-password-error"
+                  role="alert"
+                  className="text-xs font-medium text-danger-text"
+                >
+                  {logoutAllError}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="danger"
+                disabled={loggingOutAll}
+                onClick={() => void handleLogoutAll()}
+              >
+                {loggingOutAll
+                  ? 'Encerrando sessões...'
+                  : 'Sair de todos os aparelhos'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={loggingOutAll}
+                onClick={() => {
+                  setConfirmLogoutAll(false);
+                  setLogoutAllPassword('');
+                  setLogoutAllError(null);
+                }}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 };

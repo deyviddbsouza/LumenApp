@@ -751,6 +751,35 @@ app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, re
   }
 });
 
+/*
+ * "Sair de todos os aparelhos": bump de session_version revoga
+ * TODAS as sessões — inclusive a deste aparelho, como o rótulo
+ * promete — e o cookie atual é limpo. Exige a senha atual
+ * (400 sem senha, 403 errada sem deslogar), igual às outras ações
+ * sensíveis: quem pegou o aparelho desbloqueado não derruba as
+ * sessões do dono sem saber a senha.
+ */
+app.post('/api/auth/logout-all', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (
+      !(await requireCurrentPassword(
+        req,
+        res,
+        'Informe a senha atual para sair de todos os aparelhos.'
+      ))
+    ) {
+      return;
+    }
+    await lumenDb.bumpSessionVersion(req.userId!);
+    await lumenDb.clearUserSupabaseSession(req.userId!);
+    clearSessionCookie(req, res);
+    res.json({ ok: true });
+  } catch (err) {
+    logError('Logout all error:', err);
+    res.status(500).json({ error: 'Erro ao sair de todos os aparelhos.' });
+  }
+});
+
 app.delete('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     // Excluir a conta exige reautenticação: digitar EXCLUIR num

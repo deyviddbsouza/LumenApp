@@ -28,6 +28,51 @@ app.get('/api/data', requireAuth, async (req: AuthenticatedRequest, res: Respons
   }
 });
 
+/*
+ * Exportação completa estilo LGPD: tudo que a conta guarda, num JSON
+ * só, para baixar dentro do Perfil. Perfil vem de findUserById (sem
+ * password_hash) e os dados financeiros de getUserData (isolado por
+ * userId; cartões só com os últimos 4 dígitos, como a UI mostra;
+ * lançamentos com soft delete não entram — já foram excluídos).
+ */
+app.get('/api/data/export', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const [profile, data] = await Promise.all([
+      lumenDb.findUserById(req.userId!),
+      lumenDb.getUserData(req.userId!),
+    ]);
+    if (!profile) {
+      res.status(404).json({ error: 'Usuário não encontrado.' });
+      return;
+    }
+    const exportedAt = new Date().toISOString();
+    const payload = {
+      app: 'Lumen',
+      formatVersion: 1,
+      exportedAt,
+      profile,
+      accounts: data.accounts,
+      cards: data.cards,
+      transactions: data.transactions,
+      budgets: data.budgets,
+      goals: data.goals,
+      subscriptions: data.subscriptions,
+      categories: data.categories,
+    };
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="lumen-dados-${exportedAt.slice(0, 10)}.json"`
+    );
+    // Dado pessoal completo: nunca cachear em proxy/navegador.
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(JSON.stringify(payload, null, 2));
+  } catch (err) {
+    logError('Export data error:', err);
+    res.status(500).json({ error: 'Erro ao exportar seus dados.' });
+  }
+});
+
 app.post('/api/data/clear', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     // Igualmente destrutivo que excluir a conta (apaga todos os dados
