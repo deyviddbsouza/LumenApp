@@ -20,10 +20,12 @@ import {
   resolvePasswordResetRedirectUrl,
 } from '../../src/utils/passwordRecovery.ts';
 import { resolveEmailConfirmationRedirectUrl } from '../../src/utils/emailConfirmation.ts';
+import { validateProfilePatchFields } from '../../src/utils/profileValidation.ts';
 import { logError, logNotice } from '../logError.ts';
 import {
   asyncHandler,
   clearSessionCookie,
+  getTodayISO,
   isAuthRateLimited,
   isNonEmptyString,
   isNonNegativeCents,
@@ -670,32 +672,26 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
       res.status(400).json({ error: 'Renda mensal inválida.' });
       return;
     }
-    if (
-      b.customFields !== undefined &&
-      !Array.isArray(b.customFields)
-    ) {
-      res.status(400).json({ error: 'Campos personalizados inválidos.' });
+    // Campos livres (cor do avatar, telefone, cidade, ocupação,
+    // nascimento, bio, campos personalizados): formato e tamanho
+    // validados antes de gravar — inválido é 400 sem tocar no perfil.
+    // A cor do avatar só aceita a lista permitida da UI.
+    const patchCheck = validateProfilePatchFields(b, getTodayISO());
+    if (!patchCheck.valid) {
+      res.status(400).json({ error: patchCheck.error });
       return;
     }
 
     const updated = await lumenDb.updateUserProfile(req.userId!, {
       name: normalizedName,
       email: normalizedEmail,
-      avatarColor: typeof b.avatarColor === 'string' ? b.avatarColor : undefined,
-      phone: b.phone === null ? null : typeof b.phone === 'string' ? b.phone : undefined,
-      city: b.city === null ? null : typeof b.city === 'string' ? b.city : undefined,
-      occupation:
-        b.occupation === null ? null : typeof b.occupation === 'string' ? b.occupation : undefined,
-      birthDate:
-        b.birthDate === null ? null : typeof b.birthDate === 'string' ? b.birthDate : undefined,
+      ...patchCheck.fields,
       monthlyIncomeCents:
         b.monthlyIncomeCents === null
           ? null
           : typeof b.monthlyIncomeCents === 'number'
           ? b.monthlyIncomeCents
           : undefined,
-      bio: b.bio === null ? null : typeof b.bio === 'string' ? b.bio : undefined,
-      customFields: Array.isArray(b.customFields) ? b.customFields : undefined,
     });
 
     if (!updated) {

@@ -3,6 +3,7 @@ import { createSupabaseAnonClient } from '../supabaseConfig.ts';
 import { type UserProfile, type StoredUserRecord, type LocalDatabaseFile, LOCAL_DB_PATH, UUID_REGEX, toUserMetadataPayload, createEmptyUserData, parseCustomFields } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 import { supabaseSessionStore } from '../supabaseSessionStore.ts';
+import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
 
 /** Sync: identidade local↔Auth (rekey, perfil Auth, leitura do store local). */
 export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
@@ -41,7 +42,7 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
                 r.name,
                 r.email,
                 r.password_hash,
-                r.avatar_color ?? '#0F172A',
+                sanitizeAvatarColor(r.avatar_color),
                 r.phone ?? null,
                 r.city ?? null,
                 r.occupation ?? null,

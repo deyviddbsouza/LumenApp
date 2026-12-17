@@ -1,4 +1,8 @@
 import { type UserProfile, type UserProfilePatch, DbHttpError, throwIfRestError, mapRowToProfile, toPublicProfile, parseCustomFields } from './shared.ts';
+import {
+  normalizeAvatarColor,
+  sanitizeAvatarColor,
+} from '../../src/utils/avatarColors.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Usuários: perfil e exclusão da conta. */
@@ -19,10 +23,19 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
         patch.email !== undefined && patch.email.trim()
           ? patch.email.trim().toLowerCase()
           : existing.email;
-      const nextColor =
-        patch.avatarColor !== undefined && patch.avatarColor.trim()
-          ? patch.avatarColor.trim()
-          : existing.avatarColor;
+      // Defesa em profundidade: mesmo chamador interno não grava cor
+      // fora da lista permitida (a rota já rejeita com 400 antes).
+      let nextColor = sanitizeAvatarColor(existing.avatarColor);
+      if (patch.avatarColor !== undefined) {
+        const normalizedColor = normalizeAvatarColor(patch.avatarColor);
+        if (!normalizedColor) {
+          throw new DbHttpError(
+            400,
+            'Cor do perfil inválida. Escolha uma das cores disponíveis.'
+          );
+        }
+        nextColor = normalizedColor;
+      }
       const nextPhone =
         patch.phone === undefined
           ? existing.phone ?? null

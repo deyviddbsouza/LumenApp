@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import path from 'path';
 import { logError } from '../logError.ts';
 import type { Account, Budget, CreditCard, CustomCategory, Goal, ProfileCustomField, Subscription, Transaction } from '../../src/types/lumen.ts';
+import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
+import { PROFILE_FIELD_LIMITS } from '../../src/utils/profileValidation.ts';
 
 export interface UserProfile {
   id: string;
@@ -123,8 +125,6 @@ export const LOCAL_DB_PATH = process.env.VERCEL
   ? '/tmp/.lumen_server_data.json'
   : path.resolve(process.cwd(), '.lumen_server_data.json');
 
-export const AVATAR_COLORS = ['#0F172A', '#334155', '#B45309', '#0F766E', '#1D4ED8', '#7C3AED'];
-
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -141,17 +141,26 @@ export function parseCustomFields(raw: unknown): ProfileCustomField[] {
         })()
       : raw;
   if (!Array.isArray(arr)) return [];
+  // Tetos também na leitura/sync: metadado ou linha legada com lixo
+  // gigante não volta pra UI nem é regravado sem limite. A rota de
+  // perfil rejeita o excesso com 400 antes de chegar aqui.
   return arr
     .filter(
       (item): item is ProfileCustomField =>
         Boolean(item && typeof item.label === 'string' && typeof item.value === 'string')
     )
     .map((item) => ({
-      id: typeof item.id === 'string' && item.id ? item.id : `pf_${crypto.randomUUID()}`,
-      label: item.label.trim(),
-      value: item.value.trim(),
+      id:
+        typeof item.id === 'string' &&
+        item.id &&
+        item.id.length <= PROFILE_FIELD_LIMITS.customFieldId
+          ? item.id
+          : `pf_${crypto.randomUUID()}`,
+      label: item.label.trim().slice(0, PROFILE_FIELD_LIMITS.customFieldLabel),
+      value: item.value.trim().slice(0, PROFILE_FIELD_LIMITS.customFieldValue),
     }))
-    .filter((item) => item.label.length > 0 && item.value.length > 0);
+    .filter((item) => item.label.length > 0 && item.value.length > 0)
+    .slice(0, PROFILE_FIELD_LIMITS.customFields);
 }
 
 export function mapRowToProfile(r: Record<string, unknown>): UserProfile {
@@ -159,7 +168,8 @@ export function mapRowToProfile(r: Record<string, unknown>): UserProfile {
     id: String(r.id),
     name: String(r.name),
     email: String(r.email),
-    avatarColor: String(r.avatar_color ?? '#0F172A'),
+    // Cor gravada fora da lista permitida (legado) não chega à UI.
+    avatarColor: sanitizeAvatarColor(r.avatar_color),
     phone: r.phone ? String(r.phone) : undefined,
     city: r.city ? String(r.city) : undefined,
     occupation: r.occupation ? String(r.occupation) : undefined,
@@ -182,7 +192,7 @@ export function toPublicProfile(u: StoredUserRecord): UserProfile {
     id: u.id,
     name: u.name,
     email: u.email,
-    avatarColor: u.avatarColor || '#0F172A',
+    avatarColor: sanitizeAvatarColor(u.avatarColor),
     phone: u.phone,
     city: u.city,
     occupation: u.occupation,
@@ -198,7 +208,7 @@ export function toPublicProfile(u: StoredUserRecord): UserProfile {
 export function toUserMetadataPayload(profile: Partial<UserProfile>) {
   return {
     name: profile.name,
-    avatar_color: profile.avatarColor ?? '#0F172A',
+    avatar_color: sanitizeAvatarColor(profile.avatarColor),
     phone: profile.phone ?? null,
     city: profile.city ?? null,
     occupation: profile.occupation ?? null,

@@ -409,4 +409,88 @@ describe('versão de sessão em rota de dados', () => {
     expect(meAfterDelete.status).toBe(401);
   });
 
+  test('avatarColor fora da lista e campo livre gigante são 400 sem gravar', async () => {
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const register = await raw('POST', '/api/auth/register', CSRF, {
+      name: 'Usuária Cor Perfil',
+      email: `avatar-color-${stamp}@example.com`,
+      password,
+    });
+    expect(register.status).toBe(201);
+    const cookie = sessionCookie(register);
+    const auth = { Cookie: cookie.header, ...CSRF };
+    const initialColor = (register.json.user as { avatarColor?: string })
+      .avatarColor;
+    expect(initialColor).toBeTruthy();
+
+    // Lixo, hex fora da lista e tipo errado: 400 claro, cor intacta.
+    for (const avatarColor of ['red', '#F59E0B', 'url(x)', '', 42, null]) {
+      const rejected = await raw('PATCH', '/api/auth/profile', auth, {
+        avatarColor,
+      });
+      expect(rejected.status).toBe(400);
+      expect(String(rejected.json.error)).toContain('Cor do perfil inválida');
+    }
+    const meAfterJunk = await raw('GET', '/api/auth/me', {
+      Cookie: cookie.header,
+    });
+    expect(
+      (meAfterJunk.json.user as { avatarColor?: string }).avatarColor
+    ).toBe(initialColor);
+
+    // Cor da UI em minúsculas salva normalizada; cor de cadastro também.
+    const uiColor = await raw('PATCH', '/api/auth/profile', auth, {
+      avatarColor: '#d97706',
+    });
+    expect(uiColor.status).toBe(200);
+    expect(
+      (uiColor.json.user as { avatarColor?: string }).avatarColor
+    ).toBe('#D97706');
+    const assignmentColor = await raw('PATCH', '/api/auth/profile', auth, {
+      avatarColor: '#1D4ED8',
+    });
+    expect(assignmentColor.status).toBe(200);
+
+    // Vizinhos livres: excesso/formato inválido é 400 sem gravar.
+    for (const body of [
+      { bio: 'a'.repeat(1001) },
+      { city: 'a'.repeat(81) },
+      { phone: 'ligue pra mim' },
+      { birthDate: '1990-02-30' },
+      {
+        customFields: Array.from({ length: 51 }, (_, i) => ({
+          id: `pf_${i}`,
+          label: 'L',
+          value: 'V',
+        })),
+      },
+    ]) {
+      const rejected = await raw('PATCH', '/api/auth/profile', auth, body);
+      expect(rejected.status).toBe(400);
+    }
+
+    // Payload típico da UI continua salvando.
+    const saved = await raw('PATCH', '/api/auth/profile', auth, {
+      phone: '(11) 99999-9999',
+      city: 'São Paulo, SP',
+      occupation: 'Engenheira',
+      birthDate: '1990-05-20',
+      bio: 'Reserva de emergência',
+      customFields: [{ id: 'pf_1', label: 'Chave PIX', value: 'a@b.com' }],
+    });
+    expect(saved.status).toBe(200);
+    const savedUser = saved.json.user as {
+      city?: string;
+      customFields?: unknown[];
+    };
+    expect(savedUser.city).toBe('São Paulo, SP');
+    expect(savedUser.customFields).toHaveLength(1);
+
+    // Limpeza.
+    const deleted = await raw('DELETE', '/api/auth/profile', auth, {
+      currentPassword: password,
+    });
+    expect(deleted.status).toBe(200);
+  });
+
 });

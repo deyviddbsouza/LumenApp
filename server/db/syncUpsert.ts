@@ -1,5 +1,6 @@
 import { toPublicProfile, createEmptyUserData } from './shared.ts';
 import type { DbConstructor } from './base.ts';
+import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
 
 /** Sync: upsert em massa dos registros locais no Supabase. */
 export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
@@ -44,7 +45,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                 u.name,
                 u.email.toLowerCase(),
                 u.passwordHash,
-                u.avatarColor || '#0F172A',
+                sanitizeAvatarColor(u.avatarColor),
                 u.phone ?? null,
                 u.city ?? null,
                 u.occupation ?? null,

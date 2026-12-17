@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { type UserProfile, type UserFinancialData, throwIfRestError } from './shared.ts';
 import type { DbConstructor } from './base.ts';
+import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
 
 /** Sync: envio dos dados de um usuário via cliente REST/RLS. */
 export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
@@ -19,7 +20,7 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
         name: user.name,
         email: user.email.toLowerCase(),
         ...(passwordHash ? { password_hash: passwordHash } : {}),
-        avatar_color: user.avatarColor || '#0F172A',
+        avatar_color: sanitizeAvatarColor(user.avatarColor),
         phone: user.phone ?? null,
         city: user.city ?? null,
         occupation: user.occupation ?? null,

@@ -1,6 +1,12 @@
 import crypto from 'crypto';
 import type { ProfileCustomField } from '../../src/types/lumen.ts';
-import { type UserProfile, type StoredUserRecord, throwIfRestError, AVATAR_COLORS, mapRowToProfile, toPublicProfile, createEmptyUserData, parseCustomFields } from './shared.ts';
+import { type UserProfile, type StoredUserRecord, throwIfRestError, mapRowToProfile, toPublicProfile, createEmptyUserData, parseCustomFields } from './shared.ts';
+import {
+  AVATAR_ASSIGNMENT_COLORS,
+  DEFAULT_AVATAR_COLOR,
+  normalizeAvatarColor,
+} from '../../src/utils/avatarColors.ts';
+import { PROFILE_FIELD_LIMITS } from '../../src/utils/profileValidation.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Usuários: busca e criação (autenticação). */
@@ -200,10 +206,29 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
     }): Promise<UserProfile> {
       const id = input.id ?? `usr_${crypto.randomUUID()}`;
       const normalizedEmail = input.email.trim().toLowerCase();
+      // Metadados do Supabase Auth são editáveis pelo próprio usuário:
+      // cor fora da lista não entra (sorteia uma válida) e textos
+      // livres respeitam os mesmos tetos do PATCH de perfil, sem
+      // barrar o login por lixo antigo.
       const avatarColor =
-        input.avatarColor ||
-        AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)] ||
-        '#0F172A';
+        normalizeAvatarColor(input.avatarColor) ??
+        AVATAR_ASSIGNMENT_COLORS[
+          Math.floor(Math.random() * AVATAR_ASSIGNMENT_COLORS.length)
+        ] ??
+        DEFAULT_AVATAR_COLOR;
+      const bounded = (value: string | undefined, max: number) =>
+        value?.trim() ? value.trim().slice(0, max) : undefined;
+      const phone = bounded(input.phone, PROFILE_FIELD_LIMITS.phone);
+      const city = bounded(input.city, PROFILE_FIELD_LIMITS.city);
+      const occupation = bounded(
+        input.occupation,
+        PROFILE_FIELD_LIMITS.occupation
+      );
+      const birthDate =
+        input.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(input.birthDate.trim())
+          ? input.birthDate.trim()
+          : undefined;
+      const bio = bounded(input.bio, PROFILE_FIELD_LIMITS.bio);
       const nowIso = new Date().toISOString();
       const customFields = parseCustomFields(input.customFields ?? []);
 
@@ -224,12 +249,12 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
             normalizedEmail,
             input.passwordHash,
             avatarColor,
-            input.phone ?? null,
-            input.city ?? null,
-            input.occupation ?? null,
-            input.birthDate ?? null,
+            phone ?? null,
+            city ?? null,
+            occupation ?? null,
+            birthDate ?? null,
             input.monthlyIncomeCents ?? null,
-            input.bio ?? null,
+            bio ?? null,
             JSON.stringify(customFields),
           ]
         );
@@ -247,12 +272,12 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
             email: normalizedEmail,
             password_hash: input.passwordHash,
             avatar_color: avatarColor,
-            phone: input.phone ?? null,
-            city: input.city ?? null,
-            occupation: input.occupation ?? null,
-            birth_date: input.birthDate ?? null,
+            phone: phone ?? null,
+            city: city ?? null,
+            occupation: occupation ?? null,
+            birth_date: birthDate ?? null,
             monthly_income_cents: input.monthlyIncomeCents ?? null,
-            bio: input.bio ?? null,
+            bio: bio ?? null,
             custom_fields: customFields,
             created_at: nowIso,
             updated_at: nowIso,
@@ -276,12 +301,12 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         email: normalizedEmail,
         passwordHash: input.passwordHash,
         avatarColor,
-        phone: input.phone,
-        city: input.city,
-        occupation: input.occupation,
-        birthDate: input.birthDate,
+        phone,
+        city,
+        occupation,
+        birthDate,
         monthlyIncomeCents: input.monthlyIncomeCents ?? null,
-        bio: input.bio,
+        bio,
         customFields,
         createdAt: nowIso,
         updatedAt: nowIso,

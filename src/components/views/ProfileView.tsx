@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatBRL, formatFullDateBR } from '../../utils/formatters';
+import { AVATAR_SWATCHES } from '../../utils/avatarColors';
 import type { ProfileViewProps } from './profile/profileTypes';
 import { useProfileForm } from './profile/useProfileForm';
 import { DadosPessoaisSection } from './profile/DadosPessoaisSection';
@@ -33,14 +34,8 @@ import { LembretesSection } from './profile/LembretesSection';
 import { TemaSection } from './profile/TemaSection';
 import { ControleContaSection } from './profile/ControleContaSection';
 
-const AVATAR_SWATCHES = [
-  { color: '#0F172A', label: 'Preto' },
-  { color: '#334155', label: 'Grafite' },
-  { color: '#D97706', label: 'Âmbar' },
-  { color: '#0284C7', label: 'Azul' },
-  { color: '#0D9488', label: 'Verde' },
-  { color: '#7C3AED', label: 'Violeta' },
-];
+// Cores selecionáveis vivem em utils/avatarColors (fonte única com o
+// servidor, que valida contra a mesma lista permitida).
 
 /**
  * Orquestrador do perfil: topo, menu em grupos e a seção aberta.
