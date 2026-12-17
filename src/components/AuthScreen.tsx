@@ -54,6 +54,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [forgotSentMessage, setForgotSentMessage] = useState('');
+  const [registerDoneMessage, setRegisterDoneMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState({
     name: false,
@@ -102,6 +103,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setServerError('');
     setSubmitted(false);
     setForgotSentMessage('');
+    setRegisterDoneMessage('');
     setPassword('');
     setConfirmPassword('');
     setTouched({ name: false, email: false, password: false });
@@ -173,14 +175,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
     setLoading(true);
     try {
-      const res =
-        mode === 'register'
-          ? await lumenApi.register(
-              nameValidation.normalized,
-              emailValidation.normalized,
-              password
-            )
-          : await lumenApi.login(emailValidation.normalized, password);
+      if (mode === 'register') {
+        // Resposta genérica (e-mail novo ou já cadastrado, sem
+        // sessão automática): mostra a mensagem e leva ao login
+        // com o e-mail preenchido para entrar/recuperar a senha.
+        const res = await lumenApi.register(
+          nameValidation.normalized,
+          emailValidation.normalized,
+          password
+        );
+        setMode('login');
+        setRegisterDoneMessage(res.message);
+        setPassword('');
+        setShowPassword(false);
+        setSubmitted(false);
+        setTouched({ name: false, email: false, password: false });
+        return;
+      }
+      const res = await lumenApi.login(emailValidation.normalized, password);
       onAuthenticated(res.user);
     } catch (err) {
       setServerError(
@@ -645,6 +657,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               >
                 <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{forgotSentMessage}</span>
+              </p>
+            )}
+
+            {mode === 'login' && registerDoneMessage && (
+              <p
+                role="status"
+                className="flex items-start gap-2 rounded-control border border-success-border bg-success-tint px-4 py-3 text-xs font-medium text-success-text-strong"
+              >
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{registerDoneMessage}</span>
               </p>
             )}
 

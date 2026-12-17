@@ -41,9 +41,23 @@ import {
   type AuthenticatedRequest,
 } from '../http.ts';
 
+/*
+ * Resposta única do cadastro: e-mail novo e e-mail que já tem conta
+ * recebem o MESMO status e corpo, sem sessão automática para nenhum
+ * dos dois — senão o 409 (ou o cookie) vira oráculo de enumeração,
+ * contradizendo o forgot-password genérico. Quem cadastrou entra
+ * logo em seguida pelo login com a senha que acabou de escolher;
+ * quem já tinha conta não ganha sessão, a conta não é alterada e a
+ * senha digitada no cadastro repetido não vira a senha dela.
+ * (Sem depender de e-mail: SMTP está pausado por decisão do dono.)
+ */
+export const REGISTER_GENERIC_MESSAGE =
+  'Se o e-mail estiver disponível, sua conta foi criada. Entre com o e-mail e a senha que você cadastrou; se você já tinha uma conta, entre normalmente ou recupere a senha.';
+
 export function registerAuthRoutes(app: express.Express): void {
 /* ---------------- AUTH ROUTES ---------------- */
 app.post('/api/auth/register', async (req: Request, res: Response) => {
+  const startedAt = Date.now();
   try {
     const { name, email, password } = req.body ?? {};
     const nameStr = typeof name === 'string' ? name : '';
@@ -74,7 +88,12 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 
     const existing = await lumenDb.findUserByEmail(emailCheck.normalized);
     if (existing) {
-      res.status(409).json({ error: 'Já existe uma conta cadastrada com este e-mail.' });
+      // Mesmo custo de CPU (scrypt) e mesmo tempo mínimo do caminho
+      // de conta nova: nada de revelar pelo relógio. O hash é
+      // descartado — a senha digitada NÃO altera a conta existente.
+      await hashPassword(passwordStr);
+      await waitMinimumResponseTime(startedAt, 1000);
+      res.json({ ok: true, message: REGISTER_GENERIC_MESSAGE });
       return;
     }
 
@@ -97,7 +116,12 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         lumenDb.setLastAuthError(error.message);
         const msg = error.message?.toLowerCase() ?? '';
         if (msg.includes('already registered') || msg.includes('already exists')) {
-          res.status(409).json({ error: 'Já existe uma conta cadastrada com este e-mail.' });
+          // Existe no Supabase Auth mas não localmente: mesma
+          // resposta genérica e NENHUMA conta local criada com a
+          // senha digitada (isso viraria a senha de outra pessoa).
+          await hashPassword(passwordStr);
+          await waitMinimumResponseTime(startedAt, 1000);
+          res.json({ ok: true, message: REGISTER_GENERIC_MESSAGE });
           return;
         }
         if (msg.includes('password') || msg.includes('weak')) {
@@ -125,7 +149,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       }
     }
 
-    const user: UserProfile = await lumenDb.createUser({
+    const createdUser: UserProfile = await lumenDb.createUser({
       id: supabaseUserId,
       name: nameCheck.normalized,
       email: emailCheck.normalized,
@@ -133,18 +157,36 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     });
     // A sessão foi guardada antes de o usuário existir (FK da linha
     // persistida); agora que ele existe, persiste de verdade.
-    await lumenDb.persistUserSupabaseSession(user.id);
+    await lumenDb.persistUserSupabaseSession(createdUser.id);
 
-    await issueSessionCookie(req, res, user);
-
-    res.status(201).json({ user });
+    // Sem sessão automática: emitir cookie só para e-mail novo
+    // revelaria a existência pelo header. A entrada é pelo login,
+    // com a senha recém-cadastrada.
+    await waitMinimumResponseTime(startedAt, 1000);
+    res.json({ ok: true, message: REGISTER_GENERIC_MESSAGE });
   } catch (err) {
+    // Corrida de dois cadastros simultâneos com o mesmo e-mail: o
+    // perdedor recebe a mesma resposta genérica, não um 500/409
+    // que revelaria a conta recém-criada.
+    const code = (err as { code?: unknown })?.code;
+    const message = err instanceof Error ? err.message.toLowerCase() : '';
+    if (
+      code === '23505' ||
+      message.includes('duplicate') ||
+      message.includes('already exists') ||
+      message.includes('unique')
+    ) {
+      await waitMinimumResponseTime(startedAt, 1000);
+      res.json({ ok: true, message: REGISTER_GENERIC_MESSAGE });
+      return;
+    }
     logError('Register error:', err);
     res.status(500).json({ error: 'Erro ao criar conta.' });
   }
 });
 
 app.post('/api/auth/login', async (req: Request, res: Response) => {
+  const startedAt = Date.now();
   try {
     const { email, password } = req.body ?? {};
     if (!isNonEmptyString(email) || typeof password !== 'string' || password.length === 0) {
@@ -194,6 +236,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
               monthlyIncomeCents: storedUser.monthlyIncomeCents ?? null,
               bio: storedUser.bio,
               customFields: storedUser.customFields ?? [],
+              preferences: storedUser.preferences ?? null,
               createdAt: storedUser.createdAt,
               updatedAt: storedUser.updatedAt,
             };
@@ -272,10 +315,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
         if (error) {
           const msg = error.message?.toLowerCase() ?? '';
-          if (
-            msg.includes('email not confirmed') ||
-            (await lumenDb.isAuthEmailUnconfirmed(normalizedEmail))
-          ) {
+          if (msg.includes('email not confirmed')) {
             res.status(401).json({
               error:
                 'Confirme o seu e-mail no link enviado antes de entrar.',
@@ -300,11 +340,16 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
         return;
       }
 
+      // Mesma resposta e tempo mínimo exista ou não a conta:
+      // sem usuário local não há scrypt, e o relógio não pode
+      // virar oráculo de enumeração.
+      await waitMinimumResponseTime(startedAt);
       res.status(401).json({ error: 'E-mail ou senha incorretos.' });
       return;
     }
 
     if (!storedUser) {
+      await waitMinimumResponseTime(startedAt);
       res.status(401).json({ error: 'E-mail ou senha incorretos.' });
       return;
     }
@@ -321,6 +366,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       monthlyIncomeCents: storedUser.monthlyIncomeCents ?? null,
       bio: storedUser.bio,
       customFields: storedUser.customFields ?? [],
+      preferences: storedUser.preferences ?? null,
       createdAt: storedUser.createdAt,
       updatedAt: storedUser.updatedAt,
     };
@@ -637,11 +683,6 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
         res.status(400).json({ error: emailCheck.error });
         return;
       }
-      const existingWithEmail = await lumenDb.findUserByEmail(emailCheck.normalized);
-      if (existingWithEmail && existingWithEmail.id !== req.userId) {
-        res.status(409).json({ error: 'Este e-mail já está em uso por outra conta.' });
-        return;
-      }
       normalizedEmail = emailCheck.normalized;
       emailChanged = normalizedEmail !== currentUser.email.toLowerCase();
       if (emailChanged) {
@@ -661,6 +702,17 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
         ) {
           res.status(403).json({
             error: 'Senha atual incorreta. Confira e tente de novo.',
+          });
+          return;
+        }
+        // O conflito só é revelado DEPOIS da reautenticação: antes
+        // dela, qualquer sessão (aparelho desbloqueado, conta
+        // descartável) sondava quais e-mails têm conta pelo 409.
+        const existingWithEmail =
+          await lumenDb.findUserByEmail(emailCheck.normalized);
+        if (existingWithEmail && existingWithEmail.id !== req.userId) {
+          res.status(409).json({
+            error: 'Este e-mail já está em uso por outra conta.',
           });
           return;
         }

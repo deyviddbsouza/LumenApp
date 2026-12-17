@@ -192,8 +192,13 @@ describe('versão de sessão em rota de dados', () => {
       email,
       password,
     });
-    expect(register.status).toBe(201);
-    const cookieA = sessionCookie(register);
+    expect(register.status).toBe(200);
+    const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
+      email,
+      password,
+    });
+    expect(firstLogin.status).toBe(200);
+    const cookieA = sessionCookie(firstLogin);
 
     const dataA = await raw('GET', '/api/data', { Cookie: cookieA.header });
     expect(dataA.status).toBe(200);
@@ -272,8 +277,13 @@ describe('versão de sessão em rota de dados', () => {
       email: oldEmail,
       password,
     });
-    expect(register.status).toBe(201);
-    const cookie = sessionCookie(register);
+    expect(register.status).toBe(200);
+    const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
+      email: oldEmail,
+      password,
+    });
+    expect(firstLogin.status).toBe(200);
+    const cookie = sessionCookie(firstLogin);
     const auth = { Cookie: cookie.header, ...CSRF };
 
     // Sem senha: 400 pedindo a senha (não 401 = sessão expirada).
@@ -341,8 +351,13 @@ describe('versão de sessão em rota de dados', () => {
       email: `destructive-${stamp}@example.com`,
       password,
     });
-    expect(register.status).toBe(201);
-    const cookie = sessionCookie(register);
+    expect(register.status).toBe(200);
+    const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
+      email: `destructive-${stamp}@example.com`,
+      password,
+    });
+    expect(firstLogin.status).toBe(200);
+    const cookie = sessionCookie(firstLogin);
     const auth = { Cookie: cookie.header, ...CSRF };
 
     const created = await raw('POST', '/api/accounts', auth, {
@@ -416,10 +431,15 @@ describe('versão de sessão em rota de dados', () => {
       email: `avatar-color-${stamp}@example.com`,
       password,
     });
-    expect(register.status).toBe(201);
-    const cookie = sessionCookie(register);
+    expect(register.status).toBe(200);
+    const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
+      email: `avatar-color-${stamp}@example.com`,
+      password,
+    });
+    expect(firstLogin.status).toBe(200);
+    const cookie = sessionCookie(firstLogin);
     const auth = { Cookie: cookie.header, ...CSRF };
-    const initialColor = (register.json.user as { avatarColor?: string })
+    const initialColor = (firstLogin.json.user as { avatarColor?: string })
       .avatarColor;
     expect(initialColor).toBeTruthy();
 

@@ -167,9 +167,15 @@ async function register(email: string, name: string): Promise<string> {
     email,
     password: 'SenhaForte1!',
   });
-  expect(res.status).toBe(201);
-  expect(res.json.user.preferences).toBeNull();
-  const setCookie = res.headers['set-cookie'] ?? [];
+  expect(res.status).toBe(200);
+  // Cadastro não emite sessão (anti-enumeração): entra pelo login.
+  const login = await raw('POST', '/api/auth/login', CSRF, {
+    email,
+    password: 'SenhaForte1!',
+  });
+  expect(login.status).toBe(200);
+  expect(login.json.user.preferences).toBeNull();
+  const setCookie = login.headers['set-cookie'] ?? [];
   const found = setCookie.find((c) => c.startsWith('lumen_session='));
   if (!found) throw new Error('resposta sem cookie lumen_session');
   return found.split(';')[0] ?? '';

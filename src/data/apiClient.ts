@@ -138,8 +138,11 @@ export const lumenApi = {
     name: string,
     email: string,
     password: string
-  ): Promise<{ user: AuthUser }> {
-    return apiRequest<{ user: AuthUser }>('/api/auth/register', {
+  ): Promise<{ message: string }> {
+    // Resposta genérica idêntica para e-mail novo ou já cadastrado
+    // (anti-enumeração), sem sessão automática: a entrada é pelo
+    // login com a senha recém-cadastrada.
+    return apiRequest<{ ok: boolean; message: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password }),
     });

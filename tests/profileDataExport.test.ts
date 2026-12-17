@@ -96,8 +96,11 @@ async function register(email: string, name: string): Promise<string> {
     email,
     password,
   });
-  expect(res.status).toBe(201);
-  return cookieOf(res);
+  expect(res.status).toBe(200);
+  // Cadastro não emite sessão (anti-enumeração): entra pelo login.
+  const login = await raw('POST', '/api/auth/login', CSRF, { email, password });
+  expect(login.status).toBe(200);
+  return cookieOf(login);
 }
 
 describe('exportação de dados e sair de todos os aparelhos', () => {

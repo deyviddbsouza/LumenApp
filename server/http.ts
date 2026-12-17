@@ -355,10 +355,12 @@ export async function supabaseAuthFetch(
   }
 }
 
-/** Tempo mínimo de resposta do forgot-password (anti-enumeração por timing). */
-export async function waitMinimumResponseTime(startedAt: number): Promise<void> {
+/** Tempo mínimo de resposta (anti-enumeração por timing). */
+export async function waitMinimumResponseTime(
+  startedAt: number,
+  minimumMs = 400
+): Promise<void> {
   const elapsed = Date.now() - startedAt;
-  const minimumMs = 400;
   if (elapsed < minimumMs) {
     await new Promise((resolve) => setTimeout(resolve, minimumMs - elapsed));
   }

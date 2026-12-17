@@ -94,6 +94,19 @@ const api = {
     if (!res.ok) throw new Error(body.error ?? 'Erro ao salvar preferências.');
     return body;
   }),
+  // Idem para o cadastro genérico (registerGeneric.test.tsx).
+  register: mock(async (name: string, email: string, password: string) => {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify({ name, email, password }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao criar conta.');
+    return body;
+  }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async () => {}),
   restoreTransaction: mock(async (id: string) =>

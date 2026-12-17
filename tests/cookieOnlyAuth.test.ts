@@ -96,22 +96,32 @@ describe('cookie-only: fluxo completo', () => {
   const password = 'SenhaForte1!';
 
   test('registro/login/me sem token no JSON; Bearer válido recusado; logout revoga', async () => {
-    // Registro: 201, só { user }, sessão apenas no cookie httpOnly.
+    // Registro: resposta genérica anti-enumeração, sem usuário,
+    // sem token e SEM cookie (sessão automática só para e-mail
+    // novo revelaria a existência pelo header).
     const register = await raw('POST', '/api/auth/register', CSRF, {
       name: 'Usuária Teste',
       email,
       password,
     });
-    expect(register.status).toBe(201);
+    expect(register.status).toBe(200);
     expect(register.json.token).toBeUndefined();
-    expect(Object.keys(register.json)).toEqual(['user']);
-    const registered = sessionCookie(register);
+    expect(register.json.user).toBeUndefined();
+    expect(register.headers['set-cookie']).toBeUndefined();
+
+    // A entrada é pelo login, com a senha recém-cadastrada.
+    const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
+      email,
+      password,
+    });
+    expect(firstLogin.status).toBe(200);
+    const registered = sessionCookie(firstLogin);
     expect(registered.raw).toContain('HttpOnly');
     expect(registered.raw).toContain('SameSite=Lax');
     expect(registered.raw).toContain('Path=/');
     expect(registered.raw).toContain('Max-Age=');
     // O valor da sessão não aparece no corpo (JS não tem o que ler).
-    expect(register.body).not.toContain(registered.value);
+    expect(firstLogin.body).not.toContain(registered.value);
 
     // Cliente antigo em cache / sessão existente: cookie restaura via /me.
     const me = await raw('GET', '/api/auth/me', { Cookie: registered.header });
