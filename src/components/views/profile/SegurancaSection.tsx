@@ -11,6 +11,7 @@ import {
   LogOut,
   MonitorSmartphone,
 } from 'lucide-react';
+import { PasswordStrengthMeter } from '../../ui/PasswordStrengthMeter';
 import type { ProfileForm } from './useProfileForm';
 
 interface SegurancaSectionProps {
@@ -19,6 +20,8 @@ interface SegurancaSectionProps {
 
 export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
   const {
+    name,
+    email,
     currentPassword,
     setCurrentPassword,
     newPassword,
@@ -121,6 +124,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               }
               aria-describedby={joinDescribedBy(
                 capsNew.describedById,
+                newPassword.length > 0 ? 'pwd-new-strength' : null,
                 newPassword.length > 0 || passwordSubmitted
                   ? 'pwd-new-rules'
                   : null
@@ -133,6 +137,11 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               }`}
             />
             <CapsLockWarning id={capsNew.warningId} active={capsNew.capsLockOn} />
+            <PasswordStrengthMeter
+              id="pwd-new-strength"
+              password={newPassword}
+              context={{ name, email }}
+            />
           </div>
         </div>
 

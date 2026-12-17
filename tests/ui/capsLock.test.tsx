@@ -89,7 +89,11 @@ describe('Aviso de Caps Lock (interface)', () => {
     fireEvent.change(password, { target: { value: 'SenhaForte1!' } });
     fireEvent.blur(password);
     expect(screen.queryByText('Caps Lock ativado')).toBeNull();
-    expect(describedBy(password)).toEqual(['auth-password-rules']);
+    // Com senha digitada, o medidor de força também descreve o campo.
+    expect(describedBy(password)).toEqual([
+      'auth-password-strength',
+      'auth-password-rules',
+    ]);
   });
 
   test('redefinir: senha e confirmação avisam de forma independente', () => {

@@ -17,6 +17,7 @@ import {
   joinDescribedBy,
   useCapsLockWarning,
 } from '../ui/CapsLockWarning';
+import { PasswordStrengthMeter } from '../ui/PasswordStrengthMeter';
 import type { AuthFormState } from './useAuthForm';
 
 /*
@@ -186,6 +187,9 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         aria-describedby={joinDescribedBy(
           form.showPasswordError ? 'auth-password-error' : null,
           caps.describedById,
+          variant === 'new' && form.password
+            ? 'auth-password-strength'
+            : null,
           variant === 'new' ? 'auth-password-rules' : null
         )}
         className={`${inputClassName(form.showPasswordError)} pr-12`}
@@ -207,6 +211,13 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
     <CapsLockWarning id={caps.warningId} active={caps.capsLockOn} />
     <FieldError id="auth-password-error" message={form.showPasswordError} />
 
+    {variant === 'new' && (
+      <PasswordStrengthMeter
+        id="auth-password-strength"
+        password={form.password}
+        context={{ name: form.name, email: form.email }}
+      />
+    )}
     {variant === 'new' && <PasswordRules form={form} />}
 
   </div>
