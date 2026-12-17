@@ -70,6 +70,14 @@ export function useProfileForm(props: ProfileViewProps) {
     user.customFields ?? []
   );
 
+  // Reautenticação da troca de e-mail: o servidor exige a senha atual
+  // só quando o e-mail muda (nome/avatar/etc. salvam sem senha).
+  const [emailChangePassword, setEmailChangePassword] = useState('');
+  const [emailPasswordError, setEmailPasswordError] = useState<string | null>(
+    null
+  );
+  const emailPasswordRef = useRef<HTMLInputElement>(null);
+
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState<{
     type: 'ok' | 'err';
@@ -200,6 +208,17 @@ export function useProfileForm(props: ProfileViewProps) {
 
   const nameValidation = useMemo(() => validateFullName(name), [name]);
   const emailValidation = useMemo(() => validateEmail(email), [email]);
+  const emailChanged =
+    emailValidation.valid &&
+    emailValidation.normalized !== user.email.toLowerCase();
+
+  // Voltou pro e-mail atual: some o campo e limpa a senha digitada.
+  useEffect(() => {
+    if (!emailChanged) {
+      setEmailChangePassword('');
+      setEmailPasswordError(null);
+    }
+  }, [emailChanged]);
   const newPasswordValidation = useMemo(
     () => validatePassword(newPassword),
     [newPassword]
@@ -229,6 +248,14 @@ export function useProfileForm(props: ProfileViewProps) {
       return;
     }
 
+    if (emailChanged && !emailChangePassword) {
+      setEmailPasswordError(
+        'Informe sua senha atual para confirmar a troca de e-mail.'
+      );
+      emailPasswordRef.current?.focus();
+      return;
+    }
+
     const parsedIncome = incomeInput.trim()
       ? parseBRLInputToCents(incomeInput)
       : null;
@@ -252,6 +279,8 @@ export function useProfileForm(props: ProfileViewProps) {
       const res = await lumenApi.updateProfile({
         name: nameValidation.normalized,
         email: emailValidation.normalized,
+        // Senha só viaja quando o e-mail muda; sem troca, nem o campo existe.
+        ...(emailChanged ? { currentPassword: emailChangePassword } : {}),
         phone: normalizedPhone,
         city: normalizedCity,
         occupation: normalizedOccupation,
@@ -260,18 +289,27 @@ export function useProfileForm(props: ProfileViewProps) {
         bio: bio.trim() ? bio.trim() : null,
       });
       onUserUpdated(res.user);
+      setEmailChangePassword('');
+      setEmailPasswordError(null);
       setProfileFeedback({
         type: 'ok',
         text: 'Suas informações do perfil foram salvas com sucesso.',
       });
     } catch (err) {
-      setProfileFeedback({
-        type: 'err',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'Erro ao salvar informações do perfil.',
-      });
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Erro ao salvar informações do perfil.';
+      if (emailChanged && /senha atual/i.test(message)) {
+        // Erro junto do campo, sem apagar nada do que foi digitado.
+        setEmailPasswordError(
+          'Senha atual incorreta. Confira e tente de novo — suas informações continuam aqui.'
+        );
+        emailPasswordRef.current?.focus();
+        emailPasswordRef.current?.select();
+      } else {
+        setProfileFeedback({ type: 'err', text: message });
+      }
     } finally {
       setSavingProfile(false);
     }
@@ -562,6 +600,12 @@ export function useProfileForm(props: ProfileViewProps) {
     completeness,
     nameValidation,
     emailValidation,
+    emailChanged,
+    emailChangePassword,
+    setEmailChangePassword,
+    emailPasswordError,
+    setEmailPasswordError,
+    emailPasswordRef,
     newPasswordValidation,
     newPasswordChecks,
     handleSaveCoreProfile,

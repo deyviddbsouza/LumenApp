@@ -18,6 +18,21 @@ function must<T>(value: T | undefined, label = 'elemento esperado'): T {
 }
 
 const api = {
+  // mock.module vaza pros outros arquivos de teste da mesma rodada:
+  // updateProfile delega pro fetch (mockado em profileEmail.test.tsx)
+  // pra não quebrar o fluxo de perfil quando este mock está ativo.
+  updateProfile: mock(async (payload: Record<string, unknown>) => {
+    const res = await fetch('/api/auth/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao salvar perfil.');
+    return body;
+  }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async () => {}),
   restoreTransaction: mock(async (id: string) =>

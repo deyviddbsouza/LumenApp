@@ -29,6 +29,8 @@ export interface AuthUser {
 export interface ProfileUpdatePayload {
   name?: string;
   email?: string;
+  /** Reautenticação: obrigatória no servidor só quando o e-mail muda. */
+  currentPassword?: string;
   avatarColor?: string;
   phone?: string | null;
   city?: string | null;

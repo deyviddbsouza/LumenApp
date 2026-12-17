@@ -640,14 +640,21 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
       emailChanged = normalizedEmail !== currentUser.email.toLowerCase();
       if (emailChanged) {
         // Troca de e-mail exige reautenticação com a senha atual.
+        // 400/403, nunca 401: o cliente trata 401 como sessão expirada
+        // e deslogaria quem só digitou a senha errada.
+        if (!isNonEmptyString(b.currentPassword)) {
+          res.status(400).json({
+            error: 'Informe a senha atual para trocar o e-mail.',
+          });
+          return;
+        }
         const stored = await lumenDb.findUserWithHashById(req.userId!);
         if (
-          !isNonEmptyString(b.currentPassword) ||
           !stored ||
           !(await verifyPassword(b.currentPassword, stored.passwordHash))
         ) {
-          res.status(401).json({
-            error: 'Informe a senha atual para trocar o e-mail.',
+          res.status(403).json({
+            error: 'Senha atual incorreta. Confira e tente de novo.',
           });
           return;
         }
@@ -726,7 +733,9 @@ app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, re
     }
     const stored = await lumenDb.findUserWithHashById(req.userId!);
     if (!stored || !(await verifyPassword(currentPassword, stored.passwordHash))) {
-      res.status(401).json({ error: 'Senha atual incorreta.' });
+      // 403, não 401: senha errada não é sessão expirada (o cliente
+      // deslogaria no 401).
+      res.status(403).json({ error: 'Senha atual incorreta.' });
       return;
     }
     await lumenDb.updateUserPassword(

@@ -1,6 +1,7 @@
 import { Button } from '../../ui/Button';
 import React from 'react';
 import {
+  KeyRound,
   Save,
   Trash2,
   Wallet,
@@ -41,6 +42,12 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
     savingProfile,
     nameValidation,
     emailValidation,
+    emailChanged,
+    emailChangePassword,
+    setEmailChangePassword,
+    emailPasswordError,
+    setEmailPasswordError,
+    emailPasswordRef,
     handleSaveCoreProfile,
     handleClearSingleField,
     handleClearAllOptionalFields,
@@ -125,6 +132,57 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               </p>
             )}
           </div>
+
+          {emailChanged && (
+            <div className="sm:col-span-2 rounded-card border border-accent-border-soft bg-accent-tint-soft p-3.5 space-y-2">
+              <label
+                htmlFor="prof-email-password"
+                className="flex items-center gap-1.5 text-xs font-semibold text-ink-strong"
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Senha atual
+              </label>
+              <p
+                id="prof-email-password-hint"
+                className="text-xs text-ink-muted [overflow-wrap:anywhere]"
+              >
+                Para confirmar a troca de e-mail de {user.email} para{' '}
+                {emailValidation.normalized}, informe sua senha atual.
+              </p>
+              <input
+                ref={emailPasswordRef}
+                id="prof-email-password"
+                type="password"
+                autoComplete="current-password"
+                value={emailChangePassword}
+                onChange={(e) => {
+                  setEmailChangePassword(e.target.value);
+                  if (emailPasswordError) setEmailPasswordError(null);
+                }}
+                placeholder="Sua senha atual"
+                aria-invalid={emailPasswordError ? true : undefined}
+                aria-describedby={
+                  emailPasswordError
+                    ? 'prof-email-password-hint prof-email-password-error'
+                    : 'prof-email-password-hint'
+                }
+                className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
+                  emailPasswordError
+                    ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
+                    : 'border-border focus:ring-ring-soft focus:border-border-focus'
+                }`}
+              />
+              {emailPasswordError && (
+                <p
+                  id="prof-email-password-error"
+                  role="alert"
+                  className="text-xs font-medium text-danger-text"
+                >
+                  {emailPasswordError}
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-1.5">

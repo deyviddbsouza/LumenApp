@@ -253,4 +253,74 @@ describe('versão de sessão em rota de dados', () => {
     });
     expect(deleted.status).toBe(200);
   });
+
+  test('troca de e-mail exige senha atual sem virar sessão expirada', async () => {
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const oldEmail = `email-change-${stamp}@example.com`;
+    const newEmail = `email-changed-${stamp}@example.com`;
+    const register = await raw('POST', '/api/auth/register', CSRF, {
+      name: 'Usuária Troca Email',
+      email: oldEmail,
+      password,
+    });
+    expect(register.status).toBe(201);
+    const cookie = sessionCookie(register);
+    const auth = { Cookie: cookie.header, ...CSRF };
+
+    // Sem senha: 400 pedindo a senha (não 401 = sessão expirada).
+    const missing = await raw('PATCH', '/api/auth/profile', auth, {
+      email: newEmail,
+    });
+    expect(missing.status).toBe(400);
+    expect(String(missing.json.error)).toContain('senha atual');
+
+    // Senha errada: 403, sessão continua viva.
+    const wrong = await raw('PATCH', '/api/auth/profile', auth, {
+      email: newEmail,
+      currentPassword: 'SenhaErrada1!',
+    });
+    expect(wrong.status).toBe(403);
+    expect(String(wrong.json.error)).toContain('incorreta');
+    const stillAlive = await raw('GET', '/api/data', {
+      Cookie: cookie.header,
+    });
+    expect(stillAlive.status).toBe(200);
+
+    // Só nome (sem mudar e-mail): salva sem senha nenhuma.
+    const nameOnly = await raw('PATCH', '/api/auth/profile', auth, {
+      name: 'Usuária Nome Novo',
+      email: oldEmail,
+    });
+    expect(nameOnly.status).toBe(200);
+
+    // Troca de senha com atual errada também é 403, não 401.
+    const wrongPasswordChange = await raw(
+      'POST',
+      '/api/auth/password',
+      auth,
+      { currentPassword: 'SenhaErrada1!', newPassword }
+    );
+    expect(wrongPasswordChange.status).toBe(403);
+
+    // Com a senha certa a troca acontece e reemite o cookie.
+    const changed = await raw('PATCH', '/api/auth/profile', auth, {
+      email: newEmail,
+      currentPassword: password,
+    });
+    expect(changed.status).toBe(200);
+    const user = changed.json.user as { email?: string } | undefined;
+    expect(user?.email).toBe(newEmail);
+    const newCookie = sessionCookie(changed);
+    const me = await raw('GET', '/api/auth/me', {
+      Cookie: newCookie.header,
+    });
+    expect(me.status).toBe(200);
+
+    // Limpeza.
+    const deleted = await raw('DELETE', '/api/auth/profile', {
+      Cookie: newCookie.header,
+      ...CSRF,
+    });
+    expect(deleted.status).toBe(200);
+  });
 });
