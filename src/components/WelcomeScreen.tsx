@@ -16,6 +16,9 @@ import { LumenLogo } from './LumenLogo';
  * com mockup do app desenhado em JSX/CSS, na identidade Lumen
  * (off-white/slate/âmbar; escuro opcional via remapeamento em index.css).
  * Nenhuma lógica de autenticação mora aqui — só chama os callbacks.
+ *
+ * O mockup é ilustração, não conta de ninguém: valores mascarados
+ * (R$ ••••), selo "Exemplo" legível e tudo aria-hidden.
  */
 
 interface WelcomeScreenProps {
@@ -65,8 +68,8 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
       <div className="space-y-3">
         <p className="text-xs font-semibold text-ink-muted-soft">Planejamento mensal</p>
         {[
-          { label: 'Alimentação', pct: 72, note: 'restam R$ 280' },
-          { label: 'Transporte', pct: 45, note: 'restam R$ 330' },
+          { label: 'Alimentação', pct: 72, note: 'restam R$ •••' },
+          { label: 'Transporte', pct: 45, note: 'restam R$ •••' },
         ].map((row) => (
           <div key={row.label}>
             <div className="flex items-baseline justify-between gap-2">
@@ -95,7 +98,7 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
           <p className="text-xs font-semibold text-ink-deep">
             Fatura vence em 3 dias
             <span className="font-numbers block font-medium text-ink-muted-soft">
-              R$ 1.248,90
+              R$ ••••
             </span>
           </p>
         </div>
@@ -104,7 +107,7 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
             <PiggyBank className="h-4 w-4" aria-hidden="true" />
           </span>
           <p className="text-xs font-semibold text-ink-deep">
-            Orçamento em 80%
+            Orçamento perto do limite
             <span className="block font-medium text-ink-muted-soft">Alimentação</span>
           </p>
         </div>
@@ -136,8 +139,8 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
     <div className="space-y-2.5">
       <p className="text-xs font-semibold text-ink-muted-soft">Contas</p>
       {[
-        { name: 'Conta principal', value: 'R$ 1.860,28', initial: 'C' },
-        { name: 'Poupança', value: 'R$ 270,50', initial: 'P' },
+        { name: 'Conta principal', value: 'R$ ••••', initial: 'C' },
+        { name: 'Poupança', value: 'R$ ••••', initial: 'P' },
       ].map((account) => (
         <div
           key={account.name}
@@ -176,9 +179,14 @@ const AppMockup: React.FC<{ slideId: string }> = ({ slideId }) => (
       </div>
 
       <div className="mt-4 rounded-panel bg-primary-max p-card text-on-solid">
-        <p className="text-xs font-medium text-ink-on-dark">Saldo em contas</p>
+        <p className="flex items-center justify-between gap-2 text-xs font-medium text-ink-on-dark">
+          Saldo em contas
+          <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">
+            Exemplo
+          </span>
+        </p>
         <p className="font-numbers mt-1 flex items-center gap-2 text-2xl font-bold">
-          R$ 2.130,78
+          R$ ••••
           <Eye className="h-4 w-4 text-ink-on-dark" />
         </p>
         <div className="mt-3 grid grid-cols-2 gap-3">
@@ -186,13 +194,13 @@ const AppMockup: React.FC<{ slideId: string }> = ({ slideId }) => (
             <p className="flex items-center gap-1 text-xs font-semibold text-income-soft-text">
               <ArrowUpRight className="h-3.5 w-3.5" /> Receitas
             </p>
-            <p className="font-numbers mt-0.5 text-sm font-bold">R$ 5.400,00</p>
+            <p className="font-numbers mt-0.5 text-sm font-bold">R$ ••••</p>
           </div>
           <div>
             <p className="flex items-center gap-1 text-xs font-semibold text-expense-soft-text">
               <ArrowDownRight className="h-3.5 w-3.5" /> Despesas
             </p>
-            <p className="font-numbers mt-0.5 text-sm font-bold">R$ 3.269,22</p>
+            <p className="font-numbers mt-0.5 text-sm font-bold">R$ ••••</p>
           </div>
         </div>
       </div>

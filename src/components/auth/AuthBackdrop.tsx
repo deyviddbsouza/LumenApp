@@ -5,6 +5,10 @@ import React from 'react';
  * o cenário financeiro animado (gráfico, barras, cards flutuantes)
  * só atrás do formulário — nas boas-vindas quem aparece é o
  * carrossel, sem competir com o fundo.
+ *
+ * Nada aqui pode parecer dado de verdade de quem está entrando:
+ * valores vão mascarados (R$ ••••), sem percentual plausível, e o
+ * card leva selo "Exemplo". Tudo aria-hidden (só ilustração).
  */
 export const AuthBackdrop: React.FC<{ showFinanceScene: boolean }> = ({
   showFinanceScene,
@@ -56,13 +60,22 @@ export const AuthBackdrop: React.FC<{ showFinanceScene: boolean }> = ({
         </svg>
 
         <div className="animate-float absolute left-[6%] top-[16%] hidden sm:block rounded-card bg-card/80 backdrop-blur px-4 py-3 shadow-float shadow-elevation/5 [--tilt:-4deg]">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
             Saldo
+            <span className="rounded-full bg-accent-tint px-2 py-0.5 text-xs font-bold normal-case tracking-normal text-accent-text">
+              Exemplo
+            </span>
           </p>
-          <p className="font-numbers text-base font-bold text-ink">R$ 2.130,78</p>
-          <p className="text-xs font-semibold text-success-text">
-            ▲ <span className="font-numbers">12%</span> este mês
-          </p>
+          <p className="font-numbers text-base font-bold text-ink">R$ ••••</p>
+          <span className="mt-1.5 flex items-end gap-1">
+            {[8, 12, 10, 16].map((h, i) => (
+              <span
+                key={i}
+                className={`w-2 rounded-full ${i === 3 ? 'bg-accent' : 'bg-track-strong'}`}
+                style={{ height: `${h}px` }}
+              />
+            ))}
+          </span>
         </div>
 
         <div className="animate-float-slow absolute right-[6%] top-[22%] hidden sm:flex items-end gap-1.5 rounded-card bg-card/80 backdrop-blur px-4 py-3 shadow-float shadow-elevation/5 [--tilt:3deg]">
@@ -79,7 +92,7 @@ export const AuthBackdrop: React.FC<{ showFinanceScene: boolean }> = ({
 
         <div className="animate-float absolute right-[10%] bottom-[18%] hidden lg:block rounded-full bg-primary px-4 py-2 shadow-float shadow-elevation/20 [--tilt:2deg]">
           <p className="text-xs font-bold text-on-solid">
-            <span className="font-numbers text-accent">+ R$ 5.400</span> salário
+            <span className="font-numbers text-accent">+ R$ ••••</span> salário
           </p>
         </div>
 
