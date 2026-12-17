@@ -356,7 +356,13 @@
   height: var(--lumen-vv-height, 100dvh);
   box-sizing: border-box;
   padding: 0.75rem;
+  /* Safe-area nos quatro lados: modal alto encostava o topo sob a
+     barra de status do iPhone (viewport-fit=cover) e o cabeçalho
+     aparecia embaçado, igual à saudação do dashboard. */
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+  padding-left: calc(env(safe-area-inset-left, 0px) + 0.75rem);
+  padding-right: calc(env(safe-area-inset-right, 0px) + 0.75rem);
   overscroll-behavior: contain;
 }
 /* Com o teclado aberto a safe-area fica atrás dele: sem esse desconto
@@ -407,7 +413,10 @@
 @media (min-width: 640px) {
   .lumen-modal-backdrop {
     padding: 1rem;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 1rem);
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+    padding-left: calc(env(safe-area-inset-left, 0px) + 1rem);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 1rem);
   }
   .lumen-modal-backdrop[data-keyboard-open='true'] {
     padding-bottom: 1rem;

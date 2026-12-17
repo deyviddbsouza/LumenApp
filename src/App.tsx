@@ -490,7 +490,18 @@ export default function App() {
         />
         )}
 
-        <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
+        {/* Na Principal não há TopBar (quem incluía a safe-area do
+            topo): sem somar env(safe-area-inset-top) aqui, a saudação
+            do card de saldo nasce sob a barra de status do iPhone
+            (viewport-fit=cover) e o iOS a mostra embaçada. Nas outras
+            abas a TopBar sticky já cobre a safe-area — não duplicar. */}
+        <main
+          className={`flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8 ${
+            activeSection === 'overview'
+              ? 'pt-[calc(env(safe-area-inset-top)+1rem)] sm:pt-[calc(env(safe-area-inset-top)+1.5rem)] sm:pb-6'
+              : 'pt-4 sm:py-6'
+          }`}
+        >
           {syncError && !loadingData && (
             <SyncErrorBanner
               hasLoadedData={hasLoadedData}

@@ -35,6 +35,35 @@ describe('mobile-first', () => {
     );
   });
 
+  test('Principal sem TopBar soma safe-area do topo (saudação não embaça)', () => {
+    // Regressão (print do Deyvid, 2026-12-17): avatar/"Olá" desfocados
+    // e o resto nítido. Causa: viewport-fit=cover + Principal sem
+    // TopBar + main só com pt-4 = saudação sob a barra de status do
+    // iPhone, que o iOS mostra embaçada. O main precisa somar o
+    // inset do topo só na Principal (nas outras abas a TopBar sticky
+    // já cobre; somar de novo duplicaria o respiro).
+    const app = read('src/App.tsx');
+    expect(app).toContain("activeSection !== 'overview'");
+    expect(app).toContain(
+      'pt-[calc(env(safe-area-inset-top)+1rem)]'
+    );
+    expect(app).toContain(
+      'sm:pt-[calc(env(safe-area-inset-top)+1.5rem)]'
+    );
+    // Vizinhos da mesma classe: modal alto (e o drawer, que vive no
+    // mesmo backdrop) não encosta o topo na barra de status.
+    const css = read('src/index.css');
+    expect(css).toContain(
+      'padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem)'
+    );
+    expect(css).toContain(
+      'padding-top: calc(env(safe-area-inset-top, 0px) + 1rem)'
+    );
+    expect(read('src/components/Sidebar.tsx')).toContain(
+      'lumen-modal-backdrop fixed inset-0 z-50 lg:hidden'
+    );
+  });
+
   test('lançamento: valor decimal e categoria em folha inferior, sem select/chips', () => {
     const modal = read('src/components/TransactionModal.tsx');
     expect(modal).toContain('inputMode="decimal"');
