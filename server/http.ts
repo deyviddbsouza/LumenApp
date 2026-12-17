@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { isProductionRuntime, lumenDb, verifyPassword } from './db.ts';
-import { SharedRateLimiter } from './rateLimit.ts';
+import { AuthRateLimiter } from './rateLimit.ts';
 import { getSupabaseRuntimeConfig } from './supabaseConfig.ts';
 import { shouldUseSecureCookie } from './sessionCookie.ts';
 import { getSessionSecret } from './sessionSecret.ts';
@@ -287,15 +287,15 @@ export function asyncHandler<
 }
 
 /*
- * Rate limit por IP+e-mail para login/registro/forgot/reset (mesmo balde,
- * mesmos limites de antes: 10 tentativas / 15 min). A contagem é
- * compartilhada entre instâncias via RPC no Supabase (migração 004), com
- * fallback local estrito (3/15 min) se a RPC falhar — ver rateLimit.ts.
- * A chave é hasheada com o segredo de sessão antes de sair do processo.
+ * Rate limit de login/registro/forgot/reset em três baldes por 15 min:
+ * IP+e-mail 10, e-mail 20 (ataque distribuído a uma conta) e IP 60
+ * (password spraying em muitos e-mails) — números e justificativa em
+ * rateLimit.ts (AuthRateLimiter). A contagem é compartilhada entre
+ * instâncias via RPC no Supabase (migração 004), com fallback local
+ * estrito proporcional se a RPC falhar. As chaves são hasheadas com o
+ * segredo de sessão antes de sair do processo.
  */
-const AUTH_RATE_LIMIT_MAX = 10;
-const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
-const authRateLimiter = new SharedRateLimiter({ secret: SESSION_SECRET });
+const authRateLimiter = new AuthRateLimiter({ secret: SESSION_SECRET });
 
 function clientIp(req: Request): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -305,12 +305,19 @@ function clientIp(req: Request): string {
   return req.socket?.remoteAddress ?? 'unknown';
 }
 
-/** Retorna true se a tentativa deve ser bloqueada (429). Nunca lança. */
-export async function isAuthRateLimited(req: Request, email: string): Promise<boolean> {
-  const key = `${clientIp(req)}|${email.trim().toLowerCase()}`;
-  return authRateLimiter.isLimited(key, AUTH_RATE_LIMIT_MAX, AUTH_RATE_LIMIT_WINDOW_MS);
+/**
+ * Retorna true se a tentativa deve ser bloqueada (429). Nunca lança.
+ * `email` null quando a rota não conhece o e-mail (reset-password):
+ * valem os baldes do par e do IP, sem balde global por e-mail.
+ */
+export async function isAuthRateLimited(
+  req: Request,
+  email: string | null
+): Promise<boolean> {
+  return authRateLimiter.isLimited(clientIp(req), email);
 }
 
+/** Mesma mensagem genérica qualquer que seja o balde que bloqueou. */
 export function sendRateLimited(res: Response): void {
   res.status(429).json({
     error: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',

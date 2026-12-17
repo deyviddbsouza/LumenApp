@@ -168,7 +168,7 @@ export class SharedRateLimiter {
       ((err, failures) =>
         logError(
           `[Lumen RateLimit] RPC compartilhada falhou (${failures} seguida(s)), ` +
-            `fallback local estrito (${DEGRADED_FALLBACK_MAX}/janela):`,
+            `fallback local estrito por instância:`,
           err
         ));
   }
@@ -177,9 +177,15 @@ export class SharedRateLimiter {
    * Registra uma tentativa e retorna true se deve bloquear (429).
    * Nunca lança. Sem backend compartilhado configurado: limite normal
    * em memória. Configurado mas falhando (ou breaker aberto): limite
-   * local estrito, para a queda da RPC não afrouxar a proteção.
+   * local estrito (`degradedMaxHits`, padrão DEGRADED_FALLBACK_MAX),
+   * para a queda da RPC não afrouxar a proteção.
    */
-  async isLimited(rawKey: string, maxHits: number, windowMs: number): Promise<boolean> {
+  async isLimited(
+    rawKey: string,
+    maxHits: number,
+    windowMs: number,
+    degradedMaxHits: number = DEGRADED_FALLBACK_MAX
+  ): Promise<boolean> {
     const keyHash = hashRateLimitKey(rawKey, this.secret);
     if (this.rpcCaller === undefined) {
       this.rpcCaller = createSupabaseRateLimitCaller();
@@ -187,7 +193,7 @@ export class SharedRateLimiter {
     if (!this.rpcCaller) {
       return this.memory.hit(keyHash, maxHits, windowMs, this.now()).blocked;
     }
-    const degradedMax = Math.min(maxHits, DEGRADED_FALLBACK_MAX);
+    const degradedMax = Math.min(maxHits, degradedMaxHits);
     if (this.now() < this.breakerOpenUntil) {
       return this.memory.hit(keyHash, degradedMax, windowMs, this.now()).blocked;
     }
@@ -219,5 +225,97 @@ export class SharedRateLimiter {
       }
       return this.memory.hit(keyHash, degradedMax, windowMs, this.now()).blocked;
     }
+  }
+}
+
+/*
+ * Rate limit de autenticação em três baldes simultâneos (janela de
+ * 15 min, mesma tabela/RPC compartilhada e mesmo fallback estrito):
+ *
+ *   IP+e-mail: 10 — o limite histórico; barra força bruta direta.
+ *   e-mail:    20 — barra ataque distribuído contra UMA conta (muitos
+ *                   IPs, um e-mail). É o dobro do balde IP+e-mail de
+ *                   propósito: um único IP só consegue contribuir com
+ *                   10 para este balde (depois o par bloqueia e a
+ *                   tentativa nem é contada aqui), então travar a
+ *                   vítima exige pelo menos 2 IPs e o bloqueio dura no
+ *                   máximo o resto da janela (≤15 min) — não vira DoS
+ *                   fácil de um atacante só. Ao mesmo tempo, 20
+ *                   tentativas/15 min é folga de sobra para o dono
+ *                   errando a senha em vários aparelhos.
+ *   IP:        60 — barra password spraying/credential stuffing (um
+ *                   IP testando senha comum em muitos e-mails: cada
+ *                   par IP+e-mail teria contador próprio e nunca
+ *                   bloquearia). Generoso para NAT compartilhado
+ *                   (casa, escritório, escola): 60 tentativas de
+ *                   autenticação em 15 min somando todo mundo atrás
+ *                   do mesmo IP público.
+ *
+ * Ordem de checagem com curto-circuito (par → e-mail → IP): tentativa
+ * já bloqueada pelo balde mais específico NÃO infla os baldes mais
+ * amplos. Sem isso, um atacante de um IP só continuaria somando no
+ * balde do e-mail mesmo depois de bloqueado pelo par e travaria a
+ * vítima em qualquer aparelho. O custo é até 3 chamadas à RPC por
+ * tentativa (sequenciais); autenticação já paga DB + scrypt, e o
+ * curto-circuito economiza chamadas justamente sob ataque.
+ *
+ * Fallback degradado (RPC configurada mas falhando) proporcional por
+ * instância — 3/6/18, a mesma fração (~30%) do limite normal que o
+ * balde do par já usava: continua estrito sem transformar a queda da
+ * RPC em bloqueio imediato de todo mundo atrás de um NAT.
+ *
+ * Chaves sempre hasheadas (HMAC) dentro do SharedRateLimiter; os
+ * prefixos ip:/email: separam os baldes novos e a chave do par mantém
+ * o formato histórico `${ip}|${email}` (contadores em andamento não
+ * resetam no deploy). A resposta 429 é a mesma mensagem genérica
+ * qualquer que seja o balde que bloqueou — não revela qual limite
+ * bateu.
+ */
+export const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+export const AUTH_PAIR_RATE_LIMIT_MAX = 10;
+export const AUTH_EMAIL_RATE_LIMIT_MAX = 20;
+export const AUTH_IP_RATE_LIMIT_MAX = 60;
+export const AUTH_PAIR_DEGRADED_MAX = DEGRADED_FALLBACK_MAX;
+export const AUTH_EMAIL_DEGRADED_MAX = 6;
+export const AUTH_IP_DEGRADED_MAX = 18;
+
+export class AuthRateLimiter {
+  private limiter: SharedRateLimiter;
+
+  constructor(options: SharedRateLimiterOptions = {}) {
+    this.limiter = new SharedRateLimiter(options);
+  }
+
+  /**
+   * Registra uma tentativa de autenticação e retorna true se algum
+   * balde bloquear. `email` null/vazio (ex.: reset-password, em que o
+   * e-mail só é conhecido depois de validar o token) pula o balde por
+   * e-mail — um balde global de "sem e-mail" travaria todo mundo — e
+   * vale só par (IP+sem-e-mail) e IP. Nunca lança.
+   */
+  async isLimited(ip: string, email: string | null): Promise<boolean> {
+    const normalizedEmail = (email ?? '').trim().toLowerCase();
+    const pairBlocked = await this.limiter.isLimited(
+      `${ip}|${normalizedEmail}`,
+      AUTH_PAIR_RATE_LIMIT_MAX,
+      AUTH_RATE_LIMIT_WINDOW_MS,
+      AUTH_PAIR_DEGRADED_MAX
+    );
+    if (pairBlocked) return true;
+    if (normalizedEmail) {
+      const emailBlocked = await this.limiter.isLimited(
+        `email:${normalizedEmail}`,
+        AUTH_EMAIL_RATE_LIMIT_MAX,
+        AUTH_RATE_LIMIT_WINDOW_MS,
+        AUTH_EMAIL_DEGRADED_MAX
+      );
+      if (emailBlocked) return true;
+    }
+    return this.limiter.isLimited(
+      `ip:${ip}`,
+      AUTH_IP_RATE_LIMIT_MAX,
+      AUTH_RATE_LIMIT_WINDOW_MS,
+      AUTH_IP_DEGRADED_MAX
+    );
   }
 }

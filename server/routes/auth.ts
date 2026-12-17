@@ -480,7 +480,9 @@ app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
  */
 app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   try {
-    if (await isAuthRateLimited(req, 'reset-password')) {
+    // Sem e-mail conhecido antes de validar o token: null pula o
+    // balde por e-mail (nada de balde global) e valem par + IP.
+    if (await isAuthRateLimited(req, null)) {
       sendRateLimited(res);
       return;
     }
