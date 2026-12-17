@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { resolveClientIp } from './clientIp.ts';
 import { isProductionRuntime, lumenDb, verifyPassword } from './db.ts';
 import { AuthRateLimiter } from './rateLimit.ts';
 import { getSupabaseRuntimeConfig } from './supabaseConfig.ts';
@@ -298,11 +299,13 @@ export function asyncHandler<
 const authRateLimiter = new AuthRateLimiter({ secret: SESSION_SECRET });
 
 function clientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return (forwarded.split(',')[0] ?? '').trim();
-  }
-  return req.socket?.remoteAddress ?? 'unknown';
+  // Headers de IP só são confiáveis atrás da borda da Vercel, que os
+  // sobrescreve com o endereço da conexão; fora dela (dev/standalone)
+  // qualquer cliente poderia forjá-los para zerar o rate limit, então
+  // resolveClientIp ignora os headers e usa o socket. Ver clientIp.ts.
+  return resolveClientIp(req, {
+    trustVercelHeaders: Boolean(process.env.VERCEL),
+  });
 }
 
 /**

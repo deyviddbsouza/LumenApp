@@ -187,7 +187,11 @@ LUMEN_TEST_DB_URL=postgresql://postgres:test@localhost:54329/lumen_test \
   puro, e a resposta 429 é a mesma mensagem genérica qualquer que
   seja o balde. Se a RPC compartilhada falhar, o fallback local é
   estrito e proporcional (3/6/18 por instância), para a queda não
-  afrouxar a proteção.
+  afrouxar a proteção. O IP vem dos headers que a Vercel sobrescreve
+  na borda (`x-vercel-forwarded-for`, depois `x-real-ip`; de
+  `x-forwarded-for` só o último valor da cadeia) — fora da Vercel
+  esses headers são ignorados e vale o socket, para um cliente direto
+  não forjar o próprio IP e zerar o limite.
 - Erros internos não vazam detalhe de schema ao cliente; logs
   sanitizados (sem chave, token ou URL com senha).
 - Importação de extrato nunca ajusta saldo silenciosamente: se o
