@@ -81,6 +81,19 @@ const api = {
     };
     if (!res.ok) throw new Error(body.error ?? 'Erro ao sair de todos os aparelhos.');
   }),
+  // Idem para preferências na conta (preferences.test.tsx).
+  updatePreferences: mock(async (patch: Record<string, unknown>) => {
+    const res = await fetch('/api/auth/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify(patch),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao salvar preferências.');
+    return body;
+  }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async () => {}),
   restoreTransaction: mock(async (id: string) =>

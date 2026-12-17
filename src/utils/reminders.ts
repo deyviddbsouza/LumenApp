@@ -252,7 +252,7 @@ export function buildReminders(input: ReminderInput): Reminder[] {
 }
 
 /* ------------------------------------------------------------------ */
-/* Preferências liga/desliga — localStorage por usuário (v1, sem banco) */
+/* Preferências liga/desliga — cache local; a conta é a fonte (preferences) */
 /* ------------------------------------------------------------------ */
 
 export function reminderPrefsKey(userId: string): string {

@@ -43,8 +43,8 @@ export const LembretesSection: React.FC<LembretesSectionProps> = ({ form, remind
       <div>
         <h3 className="text-[15px] font-bold text-ink-secondary">Lembretes</h3>
         <p className="text-xs text-ink-muted mt-0.5">
-          Avisos que aparecem na tela principal. A escolha fica salva neste
-          aparelho, para a sua conta.
+          Avisos que aparecem na tela principal. A escolha fica salva na
+          sua conta e vale em todos os aparelhos.
         </p>
       </div>
       <div className="divide-y divide-border-subtle">

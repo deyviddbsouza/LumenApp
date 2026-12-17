@@ -4,6 +4,12 @@ import { logError } from '../logError.ts';
 import type { Account, Budget, CreditCard, CustomCategory, Goal, ProfileCustomField, Subscription, Transaction } from '../../src/types/lumen.ts';
 import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
 import { PROFILE_FIELD_LIMITS } from '../../src/utils/profileValidation.ts';
+import {
+  sanitizeStoredPreferences,
+  type UserPreferences,
+} from '../../src/utils/preferences.ts';
+
+export type { UserPreferences };
 
 export interface UserProfile {
   id: string;
@@ -17,6 +23,11 @@ export interface UserProfile {
   monthlyIncomeCents?: number | null;
   bio?: string;
   customFields: ProfileCustomField[];
+  /**
+   * Tema + lembretes guardados na conta; null = ainda não
+   * sincronizou (o front sobe o localStorage na primeira vez).
+   */
+  preferences?: UserPreferences | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -180,6 +191,7 @@ export function mapRowToProfile(r: Record<string, unknown>): UserProfile {
         : null,
     bio: r.bio ? String(r.bio) : undefined,
     customFields: parseCustomFields(r.custom_fields),
+    preferences: sanitizeStoredPreferences(r.preferences),
     createdAt: r.created_at
       ? new Date(String(r.created_at)).toISOString()
       : new Date().toISOString(),
@@ -200,6 +212,7 @@ export function toPublicProfile(u: StoredUserRecord): UserProfile {
     monthlyIncomeCents: u.monthlyIncomeCents ?? null,
     bio: u.bio,
     customFields: Array.isArray(u.customFields) ? u.customFields : [],
+    preferences: sanitizeStoredPreferences(u.preferences),
     createdAt: u.createdAt,
     updatedAt: u.updatedAt ?? u.createdAt,
   };

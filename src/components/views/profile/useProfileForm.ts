@@ -36,24 +36,50 @@ export function useProfileForm(props: ProfileViewProps) {
     onSaveCategory,
   } = props;
   const [openSection, setOpenSection] = useState<ProfileSection | null>(null);
+  // Item do menu clicado por último: dois itens podem abrir a mesma
+  // seção (Dados pessoais/Renda mensal), mas só o clicado fica ativo.
+  const [activeMenuItem, setActiveMenuItem] = useState<string | null>(null);
   const sectionContentRef = useRef<HTMLDivElement>(null);
-  const openProfileSection = (section: ProfileSection) => {
-    const opening = openSection !== section;
-    setOpenSection(opening ? section : null);
-    // No mobile o conteúdo abre abaixo do menu: rola até ele (só ao abrir).
-    if (opening) {
-      requestAnimationFrame(() => {
-        if (window.innerWidth < 1024) {
-          sectionContentRef.current?.scrollIntoView({
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
-              .matches
-              ? 'auto'
-              : 'smooth',
-            block: 'start',
+  const openProfileSection = (
+    section: ProfileSection,
+    menuItem: string = section,
+    focusFieldId?: string
+  ) => {
+    // Clicar de novo no MESMO item fecha; clicar no item irmão (mesma
+    // seção, outro destino) mantém aberto e só troca o ativo/foco.
+    const closing = openSection === section && activeMenuItem === menuItem;
+    setOpenSection(closing ? null : section);
+    setActiveMenuItem(closing ? null : menuItem);
+    if (closing) return;
+    requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+      if (focusFieldId) {
+        const field = document.getElementById(focusFieldId);
+        if (field) {
+          field.scrollIntoView?.({
+            behavior: reducedMotion ? 'auto' : 'smooth',
+            block: 'center',
           });
+          field.focus({ preventScroll: true });
+          return;
         }
-      });
-    }
+      }
+      // No mobile o conteúdo abre abaixo do menu: rola até ele.
+      if (window.innerWidth < 1024) {
+        sectionContentRef.current?.scrollIntoView?.({
+          behavior: reducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }
+    });
+  };
+  // Itens que navegam para outra aba (Contas e cartões/Assinaturas):
+  // só o clicado fica ativo e nenhuma seção do perfil fica aberta.
+  const markNavigateMenuItem = (menuItem: string) => {
+    setOpenSection(null);
+    setActiveMenuItem(menuItem);
   };
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
@@ -652,6 +678,8 @@ export function useProfileForm(props: ProfileViewProps) {
 
   return {
     openSection,
+    activeMenuItem,
+    markNavigateMenuItem,
     sectionContentRef,
     name,
     setName,

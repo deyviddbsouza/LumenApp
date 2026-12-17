@@ -4,6 +4,7 @@ import { type UserProfile, type StoredUserRecord, type LocalDatabaseFile, LOCAL_
 import type { DbConstructor } from './base.ts';
 import { supabaseSessionStore } from '../supabaseSessionStore.ts';
 import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
+import { sanitizeStoredPreferences } from '../../src/utils/preferences.ts';
 
 /** Sync: identidade local↔Auth (rekey, perfil Auth, leitura do store local). */
 export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
@@ -18,7 +19,7 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
         try {
           await client.query('BEGIN');
           const res = await client.query(
-            `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at
+            `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at
              FROM public.lumen_users WHERE id = $1 LIMIT 1`,
             [oldId]
           );
@@ -31,8 +32,8 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
             );
             await client.query(
               `INSERT INTO public.lumen_users
-                (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, NOW())
+                (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, NOW())
                ON CONFLICT (id) DO UPDATE SET
                  email = EXCLUDED.email,
                  password_hash = COALESCE(NULLIF(EXCLUDED.password_hash, ''), public.lumen_users.password_hash),
@@ -50,6 +51,7 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
                 r.monthly_income_cents ?? null,
                 r.bio ?? null,
                 JSON.stringify(parseCustomFields(r.custom_fields)),
+                JSON.stringify(sanitizeStoredPreferences(r.preferences) ?? {}),
                 r.created_at ?? new Date().toISOString(),
               ]
             );

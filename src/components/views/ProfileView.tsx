@@ -63,6 +63,8 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
   const form = useProfileForm(props);
   const {
     openSection,
+    activeMenuItem,
+    markNavigateMenuItem,
     openProfileSection,
     sectionContentRef,
     initials,
@@ -274,8 +276,8 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 <User className="h-5 w-5" aria-hidden="true" />,
                 'Dados pessoais',
                 'Nome, telefone, cidade e objetivo',
-                () => openProfileSection('dados'),
-                openSection === 'dados'
+                () => openProfileSection('dados', 'dados'),
+                activeMenuItem === 'dados'
               )}
               {menuItem(
                 <Wallet className="h-5 w-5" aria-hidden="true" />,
@@ -284,22 +286,22 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                   user.monthlyIncomeCents !== undefined
                   ? formatBRL(user.monthlyIncomeCents)
                   : 'Não informada',
-                () => openProfileSection('dados'),
-                openSection === 'dados'
+                () => openProfileSection('dados', 'renda', 'prof-income'),
+                activeMenuItem === 'renda'
               )}
               {menuItem(
                 <Plus className="h-5 w-5" aria-hidden="true" />,
                 'Informações extras',
                 'Chave PIX, referências e outros dados livres',
                 () => openProfileSection('extras'),
-                openSection === 'extras'
+                activeMenuItem === 'extras'
               )}
               {menuItem(
                 <KeyRound className="h-5 w-5" aria-hidden="true" />,
                 'Segurança',
                 'Senha de acesso',
                 () => openProfileSection('seguranca'),
-                openSection === 'seguranca'
+                activeMenuItem === 'seguranca'
               )}
             </>
           )}
@@ -312,21 +314,29 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                   <CreditCard className="h-5 w-5" aria-hidden="true" />,
                   'Contas e cartões',
                   null,
-                  () => onNavigate('accounts')
+                  () => {
+                    markNavigateMenuItem('contas');
+                    onNavigate('accounts');
+                  },
+                  activeMenuItem === 'contas'
                 )}
               {onNavigate &&
                 menuItem(
                   <Repeat className="h-5 w-5" aria-hidden="true" />,
                   'Assinaturas',
                   'Ficam em Contas e cartões',
-                  () => onNavigate('accounts')
+                  () => {
+                    markNavigateMenuItem('assinaturas');
+                    onNavigate('accounts', 'subscriptions');
+                  },
+                  activeMenuItem === 'assinaturas'
                 )}
               {menuItem(
                 <Bell className="h-5 w-5" aria-hidden="true" />,
                 'Lembretes',
                 'Avisos na tela principal',
                 () => openProfileSection('lembretes'),
-                openSection === 'lembretes'
+                activeMenuItem === 'lembretes'
               )}
               {menuItem(
                 <Moon className="h-5 w-5" aria-hidden="true" />,
@@ -337,7 +347,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                     ? 'Segue o sistema'
                     : 'Claro (padrão)',
                 () => openProfileSection('tema'),
-                openSection === 'tema'
+                activeMenuItem === 'tema'
               )}
               {menuItem(
                 <Tag className="h-5 w-5" aria-hidden="true" />,
@@ -346,7 +356,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                   ? 'Crie as suas, além das padrão'
                   : `${state.categories.length} personalizada${state.categories.length === 1 ? '' : 's'}`,
                 () => openProfileSection('categorias'),
-                openSection === 'categorias'
+                activeMenuItem === 'categorias'
               )}
               {(onOpenImport || onNavigate) &&
                 menuItem(
@@ -369,14 +379,14 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 'Exportar dados',
                 'Baixe um JSON com tudo da sua conta',
                 () => openProfileSection('exportar'),
-                openSection === 'exportar'
+                activeMenuItem === 'exportar'
               )}
               {menuItem(
                 <Trash2 className="h-5 w-5" aria-hidden="true" />,
                 'Limpar meus dados',
                 'Apaga lançamentos, contas e cartões, com confirmação',
                 () => openProfileSection('controle'),
-                openSection === 'controle'
+                activeMenuItem === 'controle'
               )}
             </>
           )}

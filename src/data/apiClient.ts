@@ -9,6 +9,10 @@ import type {
   Transaction,
 } from '../types/lumen';
 import type { LumenState } from './lumenRepository';
+import type {
+  UserPreferences,
+  UserPreferencesPatch,
+} from '../utils/preferences';
 
 export interface AuthUser {
   id: string;
@@ -22,6 +26,8 @@ export interface AuthUser {
   monthlyIncomeCents?: number | null;
   bio?: string;
   customFields: ProfileCustomField[];
+  /** Tema + lembretes na conta; null/ausente = ainda não sincronizou. */
+  preferences?: UserPreferences | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -192,6 +198,22 @@ export const lumenApi = {
       {
         method: 'PATCH',
         body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  /**
+   * Salva tema/lembretes na conta (patch parcial, merge no servidor).
+   * Devolve as preferências completas já mescladas.
+   */
+  async updatePreferences(
+    patch: UserPreferencesPatch
+  ): Promise<{ preferences: UserPreferences }> {
+    return apiRequest<{ preferences: UserPreferences }>(
+      '/api/auth/preferences',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
       }
     );
   },

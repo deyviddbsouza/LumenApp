@@ -19,6 +19,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
     monthly_income_cents BIGINT,
     bio TEXT,
     custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
+    preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );`,
@@ -31,6 +32,8 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS monthly_income_cents BIGINT;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS bio TEXT;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;`,
+  // Preferências na conta (tema + lembretes); '{}' = ainda não sincronizou.
+  `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS preferences JSONB NOT NULL DEFAULT '{}'::jsonb;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
   // Versão de sessão: incrementar invalida tokens emitidos antes.
@@ -341,7 +344,8 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
         public.lumen_categories
         FROM authenticated;
       GRANT SELECT (id, name, email, avatar_color, phone, city, occupation,
-        birth_date, monthly_income_cents, bio, custom_fields, created_at,
+        birth_date, monthly_income_cents, bio, custom_fields, preferences,
+        created_at,
         updated_at) ON public.lumen_users TO authenticated;
       GRANT SELECT ON public.lumen_accounts, public.lumen_credit_cards,
         public.lumen_transactions, public.lumen_subscriptions,

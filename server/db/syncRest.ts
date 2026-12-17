@@ -28,6 +28,7 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
         monthly_income_cents: user.monthlyIncomeCents ?? null,
         bio: user.bio ?? null,
         custom_fields: user.customFields ?? [],
+        ...(user.preferences ? { preferences: user.preferences } : {}),
         created_at: user.createdAt,
         updated_at: nowIso,
       });

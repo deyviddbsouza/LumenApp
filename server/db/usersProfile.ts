@@ -3,6 +3,12 @@ import {
   normalizeAvatarColor,
   sanitizeAvatarColor,
 } from '../../src/utils/avatarColors.ts';
+import {
+  mergePreferences,
+  validatePreferencesPatch,
+  type UserPreferences,
+  type UserPreferencesPatch,
+} from '../../src/utils/preferences.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Usuários: perfil e exclusão da conta. */
@@ -90,7 +96,7 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
                custom_fields = $10::jsonb,
                updated_at = NOW()
            WHERE id = $11
-           RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at`,
+           RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at`,
           [
             nextName,
             nextEmail,
@@ -130,7 +136,7 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
           })
           .eq('id', userId)
           .select(
-            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at'
           )
           .maybeSingle();
         throwIfRestError(error, 'Erro ao atualizar perfil');
@@ -165,6 +171,60 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
       await this.syncAuthProfileForUser(pub);
       await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
       return pub;
+    }
+
+    /**
+     * Preferências na conta (tema + lembretes): merge do patch
+     * parcial sobre o que já está gravado, para um aparelho mudar o
+     * tema sem apagar os lembretes escolhidos no outro. Defesa em
+     * profundidade: patch inválido é 400 mesmo de chamador interno
+     * (a rota já valida antes). Não sincroniza metadados do Auth —
+     * a coluna é a fonte única.
+     */
+    async updateUserPreferences(
+      userId: string,
+      patch: UserPreferencesPatch
+    ): Promise<UserPreferences | null> {
+      const check = validatePreferencesPatch(patch);
+      if (!check.valid) throw new DbHttpError(400, check.error);
+      const existing = await this.findUserById(userId);
+      if (!existing) return null;
+      const next = mergePreferences(existing.preferences, check.patch);
+
+      if (this.isPostgresActive() && this.pool) {
+        const res = await this.pool.query(
+          `UPDATE public.lumen_users
+           SET preferences = $1::jsonb, updated_at = NOW()
+           WHERE id = $2
+           RETURNING preferences`,
+          [JSON.stringify(next), userId]
+        );
+        if (res.rows.length === 0) return null;
+        return next;
+      }
+
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const { data, error } = await this.supabaseAdmin
+          .from('lumen_users')
+          .update({
+            preferences: next,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', userId)
+          .select('preferences')
+          .maybeSingle();
+        throwIfRestError(error, 'Erro ao salvar preferências');
+        if (!data) return null;
+        return next;
+      }
+
+      const db = this.loadLocal();
+      const u = db.users[userId];
+      if (!u) return null;
+      u.preferences = next;
+      u.updatedAt = new Date().toISOString();
+      this.saveLocal();
+      return next;
     }
 
     async deleteUserAccount(userId: string): Promise<void> {

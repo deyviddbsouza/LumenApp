@@ -21,6 +21,7 @@ import {
 } from '../../src/utils/passwordRecovery.ts';
 import { resolveEmailConfirmationRedirectUrl } from '../../src/utils/emailConfirmation.ts';
 import { validateProfilePatchFields } from '../../src/utils/profileValidation.ts';
+import { validatePreferencesPatch } from '../../src/utils/preferences.ts';
 import { logError, logNotice } from '../logError.ts';
 import {
   asyncHandler,
@@ -713,6 +714,36 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
     }
     logError('Update profile error:', err);
     res.status(500).json({ error: 'Erro ao atualizar perfil.' });
+  }
+});
+
+/**
+ * Preferências na conta (tema + lembretes), patch parcial com merge
+ * no servidor: mudar o tema no celular não apaga os lembretes
+ * escolhidos no computador. Rota dedicada (não o PATCH de perfil)
+ * para o toggle não passar pela lógica de e-mail/senha nem pela
+ * sincronização de metadados do Auth. Chave desconhecida ou valor
+ * inválido é 400 sem gravar — ignorar em silêncio esconderia bug.
+ */
+app.patch('/api/auth/preferences', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const check = validatePreferencesPatch(req.body ?? {});
+    if (!check.valid) {
+      res.status(400).json({ error: check.error });
+      return;
+    }
+    const preferences = await lumenDb.updateUserPreferences(
+      req.userId!,
+      check.patch
+    );
+    if (!preferences) {
+      res.status(404).json({ error: 'Usuário não encontrado.' });
+      return;
+    }
+    res.json({ preferences });
+  } catch (err) {
+    logError('Update preferences error:', err);
+    res.status(500).json({ error: 'Erro ao salvar preferências.' });
   }
 });
 

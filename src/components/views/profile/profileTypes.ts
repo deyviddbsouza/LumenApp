@@ -10,7 +10,7 @@ export interface ProfileViewProps {
   onUserUpdated: (user: AuthUser) => void;
   onClearFinancialData: () => Promise<boolean>;
   onLogout: () => void;
-  onNavigate?: (section: SectionId) => void;
+  onNavigate?: (section: SectionId, target?: 'subscriptions') => void;
   /** Abre o modal de importação de extrato sem sair do Perfil. */
   onOpenImport?: () => void;
   onSaveCategory: (

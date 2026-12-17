@@ -29,29 +29,12 @@ import { MobileBottomNav, Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/views/OverviewView';
 import { ViewSkeleton } from './components/ViewSkeleton';
-import {
-  buildReminders,
-  DEFAULT_REMINDER_PREFS,
-  loadReminderPrefs,
-  saveReminderPrefs,
-  type Reminder,
-  type ReminderPrefs,
-} from './utils/reminders';
+import { buildReminders, type Reminder } from './utils/reminders';
 import { useAuth } from './hooks/useAuth';
 import { useData } from './hooks/useData';
 import { useModals } from './hooks/useModals';
 import { usePageVisibility } from './hooks/usePageVisibility';
-import {
-  applyTheme,
-  DEFAULT_THEME_PREFERENCE,
-  loadThemePreference,
-  parseThemePreference,
-  THEME_BOOT_KEY,
-  resolveTheme,
-  saveThemePreference,
-  systemPrefersDark,
-  type ThemePreference,
-} from './utils/theme';
+import { usePreferences } from './hooks/usePreferences';
 
 // Code splitting: secondary screens and modals load on demand, keeping the
 // first paint (dashboard) light. AuthScreen também é lazy: quem já tem
@@ -230,9 +213,20 @@ export default function App() {
     mode: 'pending' | 'income' | 'expense';
     nonce: number;
   } | null>(null);
-  // Lembretes: liga/desliga por tipo, salvo por usuário neste aparelho.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileImportOpen, setProfileImportOpen] = useState(false);
+  // Alvo de rolagem ao abrir Contas e cartões pelo Perfil
+  // ("Assinaturas" cai direto na seção; nonce repete a rolagem).
+  const [accountsFocusNonce, setAccountsFocusNonce] = useState(0);
+  const handleProfileNavigate = useCallback(
+    (section: SectionId, target?: 'subscriptions') => {
+      if (section === 'accounts' && target === 'subscriptions') {
+        setAccountsFocusNonce(Date.now());
+      }
+      setActiveSection(section);
+    },
+    []
+  );
 
   const data = useData({
     showToast,
@@ -301,54 +295,19 @@ export default function App() {
     },
   });
 
-  // Tema opcional (claro é o padrão): preferência por usuário, aplicada
-  // no <html>; 'system' acompanha o prefers-color-scheme ao vivo. O
-  // script inline do index.html já aplicou o último tema antes da
-  // pintura; aqui sincronizamos com a conta logada.
-  const [themePreference, setThemePreference] = useState<ThemePreference>(
-    () => {
-      try {
-        return parseThemePreference(
-          window.localStorage.getItem(THEME_BOOT_KEY)
-        );
-      } catch {
-        return DEFAULT_THEME_PREFERENCE;
-      }
-    }
-  );
-  useEffect(() => {
-    if (user) setThemePreference(loadThemePreference(user.id));
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    applyTheme(resolveTheme(themePreference, systemPrefersDark()));
-    if (themePreference !== 'system') return;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () =>
-      applyTheme(resolveTheme('system', media.matches));
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, [themePreference]);
-  const handleThemePreferenceChange = useCallback(
-    (preference: ThemePreference) => {
-      setThemePreference(preference);
-      if (user) saveThemePreference(user.id, preference);
-    },
-    [user]
-  );
+  // Tema + lembretes sincronizados na conta (localStorage é só
+  // cache anti-flash/offline) — ver hooks/usePreferences.
+  const {
+    themePreference,
+    handleThemePreferenceChange,
+    reminderPrefs,
+    handleReminderPrefsChange,
+  } = usePreferences(user, (preferences) => {
+    setUser((current) =>
+      current ? { ...current, preferences } : current
+    );
+  });
 
-  const [reminderPrefs, setReminderPrefs] = useState<ReminderPrefs>(
-    DEFAULT_REMINDER_PREFS
-  );
-  useEffect(() => {
-    if (user) setReminderPrefs(loadReminderPrefs(user.id));
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const handleReminderPrefsChange = useCallback(
-    (prefs: ReminderPrefs) => {
-      setReminderPrefs(prefs);
-      if (user) saveReminderPrefs(user.id, prefs);
-    },
-    [user]
-  );
   const reminders = useMemo(
     () =>
       user
@@ -633,6 +592,10 @@ export default function App() {
               {activeSection === 'accounts' && (
                 <AccountsAndCardsView
                   state={state}
+                  focusSubscriptionsNonce={accountsFocusNonce}
+                  onFocusSubscriptionsConsumed={() =>
+                    setAccountsFocusNonce(0)
+                  }
                   privacyHidden={privacyHidden}
                   onAddAccount={() => {
                     setEditingAccount(null);
@@ -706,7 +669,7 @@ export default function App() {
                   onUserUpdated={setUser}
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}
-                  onNavigate={setActiveSection}
+                  onNavigate={handleProfileNavigate}
                   onOpenImport={() => setProfileImportOpen(true)}
                   onSaveCategory={handleSaveCategory}
                   onDeleteCategory={confirmDeleteCategory}

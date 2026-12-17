@@ -7,6 +7,7 @@ import {
   normalizeAvatarColor,
 } from '../../src/utils/avatarColors.ts';
 import { PROFILE_FIELD_LIMITS } from '../../src/utils/profileValidation.ts';
+import { sanitizeStoredPreferences } from '../../src/utils/preferences.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Usuários: busca e criação (autenticação). */
@@ -17,7 +18,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       const normalized = email.trim().toLowerCase();
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
-          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at
+          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at
            FROM public.lumen_users WHERE LOWER(BTRIM(email)) = $1 LIMIT 1`,
           [normalized]
         );
@@ -33,7 +34,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const { data, error } = await this.supabaseAdmin
           .from('lumen_users')
           .select(
-            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at'
           )
           .eq('email', normalized)
           .limit(1);
@@ -56,6 +57,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         ? {
             ...match,
             customFields: Array.isArray(match.customFields) ? match.customFields : [],
+            preferences: sanitizeStoredPreferences(match.preferences),
           }
         : null;
     }
@@ -63,7 +65,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
     async findUserById(userId: string): Promise<UserProfile | null> {
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
-          `SELECT id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at
+          `SELECT id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at
            FROM public.lumen_users WHERE id = $1 LIMIT 1`,
           [userId]
         );
@@ -75,7 +77,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const { data, error } = await this.supabaseAdmin
           .from('lumen_users')
           .select(
-            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at'
           )
           .eq('id', userId)
           .limit(1);
@@ -105,7 +107,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       const memoryVersion = this.sessionVersions.get(userId) ?? 0;
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
-          `SELECT id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at, session_version
+          `SELECT id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at, session_version
            FROM public.lumen_users WHERE id = $1 LIMIT 1`,
           [userId]
         );
@@ -124,7 +126,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const { data, error } = await this.supabaseAdmin
           .from('lumen_users')
           .select(
-            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at, session_version'
+            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at, session_version'
           )
           .eq('id', userId)
           .limit(1);
@@ -152,7 +154,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
     async findUserWithHashById(userId: string): Promise<StoredUserRecord | null> {
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
-          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at
+          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at
            FROM public.lumen_users WHERE id = $1 LIMIT 1`,
           [userId]
         );
@@ -168,7 +170,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const { data, error } = await this.supabaseAdmin
           .from('lumen_users')
           .select(
-            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at'
           )
           .eq('id', userId)
           .limit(1);
@@ -186,7 +188,11 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       const db = this.loadLocal();
       const u = db.users[userId];
       return u
-        ? { ...u, customFields: Array.isArray(u.customFields) ? u.customFields : [] }
+        ? {
+            ...u,
+            customFields: Array.isArray(u.customFields) ? u.customFields : [],
+            preferences: sanitizeStoredPreferences(u.preferences),
+          }
         : null;
     }
 
@@ -242,7 +248,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
              email = EXCLUDED.email,
              password_hash = COALESCE(NULLIF(EXCLUDED.password_hash, ''), public.lumen_users.password_hash),
              updated_at = NOW()
-           RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at`,
+           RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at`,
           [
             id,
             input.name.trim(),
@@ -283,7 +289,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
             updated_at: nowIso,
           })
           .select(
-            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at'
+            'id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at'
           )
           .single();
         if (error || !data) {

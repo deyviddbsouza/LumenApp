@@ -116,6 +116,9 @@ ordem** e antes do deploy do código que depende delas:
    com índice único parcial por usuário (reimportação não duplica).
 7. `007_lumen_users_session_version.sql` — `session_version` em
    `lumen_users` (revogação de sessões conferida em toda requisição).
+8. `008_lumen_users_preferences.sql` — `preferences` (jsonb) em
+   `lumen_users`: tema e lembretes guardados na conta, com o
+   localStorage só como cache anti-flash/offline.
 
 RLS ligado em tudo: `authenticated` só lê os próprios registros
 (SELECT), `anon` não acessa nada e **toda escrita passa pelo

@@ -1,8 +1,9 @@
 /**
  * Tema opcional do Lumen: claro (identidade padrão), escuro ou sistema.
  *
- * A preferência é salva por usuário no localStorage (mesmo padrão dos
- * lembretes) e também numa chave global "último tema usado", que o script
+ * A preferência vive na conta (lumen_users.preferences, ver
+ * utils/preferences e hooks/usePreferences); aqui fica o cache no
+ * localStorage por usuário e a chave global "último tema usado", que o script
  * inline do index.html lê antes da primeira pintura para não piscar o
  * tema errado no login/intro. O padrão é claro: quem nunca mexeu não vê
  * mudança nenhuma.

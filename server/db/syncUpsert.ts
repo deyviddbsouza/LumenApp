@@ -1,6 +1,7 @@
 import { toPublicProfile, createEmptyUserData } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
+import { sanitizeStoredPreferences } from '../../src/utils/preferences.ts';
 
 /** Sync: upsert em massa dos registros locais no Supabase. */
 export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
@@ -23,8 +24,8 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
             await client.query('BEGIN');
             await client.query(
               `INSERT INTO public.lumen_users
-                (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, created_at, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, NOW())
+                (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, NOW())
                ON CONFLICT (id) DO UPDATE SET
                  name = EXCLUDED.name,
                  email = EXCLUDED.email,
@@ -38,6 +39,10 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                  custom_fields = CASE
                    WHEN jsonb_array_length(EXCLUDED.custom_fields) > 0 THEN EXCLUDED.custom_fields
                    ELSE public.lumen_users.custom_fields
+                 END,
+                 preferences = CASE
+                   WHEN EXCLUDED.preferences <> '{}'::jsonb THEN EXCLUDED.preferences
+                   ELSE public.lumen_users.preferences
                  END,
                  updated_at = NOW()`,
               [
@@ -53,6 +58,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                 u.monthlyIncomeCents ?? null,
                 u.bio ?? null,
                 JSON.stringify(u.customFields ?? []),
+                JSON.stringify(sanitizeStoredPreferences(u.preferences) ?? {}),
                 u.createdAt,
               ]
             );

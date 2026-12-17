@@ -43,8 +43,8 @@ export const TemaSection: React.FC<TemaSectionProps> = ({
       <div>
         <h3 className="text-[15px] font-bold text-ink-secondary">Tema</h3>
         <p className="text-xs text-ink-muted mt-0.5">
-          O claro é o padrão do Lumen. A escolha fica salva neste aparelho,
-          para a sua conta.
+          O claro é o padrão do Lumen. A escolha fica salva na sua conta e
+          vale em todos os aparelhos.
         </p>
       </div>
       <div
