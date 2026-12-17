@@ -445,11 +445,19 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 app.post('/api/auth/login', async (req: Request, res: Response) => {
   const startedAt = Date.now();
   try {
-    const { email, password } = req.body ?? {};
+    const { email, password, rememberMe } = req.body ?? {};
     if (!isNonEmptyString(email) || typeof password !== 'string' || password.length === 0) {
       res.status(400).json({ error: 'Informe e-mail e senha.' });
       return;
     }
+    if (rememberMe !== undefined && typeof rememberMe !== 'boolean') {
+      res.status(400).json({ error: 'Informe e-mail e senha.' });
+      return;
+    }
+    // "Manter conectado": marcado (padrão da tela e de quem não
+    // manda o campo) = 30 dias deslizante; desmarcado = 12 horas.
+    // O tipo vai assinado no token — o cliente não estica o prazo.
+    const sessionKind = rememberMe === false ? 'short' : 'long';
 
     const normalizedEmail = email.trim().toLowerCase();
     if (await isAuthRateLimited(req, normalizedEmail)) {
@@ -468,7 +476,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     //    com o Supabase Auth (migração de contas antigas).
     const localUser = await authenticateLocal(ctx);
     if (localUser) {
-      await issueSessionCookie(req, res, localUser);
+      await issueSessionCookie(req, res, localUser, sessionKind);
       res.json({ user: localUser });
       return;
     }
@@ -477,7 +485,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     //    conhecer a senha — autentica lá e re-sincroniza a linha.
     const viaSupabase = await authenticateViaSupabase(ctx);
     if (viaSupabase.kind === 'authenticated') {
-      await issueSessionCookie(req, res, viaSupabase.user);
+      await issueSessionCookie(req, res, viaSupabase.user, sessionKind);
       res.json({ user: viaSupabase.user });
       return;
     }

@@ -15,7 +15,45 @@ import { getSessionSecret } from './sessionSecret.ts';
 
 const SESSION_SECRET = getSessionSecret();
 
-const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/*
+ * Tipos de sessão ("Manter conectado" no login):
+ * - 'long'  (marcado, padrão): 30 dias, renovação deslizante;
+ * - 'short' (desmarcado): 12 horas, renovação deslizante — prazo
+ *   curto explícito em vez de cookie de sessão do navegador, que
+ *   no PWA do iOS pode sumir ao fechar o app e deslogar no meio
+ *   do uso;
+ * - 'legacy': tokens emitidos antes desta mudança (7 dias fixos,
+ *   sem iat/rem). Continuam válidos e passam a renovar no teto
+ *   antigo de 7 dias até o próximo login, quando a escolha do
+ *   checkbox vale — ninguém é deslogado nem promovido em silêncio.
+ * O tipo viaja DENTRO do payload assinado (rem): o cliente não
+ * consegue esticar o prazo adulterando o cookie, e a renovação
+ * reemite sempre o mesmo tipo.
+ */
+export type SessionKind = 'long' | 'short' | 'legacy';
+
+export const SESSION_LIFETIME_MS: Record<SessionKind, number> = {
+  long: 30 * 24 * 60 * 60 * 1000,
+  short: 12 * 60 * 60 * 1000,
+  legacy: 7 * 24 * 60 * 60 * 1000,
+};
+
+/*
+ * Renovação deslizante: sessão ativa renova quando já passou deste
+ * tempo desde a emissão (iat) — 24h nas longas/legadas, metade da
+ * validade (6h) na curta. Não é a cada requisição: Set-Cookie só
+ * quando a renovação é devida. Quem usa o app ao menos uma vez
+ * por janela nunca cai na tela de login por expiração; quem some
+ * por mais que o teto do tipo expira normalmente.
+ */
+const SESSION_RENEW_AFTER_MS: Record<SessionKind, number> = {
+  long: 24 * 60 * 60 * 1000,
+  short: SESSION_LIFETIME_MS.short / 2,
+  legacy: 24 * 60 * 60 * 1000,
+};
+
+/** Folga para relógio levemente adiantado entre instâncias. */
+const SESSION_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 interface TokenPayload {
   sub: string;
@@ -23,26 +61,60 @@ interface TokenPayload {
   exp: number;
   /** Versão de sessão; tokens antigos sem o campo valem como 0. */
   ver?: number;
+  /** Emissão (ms). Ausente só nos tokens legados de 7 dias. */
+  iat?: number;
+  /** "Manter conectado": true = 30 dias, false = 12 horas. */
+  rem?: boolean;
+}
+
+function sessionKindOf(payload: TokenPayload): SessionKind {
+  // Sem rem = legado (original sem iat, ou já renovado com iat):
+  // o tipo só nasce da escolha no login.
+  if (payload.rem === undefined) return 'legacy';
+  return payload.rem ? 'long' : 'short';
+}
+
+function buildTokenPayload(
+  user: { id: string; email: string },
+  ver: number,
+  kind: SessionKind,
+  now: number
+): TokenPayload {
+  return {
+    sub: user.id,
+    email: user.email,
+    iat: now,
+    exp: now + SESSION_LIFETIME_MS[kind],
+    ver,
+    // Legado renovado continua legado (sem rem): o teto de 7 dias
+    // só muda no próximo login, com a escolha do checkbox.
+    ...(kind === 'legacy' ? {} : { rem: kind === 'long' }),
+  };
 }
 
 /**
  * Emite a sessão SOMENTE no cookie httpOnly. O valor assinado nunca é
  * devolvido no corpo JSON nem exposto ao JavaScript: um XSS não tem
  * credencial reutilizável para ler/exfiltrar (cookie-only).
+ *
+ * Sem `kind` explícito (reemissão dentro de requisição autenticada:
+ * troca de senha/e-mail), preserva o tipo da sessão atual — uma
+ * sessão curta nunca vira longa por trocar a senha. O login passa
+ * o tipo escolhido no checkbox.
  */
 export async function issueSessionCookie(
   req: Request,
   res: Response,
-  user: { id: string; email: string }
+  user: { id: string; email: string },
+  kind?: SessionKind
 ): Promise<void> {
   const ver = await lumenDb.getSessionVersion(user.id);
-  const token = signToken({
-    sub: user.id,
-    email: user.email,
-    exp: Date.now() + SESSION_MAX_AGE_MS,
-    ver,
-  });
-  setSessionCookie(req, res, token);
+  const effectiveKind =
+    kind ?? (req as AuthenticatedRequest).sessionKind ?? 'long';
+  const token = signToken(
+    buildTokenPayload(user, ver, effectiveKind, Date.now())
+  );
+  setSessionCookie(req, res, token, SESSION_LIFETIME_MS[effectiveKind]);
 }
 
 function signToken(payload: TokenPayload): string {
@@ -74,11 +146,30 @@ export function verifyToken(token: string): TokenPayload | null {
       Buffer.from(encoded, 'base64url').toString('utf8')
     ) as TokenPayload;
     if (typeof parsed.sub !== 'string' || !parsed.sub) return null;
+    if (typeof parsed.email !== 'string' || !parsed.email) return null;
     if (typeof parsed.exp !== 'number' || Date.now() > parsed.exp) return null;
     if (
       parsed.ver !== undefined &&
       (!Number.isInteger(parsed.ver) || parsed.ver < 0)
     ) {
+      return null;
+    }
+    if (parsed.rem !== undefined && typeof parsed.rem !== 'boolean') {
+      return null;
+    }
+    if (parsed.iat !== undefined) {
+      // iat íntegro e coerente com o teto do tipo: mesmo um token
+      // assinado fora do fluxo normal não estica o prazo além do
+      // tipo que carrega.
+      if (!Number.isInteger(parsed.iat) || parsed.iat <= 0) return null;
+      if (parsed.iat > Date.now() + SESSION_CLOCK_SKEW_MS) return null;
+      if (parsed.exp <= parsed.iat) return null;
+      const lifetime = SESSION_LIFETIME_MS[sessionKindOf(parsed)];
+      if (parsed.exp - parsed.iat > lifetime + SESSION_CLOCK_SKEW_MS) {
+        return null;
+      }
+    } else if (parsed.rem !== undefined) {
+      // rem sem iat não é emitido por nenhum caminho: malformado.
       return null;
     }
     return parsed;
@@ -96,6 +187,8 @@ export interface AuthenticatedRequest<
   Params extends Record<string, string> = Record<string, string>,
 > extends Request<Params> {
   userId?: string;
+  /** Tipo da sessão autenticada (para reemissão preservar o prazo). */
+  sessionKind?: SessionKind;
 }
 
 const SESSION_COOKIE = 'lumen_session';
@@ -125,10 +218,15 @@ export function sessionCookieOptions(req: Request) {
   };
 }
 
-function setSessionCookie(req: Request, res: Response, token: string): void {
+function setSessionCookie(
+  req: Request,
+  res: Response,
+  token: string,
+  maxAgeMs: number
+): void {
   res.cookie(SESSION_COOKIE, token, {
     ...sessionCookieOptions(req),
-    maxAge: SESSION_MAX_AGE_MS,
+    maxAge: maxAgeMs,
   });
 }
 
@@ -196,10 +294,50 @@ export async function requireAuth(
       return;
     }
     req.userId = user.id;
+    req.sessionKind = sessionKindOf(payload);
+    maybeRenewSessionCookie(req, res, payload, user, currentVersion);
     next();
   } catch (err) {
     next(err);
   }
+}
+
+/*
+ * Rotas autenticadas que limpam ou reemitem o cookie por conta
+ * própria: renovar antes delas geraria dois Set-Cookie na mesma
+ * resposta. A renovação espera a próxima requisição comum.
+ */
+const SESSION_RENEWAL_SKIP = new Set([
+  'POST /api/auth/logout',
+  'POST /api/auth/logout-all',
+  'POST /api/auth/password',
+  'PATCH /api/auth/profile',
+  'DELETE /api/auth/profile',
+]);
+
+/**
+ * Renovação deslizante: sessão válida e ativa há mais que a janela
+ * do tipo ganha cookie novo (mesmo tipo, mesma session_version já
+ * conferida acima) na resposta desta requisição. Revogação não
+ * enfraquece: a versão continua conferida em toda requisição, e
+ * logout-all/troca/reset bumpam a versão e derrubam também o
+ * cookie renovado. Token legado sem iat renova na primeira
+ * requisição (passa a ter iat) e depois segue a janela de 24h.
+ */
+function maybeRenewSessionCookie(
+  req: AuthenticatedRequest,
+  res: Response,
+  payload: TokenPayload,
+  user: { id: string; email: string },
+  currentVersion: number
+): void {
+  if (SESSION_RENEWAL_SKIP.has(`${req.method} ${req.path}`)) return;
+  const kind = sessionKindOf(payload);
+  const now = Date.now();
+  const issuedAt = payload.iat ?? 0;
+  if (now - issuedAt < SESSION_RENEW_AFTER_MS[kind]) return;
+  const token = signToken(buildTokenPayload(user, currentVersion, kind, now));
+  setSessionCookie(req, res, token, SESSION_LIFETIME_MS[kind]);
 }
 
 export function isNonEmptyString(val: unknown): val is string {

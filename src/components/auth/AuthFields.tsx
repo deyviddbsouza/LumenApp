@@ -106,14 +106,12 @@ interface PasswordFieldProps {
   /** 'current' no login; 'new' no cadastro/redefinição (regras visíveis). */
   variant: 'current' | 'new';
   label?: string;
-  showForgotLink?: boolean;
 }
 
 export const PasswordField: React.FC<PasswordFieldProps> = ({
   form,
   variant,
   label = 'Senha',
-  showForgotLink = false,
 }) => (
   <div>
     <label
@@ -158,17 +156,6 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
 
     {variant === 'new' && <PasswordRules form={form} />}
 
-    {showForgotLink && (
-      <div className="mt-2 text-right">
-        <button
-          type="button"
-          onClick={() => form.switchMode('forgot')}
-          className="cursor-pointer text-xs font-semibold text-ink-faint-soft transition-colors hover:text-accent-text-hover-soft"
-        >
-          Esqueci minha senha
-        </button>
-      </div>
-    )}
   </div>
 );
 
@@ -203,6 +190,36 @@ const PasswordRules: React.FC<{ form: AuthFormState }> = ({ form }) => (
       );
     })}
   </ul>
+);
+
+/**
+ * Linha do login: "Manter conectado" (marcado = 30 dias com
+ * renovação deslizante; desmarcado = 12 horas) e o link de
+ * recuperação. Alvos de toque ≥44px nos dois.
+ */
+export const RememberMeRow: React.FC<{ form: AuthFormState }> = ({ form }) => (
+  <div className="-my-1 flex items-center justify-between gap-3">
+    <label
+      htmlFor="auth-remember-me"
+      className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-ink-secondary-soft"
+    >
+      <input
+        id="auth-remember-me"
+        type="checkbox"
+        checked={form.rememberMe}
+        onChange={(e) => form.setRememberMe(e.target.checked)}
+        className="h-5 w-5 shrink-0 rounded border-border accent-accent-border"
+      />
+      Manter conectado
+    </label>
+    <button
+      type="button"
+      onClick={() => form.switchMode('forgot')}
+      className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-ink-faint-soft transition-colors hover:text-accent-text-hover-soft"
+    >
+      Esqueci minha senha
+    </button>
+  </div>
 );
 
 export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({

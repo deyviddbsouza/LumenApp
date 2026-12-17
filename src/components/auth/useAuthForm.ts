@@ -42,6 +42,11 @@ export function useAuthForm({
   const [forgotSentMessage, setForgotSentMessage] = useState('');
   const [registerDoneMessage, setRegisterDoneMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  // "Manter conectado" marcado por padrão: app financeiro pessoal
+  // no aparelho do dono — mantém o comportamento de quem já usa
+  // (sessão longa) e desmarcar é a escolha explícita de sessão
+  // curta (12h), ex. num computador compartilhado.
+  const [rememberMe, setRememberMe] = useState(true);
   const [touched, setTouched] = useState({
     name: false,
     email: false,
@@ -167,7 +172,11 @@ export function useAuthForm({
     if (!emailValidation.valid || !password) return;
     setLoading(true);
     try {
-      const res = await lumenApi.login(emailValidation.normalized, password);
+      const res = await lumenApi.login(
+        emailValidation.normalized,
+        password,
+        rememberMe
+      );
       onAuthenticated(res.user);
     } catch (err) {
       setServerError(
@@ -234,6 +243,8 @@ export function useAuthForm({
     setConfirmPassword,
     showPassword,
     setShowPassword,
+    rememberMe,
+    setRememberMe,
     touched,
     setTouched,
     submitted,

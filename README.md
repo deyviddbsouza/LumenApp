@@ -169,8 +169,14 @@ LUMEN_TEST_DB_URL=postgresql://postgres:test@localhost:54329/lumen_test \
 
 ## Segurança (resumo)
 
-- Sessão **cookie-only**: cookie `httpOnly` (7 dias), `Secure`
-  forçado em produção, `SameSite=Lax`; nenhum token é devolvido no
+- Sessão **cookie-only**: cookie `httpOnly`, `Secure`
+  forçado em produção, `SameSite=Lax`; "Manter conectado" no login
+  (marcado por padrão) dá 30 dias com renovação deslizante
+  (renova após 24h de uso ativo), desmarcado dá 12 horas
+  (renova após 6h) — o tipo vai assinado no token, então o
+  cliente não estica o prazo, e a renovação respeita o tipo.
+  Tokens antigos de 7 dias renovam no teto antigo até o próximo
+  login. Nenhum token é devolvido no
   JSON, guardado em memória JavaScript ou aceito via
   `Authorization: Bearer` — um XSS não encontra credencial
   reutilizável para exfiltrar. Revogação por `session_version` no

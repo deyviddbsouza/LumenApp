@@ -107,6 +107,19 @@ const api = {
     if (!res.ok) throw new Error(body.error ?? 'Erro ao criar conta.');
     return body;
   }),
+  // Idem para o login com "Manter conectado" (loginRememberMe.test.tsx).
+  login: mock(async (email: string, password: string, rememberMe = true) => {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify({ email, password, rememberMe }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao entrar.');
+    return body;
+  }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async () => {}),
   restoreTransaction: mock(async (id: string) =>

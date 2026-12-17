@@ -150,11 +150,15 @@ export const lumenApi = {
 
   async login(
     email: string,
-    password: string
+    password: string,
+    rememberMe = true
   ): Promise<{ user: AuthUser }> {
+    // "Manter conectado": true = sessão de 30 dias com renovação
+    // deslizante; false = 12 horas. O prazo vai assinado no
+    // cookie pelo servidor — o cliente só escolhe o tipo.
     return apiRequest<{ user: AuthUser }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, rememberMe }),
     });
   },
 
