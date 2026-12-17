@@ -89,6 +89,8 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
               maxLength={40}
               onChange={(e) => setCategoryName(e.target.value)}
               placeholder="Ex: Academia"
+              aria-invalid={categoryError ? true : undefined}
+              aria-describedby={categoryError ? 'cat-name-error' : undefined}
               className="w-full rounded-card border border-border bg-card px-4 py-3 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-accent-ring-soft focus:border-accent-border"
             />
           </div>
@@ -155,7 +157,11 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
             </div>
           </div>
           {categoryError && (
-            <p className="text-xs font-medium text-danger-text" role="alert">
+            <p
+              id="cat-name-error"
+              className="text-xs font-medium text-danger-text"
+              role="alert"
+            >
               {categoryError}
             </p>
           )}

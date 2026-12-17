@@ -94,6 +94,17 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Mín. 8 caracteres fortes"
                   autoComplete="new-password"
+              aria-invalid={
+                (passwordSubmitted || newPassword.length > 0) &&
+                !newPasswordValidation.valid
+                  ? true
+                  : undefined
+              }
+              aria-describedby={
+                newPassword.length > 0 || passwordSubmitted
+                  ? 'pwd-new-rules'
+                  : undefined
+              }
               className={`w-full rounded-chip border px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 ${
                 (passwordSubmitted || newPassword.length > 0) &&
                 !newPasswordValidation.valid
@@ -105,7 +116,10 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
         </div>
 
         {(newPassword.length > 0 || passwordSubmitted) && (
-          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-control border border-border-subtle bg-surface-subtle p-2.5 text-xs">
+          <ul
+            id="pwd-new-rules"
+            className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-control border border-border-subtle bg-surface-subtle p-2.5 text-xs"
+          >
             {[
               { label: '8+ caracteres', ok: newPasswordChecks.minLength },
               { label: '1 maiúscula', ok: newPasswordChecks.hasUppercase },
@@ -128,6 +142,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
 
         {passwordFeedback && (
           <p
+            role={passwordFeedback.type === 'ok' ? 'status' : 'alert'}
             className={`text-xs rounded-chip px-3 py-2 border ${
               passwordFeedback.type === 'ok'
                 ? 'bg-success-tint border-success-border text-success-text'

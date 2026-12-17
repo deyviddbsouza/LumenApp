@@ -11,7 +11,7 @@ import type { AuthFormState } from './useAuthForm';
 
 export const LoginForm: React.FC<{ form: AuthFormState }> = ({ form }) => (
   <form onSubmit={form.handleLoginSubmit} noValidate className="mt-6 space-y-4">
-    <EmailField form={form} />
+    <EmailField form={form} autoComplete="username" />
     <PasswordField form={form} variant="current" />
     <RememberMeRow form={form} />
 

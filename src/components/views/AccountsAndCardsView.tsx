@@ -638,15 +638,23 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             <label className="mt-4 block text-xs font-semibold text-ink-secondary">
               Saldo real (R$)
               <input
+                id="adjust-balance-input"
                 value={targetBalanceInput}
-                onChange={(e) => setTargetBalanceInput(e.target.value)}
+                onChange={(e) => {
+                  setTargetBalanceInput(e.target.value);
+                  if (adjustError) setAdjustError(null);
+                }}
                 inputMode="decimal"
                 placeholder="2.130,78"
+                aria-invalid={adjustError ? true : undefined}
+                aria-describedby={
+                  adjustError ? 'adjust-balance-error' : undefined
+                }
                 className="mt-1.5 w-full rounded-chip border border-border px-3 py-2.5 text-sm font-numbers text-ink outline-none focus:border-accent-border"
               />
             </label>
             {adjustError && (
-              <p role="alert" className="mt-2 text-xs font-medium text-danger-text">{adjustError}</p>
+              <p id="adjust-balance-error" role="alert" className="mt-2 text-xs font-medium text-danger-text">{adjustError}</p>
             )}
             </div>
             <div className="lumen-modal-footer flex gap-2">

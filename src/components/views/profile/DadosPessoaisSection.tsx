@@ -91,6 +91,12 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               onChange={(e) => setName(e.target.value)}
               onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
               placeholder="Ex: Maria Silva"
+              aria-invalid={!nameValidation.valid ? true : undefined}
+              aria-describedby={
+                !nameValidation.valid && nameValidation.error
+                  ? 'prof-name-error'
+                  : undefined
+              }
               className={`w-full rounded-chip border px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 ${
                 !nameValidation.valid
                   ? 'border-danger-border-bright bg-danger-tint-soft focus:ring-danger-bright/20 focus:border-danger-bright'
@@ -98,7 +104,11 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               }`}
             />
             {!nameValidation.valid && nameValidation.error && (
-              <p className="mt-1 text-xs font-medium text-danger-text">
+              <p
+                id="prof-name-error"
+                role="alert"
+                className="mt-1 text-xs font-medium text-danger-text"
+              >
                 {nameValidation.error}
               </p>
             )}
@@ -116,10 +126,19 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               type="email"
               inputMode="email"
               autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onBlur={() => setEmail((prev) => prev.trim().toLowerCase())}
               placeholder="voce@exemplo.com"
+              aria-invalid={!emailValidation.valid ? true : undefined}
+              aria-describedby={
+                !emailValidation.valid && emailValidation.error
+                  ? 'prof-email-error'
+                  : undefined
+              }
               className={`w-full rounded-chip border px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 ${
                 !emailValidation.valid
                   ? 'border-danger-border-bright bg-danger-tint-soft focus:ring-danger-bright/20 focus:border-danger-bright'
@@ -127,7 +146,11 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               }`}
             />
             {!emailValidation.valid && emailValidation.error && (
-              <p className="mt-1 text-xs font-medium text-danger-text">
+              <p
+                id="prof-email-error"
+                role="alert"
+                className="mt-1 text-xs font-medium text-danger-text"
+              >
                 {emailValidation.error}
               </p>
             )}

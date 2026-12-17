@@ -35,9 +35,21 @@ const iconClassName = (hasError: string | null) =>
       : 'text-ink-faint-soft group-focus-within:text-accent-text'
   }`;
 
-export const FieldError: React.FC<{ message: string | null }> = ({ message }) =>
+/**
+ * Erro de campo ligado ao input por aria-describedby (id estável
+ * "<campo>-error") e anunciado com role="alert", mesmo padrão dos
+ * campos de senha do Perfil/ConfirmDialog.
+ */
+export const FieldError: React.FC<{
+  id: string;
+  message: string | null;
+}> = ({ id, message }) =>
   message ? (
-    <p className="mt-2 flex items-start gap-1.5 text-xs font-medium text-danger-text-bright">
+    <p
+      id={id}
+      role="alert"
+      className="mt-2 flex items-start gap-1.5 text-xs font-medium text-danger-text-bright"
+    >
       <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{message}</span>
     </p>
@@ -64,15 +76,31 @@ export const NameField: React.FC<{ form: AuthFormState }> = ({ form }) => (
         }}
         onBlur={form.handleNameBlur}
         placeholder="Ex: Maria Silva"
-        aria-invalid={Boolean(form.showNameError)}
+        aria-invalid={form.showNameError ? true : undefined}
+        aria-describedby={
+          form.showNameError ? 'auth-name-error' : undefined
+        }
         className={inputClassName(form.showNameError)}
       />
     </div>
-    <FieldError message={form.showNameError} />
+    <FieldError id="auth-name-error" message={form.showNameError} />
   </div>
 );
 
-export const EmailField: React.FC<{ form: AuthFormState }> = ({ form }) => (
+interface EmailFieldProps {
+  form: AuthFormState;
+  /**
+   * No login o e-mail é o identificador da conta: "username" é o
+   * que gerenciadores de senha esperam ao lado de
+   * current-password. Cadastro/esqueci usam "email".
+   */
+  autoComplete?: 'username' | 'email';
+}
+
+export const EmailField: React.FC<EmailFieldProps> = ({
+  form,
+  autoComplete = 'email',
+}) => (
   <div>
     <label
       htmlFor="auth-email"
@@ -85,7 +113,11 @@ export const EmailField: React.FC<{ form: AuthFormState }> = ({ form }) => (
       <input
         id="auth-email"
         type="email"
-        autoComplete="email"
+        inputMode="email"
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         value={form.email}
         onChange={(e) => {
           form.setEmail(e.target.value);
@@ -93,11 +125,14 @@ export const EmailField: React.FC<{ form: AuthFormState }> = ({ form }) => (
         }}
         onBlur={form.handleEmailBlur}
         placeholder="voce@exemplo.com"
-        aria-invalid={Boolean(form.showEmailError)}
+        aria-invalid={form.showEmailError ? true : undefined}
+        aria-describedby={
+          form.showEmailError ? 'auth-email-error' : undefined
+        }
         className={inputClassName(form.showEmailError)}
       />
     </div>
-    <FieldError message={form.showEmailError} />
+    <FieldError id="auth-email-error" message={form.showEmailError} />
   </div>
 );
 
@@ -135,7 +170,15 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         placeholder={
           variant === 'new' ? 'Mínimo de 8 caracteres' : 'Digite sua senha'
         }
-        aria-invalid={Boolean(form.showPasswordError)}
+        aria-invalid={form.showPasswordError ? true : undefined}
+        aria-describedby={
+          [
+            form.showPasswordError ? 'auth-password-error' : null,
+            variant === 'new' ? 'auth-password-rules' : null,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         className={`${inputClassName(form.showPasswordError)} pr-12`}
       />
       <IconButton
@@ -152,7 +195,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         )}
       </IconButton>
     </div>
-    <FieldError message={form.showPasswordError} />
+    <FieldError id="auth-password-error" message={form.showPasswordError} />
 
     {variant === 'new' && <PasswordRules form={form} />}
 
@@ -160,7 +203,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
 );
 
 const PasswordRules: React.FC<{ form: AuthFormState }> = ({ form }) => (
-  <ul className="mt-3 space-y-1.5">
+  <ul id="auth-password-rules" className="mt-3 space-y-1.5">
     {form.passwordRules.map((rule) => {
       const showFail = (form.touched.password || form.submitted) && !rule.met;
       return (
@@ -247,11 +290,19 @@ export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({
           form.clearServerError();
         }}
         placeholder="Repita a nova senha"
-        aria-invalid={Boolean(form.showConfirmPasswordError)}
+        aria-invalid={form.showConfirmPasswordError ? true : undefined}
+        aria-describedby={
+          form.showConfirmPasswordError
+            ? 'auth-confirm-password-error'
+            : undefined
+        }
         className={inputClassName(form.showConfirmPasswordError)}
       />
     </div>
-    <FieldError message={form.showConfirmPasswordError} />
+    <FieldError
+      id="auth-confirm-password-error"
+      message={form.showConfirmPasswordError}
+    />
   </div>
 );
 
