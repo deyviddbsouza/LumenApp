@@ -89,6 +89,7 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
               />
               <input
                 type="search"
+                enterKeyHint="search"
                 data-autofocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

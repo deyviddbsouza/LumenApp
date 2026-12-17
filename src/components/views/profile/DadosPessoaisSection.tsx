@@ -93,6 +93,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             </label>
             <input
               id="prof-name"
+              enterKeyHint="next"
               type="text"
               autoComplete="name"
               value={name}
@@ -131,6 +132,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             </label>
             <input
               id="prof-email"
+              enterKeyHint="next"
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -183,6 +185,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               <input
                 ref={emailPasswordRef}
                 id="prof-email-password"
+                enterKeyHint="next"
                 type="password"
                 autoComplete="current-password"
                 value={emailChangePassword}
@@ -242,6 +245,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             </div>
             <input
               id="prof-phone"
+              enterKeyHint="next"
               type="tel"
               inputMode="tel"
               maxLength={15}
@@ -272,6 +276,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             </div>
             <input
               id="prof-city"
+              enterKeyHint="next"
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
@@ -301,6 +306,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             </div>
             <input
               id="prof-occ"
+              enterKeyHint="next"
               type="text"
               value={occupation}
               onChange={(e) => setOccupation(e.target.value)}
@@ -330,6 +336,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             </div>
             <input
               id="prof-birth"
+              enterKeyHint="next"
               type="date"
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
@@ -366,6 +373,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
               </span>
               <input
                 id="prof-income"
+                enterKeyHint="next"
                 type="text"
                 inputMode="decimal"
                 value={incomeInput}
@@ -398,6 +406,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
             </div>
             <textarea
               id="prof-bio"
+              enterKeyHint="enter"
               rows={3}
               value={bio}
               onChange={(e) => setBio(e.target.value)}

@@ -184,6 +184,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               </label>
               <input
                 id="card-issuer"
+                enterKeyHint="next"
                 type="text"
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
@@ -201,6 +202,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               </label>
               <input
                 id="card-name"
+                enterKeyHint="next"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -241,6 +243,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               </label>
               <input
                 id="card-digits"
+                enterKeyHint="next"
                 type="text"
                 inputMode="numeric"
                 maxLength={4}
@@ -268,6 +271,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               </span>
               <input
                 id="card-limit"
+                enterKeyHint="next"
                 type="text"
                 inputMode="decimal"
                 value={limitInput}
@@ -290,6 +294,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               </label>
               <input
                 id="card-closing"
+                enterKeyHint="next"
                 type="number"
                 inputMode="numeric"
                 min={1}
@@ -309,6 +314,7 @@ export const CardModal: React.FC<CardModalProps> = ({
               </label>
               <input
                 id="card-due"
+                enterKeyHint="done"
                 type="number"
                 inputMode="numeric"
                 min={1}

@@ -75,6 +75,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
             </label>
             <input
               id="pwd-current"
+              enterKeyHint="next"
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
@@ -109,6 +110,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
             </div>
             <input
               id="pwd-new"
+              enterKeyHint="done"
               type={showNewPassword ? 'text' : 'password'}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -245,6 +247,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               <input
                 ref={logoutAllPasswordRef}
                 id="logout-all-password"
+                enterKeyHint="done"
                 type="password"
                 autoComplete="current-password"
                 value={logoutAllPassword}

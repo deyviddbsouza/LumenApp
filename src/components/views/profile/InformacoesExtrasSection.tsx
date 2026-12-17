@@ -185,6 +185,7 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <input
               type="text"
+              enterKeyHint="next"
               value={newFieldLabel}
               onChange={(e) => {
                 setCustomFieldError(null);
@@ -197,6 +198,7 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
             />
             <input
               type="text"
+              enterKeyHint="done"
               value={newFieldValue}
               onChange={(e) => {
                 setCustomFieldError(null);
@@ -257,6 +259,7 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           type="text"
+                          enterKeyHint="next"
                           value={editFieldLabel}
                           onChange={(e) => {
                             setCustomFieldError(null);
@@ -267,6 +270,7 @@ export const InformacoesExtrasSection: React.FC<InformacoesExtrasSectionProps> =
                         />
                         <input
                           type="text"
+                          enterKeyHint="done"
                           value={editFieldValue}
                           onChange={(e) => {
                             setCustomFieldError(null);

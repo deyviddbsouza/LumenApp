@@ -24,6 +24,7 @@ import {
   shiftMonthKey,
 } from './utils/formatters';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { SyncErrorBanner } from './components/SyncErrorBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MobileBottomNav, Sidebar } from './components/Sidebar';
@@ -147,6 +148,10 @@ export default function App() {
   // Pausa as animações infinitas (login, skeleton, spinner) com a
   // aba/app oculto; retoma ao voltar. Ver usePageVisibility + index.css.
   usePageVisibility();
+  // Sem conexão, quem avisa é o indicador fixo; o banner de erro de
+  // sincronização só volta quando há conexão (aí o Tentar de novo
+  // faz sentido) — os dois juntos seriam o mesmo aviso duplicado.
+  const { isOffline } = useOnlineStatus();
   const [toast, setToast] = useState<{
     id: number;
     message: string;
@@ -520,7 +525,7 @@ export default function App() {
               : 'pt-4 sm:py-6'
           }`}
         >
-          {syncError && !loadingData && (
+          {syncError && !loadingData && !isOffline && (
             <SyncErrorBanner
               hasLoadedData={hasLoadedData}
               onRetry={() => void refreshData(false).catch(() => undefined)}

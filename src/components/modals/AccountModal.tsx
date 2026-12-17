@@ -159,6 +159,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </label>
             <input
               id="acc-inst"
+              enterKeyHint="next"
               type="text"
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
@@ -177,6 +178,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </label>
             <input
               id="acc-name"
+              enterKeyHint="next"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -223,6 +225,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </span>
                 <input
                   id="acc-balance"
+                  enterKeyHint="next"
                   type="text"
                   inputMode="decimal"
                   value={initialBalanceInput}
@@ -249,6 +252,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </label>
             <input
               id="acc-yield"
+              enterKeyHint="done"
               type="text"
               value={yieldLabel}
               onChange={(e) => setYieldLabel(e.target.value)}

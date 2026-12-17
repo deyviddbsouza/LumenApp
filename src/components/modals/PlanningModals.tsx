@@ -191,6 +191,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
               </span>
               <input
                 id="bud-limit"
+                enterKeyHint="done"
                 type="text"
                 inputMode="decimal"
                 value={limitInput}
@@ -385,6 +386,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
             </label>
             <input
               id="goal-title"
+              enterKeyHint="next"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -411,6 +413,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 </span>
                 <input
                   id="goal-target"
+                  enterKeyHint="next"
                   type="text"
                   inputMode="decimal"
                   value={targetInput}
@@ -438,6 +441,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 </span>
                 <input
                   id="goal-current"
+                  enterKeyHint="next"
                   type="text"
                   inputMode="decimal"
                   value={currentInput}
@@ -468,6 +472,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
                 </span>
                 <input
                   id="goal-monthly"
+                  enterKeyHint="next"
                   type="text"
                   inputMode="decimal"
                   value={monthlyInput}
@@ -488,6 +493,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               </label>
               <input
                 id="goal-date"
+                enterKeyHint="done"
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
@@ -703,6 +709,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
             </label>
             <input
               id="sub-name"
+              enterKeyHint="next"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -729,6 +736,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 </span>
                 <input
                   id="sub-amount"
+                  enterKeyHint="next"
                   type="text"
                   inputMode="decimal"
                   value={amountInput}
@@ -796,6 +804,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               </label>
               <input
                 id="sub-date"
+                enterKeyHint="next"
                 type="date"
                 value={nextBillingDate}
                 onChange={(e) => setNextBillingDate(e.target.value)}

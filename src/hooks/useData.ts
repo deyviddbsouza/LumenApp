@@ -23,6 +23,7 @@ import {
 } from '../utils/categories';
 import { formatBRL } from '../utils/formatters';
 import { applyGoalContribution } from '../utils/planningInsights';
+import { saveErrorMessage } from '../utils/connection';
 
 interface UseDataParams {
   showToast: (
@@ -156,7 +157,7 @@ export function useData({
         ),
       }));
       showToast('Lançamento salvo');
-    } catch {
+    } catch (err) {
       // Roll back: restore the previous object on edit, remove only
       // brand-new optimistic items.
       applyLocal((prev) => ({
@@ -166,7 +167,7 @@ export function useData({
           : prev.transactions.filter((t) => t.id !== tempId),
       }));
       void refreshData(true);
-      showToast('Não foi possível salvar. Tente de novo.', 'error');
+      showToast(saveErrorMessage(err, 'Não foi possível salvar. Tente de novo.'), 'error');
     }
   };
 
@@ -236,8 +237,8 @@ export function useData({
     }));
     try {
       await lumenApi.toggleTransaction(txId);
-    } catch {
-      showToast('Não foi possível atualizar o lançamento. Tente de novo.', 'error');
+    } catch (err) {
+      showToast(saveErrorMessage(err, 'Não foi possível atualizar o lançamento. Tente de novo.'), 'error');
       void refreshData(true);
     } finally {
       endInFlight(`tx:${txId}`);
@@ -268,8 +269,8 @@ export function useData({
       try {
         await lumenApi.deleteTransaction(txId);
         deleted = true;
-      } catch {
-        showToast('Não foi possível excluir. Tente de novo.', 'error');
+      } catch (err) {
+        showToast(saveErrorMessage(err, 'Não foi possível excluir. Tente de novo.'), 'error');
         void refreshData(true);
       } finally {
         endInFlight(`delete-tx:${txId}`);
@@ -293,13 +294,13 @@ export function useData({
           ),
         }));
         showToast('Transação restaurada');
-      } catch {
+      } catch (err) {
         applyLocal((prev) => ({
           ...prev,
           transactions: prev.transactions.filter((t) => t.id !== txId),
         }));
         showToast(
-          'Não foi possível restaurar a transação. Confira a lista e recrie se precisar.',
+          saveErrorMessage(err, 'Não foi possível restaurar a transação. Confira a lista e recrie se precisar.'),
           'error'
         );
         void refreshData(true);
@@ -339,8 +340,8 @@ export function useData({
       try {
         await args.deleteRemote(item.id);
         deleted = true;
-      } catch {
-        showToast('Não foi possível excluir. Tente de novo.', 'error');
+      } catch (err) {
+        showToast(saveErrorMessage(err, 'Não foi possível excluir. Tente de novo.'), 'error');
         void refreshData(true);
       } finally {
         endInFlight(`delete:${item.id}`);
@@ -355,10 +356,10 @@ export function useData({
         args.removeLocal();
         args.addLocal(saved);
         showToast(args.restoredMessage);
-      } catch {
+      } catch (err) {
         args.removeLocal();
         showToast(
-          'Não foi possível restaurar. Confira a lista e recrie se precisar.',
+          saveErrorMessage(err, 'Não foi possível restaurar. Confira a lista e recrie se precisar.'),
           'error'
         );
         void refreshData(true);
@@ -394,7 +395,7 @@ export function useData({
         accounts: prev.accounts.map((a) => (a.id === tempId ? saved : a)),
       }));
       showToast('Conta salva');
-    } catch {
+    } catch (err) {
       // Roll back: restore the previous object on edit, remove only
       // brand-new optimistic items.
       applyLocal((prev) => ({
@@ -404,9 +405,9 @@ export function useData({
           : prev.accounts.filter((a) => a.id !== tempId),
       }));
       void refreshData(true);
-      showToast('Não foi possível salvar. Tente de novo.', 'error');
+      showToast(saveErrorMessage(err, 'Não foi possível salvar. Tente de novo.'), 'error');
       if (options?.rethrow) {
-        throw new Error('Não foi possível salvar a conta.');
+        throw err;
       }
     }
   };
@@ -450,8 +451,8 @@ export function useData({
     try {
       await lumenApi.deleteAccount(accId);
       showToast('Conta excluída');
-    } catch {
-      showToast('Não foi possível excluir a conta. Tente de novo.', 'error');
+    } catch (err) {
+      showToast(saveErrorMessage(err, 'Não foi possível excluir a conta. Tente de novo.'), 'error');
       void refreshData(true);
     }
   };
@@ -479,7 +480,7 @@ export function useData({
         cards: prev.cards.map((c) => (c.id === tempId ? saved : c)),
       }));
       showToast('Cartão salvo');
-    } catch {
+    } catch (err) {
       // Roll back: restore the previous object on edit, remove only
       // brand-new optimistic items.
       applyLocal((prev) => ({
@@ -489,7 +490,7 @@ export function useData({
           : prev.cards.filter((c) => c.id !== tempId),
       }));
       void refreshData(true);
-      showToast('Não foi possível salvar. Tente de novo.', 'error');
+      showToast(saveErrorMessage(err, 'Não foi possível salvar. Tente de novo.'), 'error');
     }
   };
 
@@ -505,8 +506,8 @@ export function useData({
     try {
       await lumenApi.deleteCard(cardId);
       showToast('Cartão excluído');
-    } catch {
-      showToast('Não foi possível excluir o cartão. Tente de novo.', 'error');
+    } catch (err) {
+      showToast(saveErrorMessage(err, 'Não foi possível excluir o cartão. Tente de novo.'), 'error');
       void refreshData(true);
     }
   };
@@ -519,8 +520,8 @@ export function useData({
       await lumenApi.payCardInvoice(cardId, accountId);
       await refreshData(true);
       showToast('Fatura paga');
-    } catch {
-      showToast('Não foi possível pagar a fatura. Tente de novo.', 'error');
+    } catch (err) {
+      showToast(saveErrorMessage(err, 'Não foi possível pagar a fatura. Tente de novo.'), 'error');
       void refreshData(true);
     } finally {
       payingInvoiceRef.current = false;
@@ -550,7 +551,7 @@ export function useData({
         subscriptions: prev.subscriptions.map((s) => (s.id === tempId ? saved : s)),
       }));
       showToast('Assinatura salva');
-    } catch {
+    } catch (err) {
       // Roll back: restore the previous object on edit, remove only
       // brand-new optimistic items.
       applyLocal((prev) => ({
@@ -560,7 +561,7 @@ export function useData({
           : prev.subscriptions.filter((s) => s.id !== tempId),
       }));
       void refreshData(true);
-      showToast('Não foi possível salvar. Tente de novo.', 'error');
+      showToast(saveErrorMessage(err, 'Não foi possível salvar. Tente de novo.'), 'error');
     }
   };
 
@@ -576,8 +577,8 @@ export function useData({
     }));
     try {
       await lumenApi.toggleSubscription(subId);
-    } catch {
-      showToast('Não foi possível atualizar a assinatura. Tente de novo.', 'error');
+    } catch (err) {
+      showToast(saveErrorMessage(err, 'Não foi possível atualizar a assinatura. Tente de novo.'), 'error');
       void refreshData(true);
     } finally {
       endInFlight(`sub:${subId}`);
@@ -631,7 +632,7 @@ export function useData({
         budgets: prev.budgets.map((b) => (b.id === tempId ? saved : b)),
       }));
       showToast('Planejamento salvo');
-    } catch {
+    } catch (err) {
       // Roll back: restore the previous object on edit, remove only
       // brand-new optimistic items.
       applyLocal((prev) => ({
@@ -641,7 +642,7 @@ export function useData({
           : prev.budgets.filter((b) => b.id !== tempId),
       }));
       void refreshData(true);
-      showToast('Não foi possível salvar. Tente de novo.', 'error');
+      showToast(saveErrorMessage(err, 'Não foi possível salvar. Tente de novo.'), 'error');
     }
   };
 
@@ -692,7 +693,7 @@ export function useData({
         goals: prev.goals.map((g) => (g.id === tempId ? saved : g)),
       }));
       showToast('Meta salva');
-    } catch {
+    } catch (err) {
       // Roll back: restore the previous object on edit, remove only
       // brand-new optimistic items.
       applyLocal((prev) => ({
@@ -702,7 +703,7 @@ export function useData({
           : prev.goals.filter((g) => g.id !== tempId),
       }));
       void refreshData(true);
-      showToast('Não foi possível salvar. Tente de novo.', 'error');
+      showToast(saveErrorMessage(err, 'Não foi possível salvar. Tente de novo.'), 'error');
     }
   };
 
@@ -791,8 +792,8 @@ export function useData({
         }
       }
       return true;
-    } catch {
-      showToast('Não foi possível registrar o aporte. Tente de novo.', 'error');
+    } catch (err) {
+      showToast(saveErrorMessage(err, 'Não foi possível registrar o aporte. Tente de novo.'), 'error');
       void refreshData(true);
       return false;
     } finally {
@@ -845,7 +846,7 @@ export function useData({
       showToast(
         err instanceof Error && err.message
           ? err.message
-          : 'Não foi possível salvar a categoria. Tente de novo.',
+          : saveErrorMessage(err, 'Não foi possível salvar a categoria. Tente de novo.'),
         'error'
       );
       return false;
@@ -871,7 +872,7 @@ export function useData({
       showToast(
         err instanceof Error && err.message
           ? err.message
-          : 'Não foi possível excluir a categoria. Tente de novo.',
+          : saveErrorMessage(err, 'Não foi possível excluir a categoria. Tente de novo.'),
         'error'
       );
     }

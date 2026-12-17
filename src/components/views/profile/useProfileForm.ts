@@ -19,6 +19,7 @@ import {
   validatePassword,
 } from '../../../utils/authValidation';
 import { validateCategoryInput } from '../../../utils/categories';
+import { saveErrorMessage } from '../../../utils/connection';
 import { customFieldDocumentError } from '../../../utils/customFieldPrivacy';
 import type { ProfileSection, ProfileViewProps } from './profileTypes';
 
@@ -163,8 +164,10 @@ export function useProfileForm(props: ProfileViewProps) {
     let ok = false;
     try {
       ok = await onSaveCategory(validated, editingCategory?.id);
-    } catch {
-      setCategoryError('Não foi possível salvar a categoria. Tente de novo.');
+    } catch (err) {
+      setCategoryError(
+        saveErrorMessage(err, 'Não foi possível salvar a categoria. Tente de novo.')
+      );
     } finally {
       setSavingCategory(false);
     }
@@ -447,10 +450,13 @@ export function useProfileForm(props: ProfileViewProps) {
     try {
       const res = await lumenApi.updateProfile({ avatarColor: color });
       onUserUpdated(res.user);
-    } catch {
+    } catch (err) {
       setProfileFeedback({
         type: 'err',
-        text: 'Não foi possível trocar a cor do avatar. Tente de novo.',
+        text: saveErrorMessage(
+          err,
+          'Não foi possível trocar a cor do avatar. Tente de novo.'
+        ),
       });
     }
   };

@@ -422,6 +422,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             />
             <input
               type="text"
+              enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Nome, categoria ou valor"

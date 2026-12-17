@@ -60,6 +60,7 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             {hasAccount ? (
               <input
                 type="text"
+                enterKeyHint="go"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Ex: Mercado 185,40"

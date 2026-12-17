@@ -86,6 +86,7 @@ export const CategoriasSection: React.FC<CategoriasSectionProps> = ({ form, stat
             </label>
             <input
               id="cat-name"
+              enterKeyHint="done"
               type="text"
               value={categoryName}
               maxLength={40}

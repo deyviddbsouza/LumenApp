@@ -13,6 +13,10 @@ import type {
   UserPreferences,
   UserPreferencesPatch,
 } from '../utils/preferences';
+import {
+  notifyNetworkReachable,
+  notifyNetworkUnreachable,
+} from '../utils/connection';
 
 export interface AuthUser {
   id: string;
@@ -70,10 +74,18 @@ const AUTH_PATHS = [
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /**
+   * true só quando a chamada nem chegou ao servidor (offline, DNS,
+   * servidor inalcançável). Resposta do servidor — mesmo erro 500 —
+   * e timeout não são falha de rede: a tela usa isso para trocar o
+   * erro genérico pela mensagem específica de sem conexão.
+   */
+  network: boolean;
+  constructor(message: string, status: number, network = false) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.network = network;
   }
 }
 
@@ -105,15 +117,21 @@ async function apiRequest<T>(
       );
     }
     // Rede fora do ar / DNS / offline: nunca vaza o TypeError cru
-    // ("Failed to fetch") pra tela — mensagem clara em pt-BR.
+    // ("Failed to fetch") pra tela — mensagem clara em pt-BR. O
+    // aviso acende o indicador de sem conexão mesmo quando o
+    // aparelho se considera online (Wi-Fi sem internet).
+    notifyNetworkUnreachable();
     throw new ApiError(
       'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
-      0
+      0,
+      true
     );
   } finally {
     clearTimeout(timeoutId);
   }
 
+  // Qualquer resposta prova que o servidor está alcançável de novo.
+  notifyNetworkReachable();
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && !AUTH_PATHS.some((p) => path.startsWith(p))) {
@@ -275,13 +293,16 @@ export const lumenApi = {
           0
         );
       }
+      notifyNetworkUnreachable();
       throw new ApiError(
         'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
-        0
+        0,
+        true
       );
     } finally {
       clearTimeout(timeoutId);
     }
+    notifyNetworkReachable();
     if (!res.ok) {
       if (res.status === 401) {
         window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));

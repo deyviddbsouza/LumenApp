@@ -401,6 +401,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </label>
               <input
                 id="tx-title"
+                enterKeyHint="next"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -426,6 +427,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </span>
                 <input
                   id="tx-amount"
+                  enterKeyHint="next"
                   type="text"
                   inputMode="decimal"
                   value={amountInput}
@@ -447,6 +449,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </label>
               <input
                 id="tx-date"
+                enterKeyHint="next"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -598,6 +601,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </label>
                   <input
                     id="tx-inst-cur"
+                    enterKeyHint="next"
                     type="number"
                     inputMode="numeric"
                     min={1}
@@ -616,6 +620,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </label>
                   <input
                     id="tx-inst-tot"
+                    enterKeyHint="next"
                     type="number"
                     inputMode="numeric"
                     min={2}

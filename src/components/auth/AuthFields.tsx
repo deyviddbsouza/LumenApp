@@ -77,6 +77,7 @@ export const NameField: React.FC<{ form: AuthFormState }> = ({ form }) => (
       <User className={iconClassName(form.showNameError)} aria-hidden="true" />
       <input
         id="auth-name"
+        enterKeyHint="next"
         type="text"
         autoComplete="name"
         value={form.name}
@@ -105,11 +106,14 @@ interface EmailFieldProps {
    * current-password. Cadastro/esqueci usam "email".
    */
   autoComplete?: 'username' | 'email';
+  /** Login/cadastro: próximo é a senha. Esqueci: campo único, envia. */
+  enterKeyHint?: 'next' | 'go';
 }
 
 export const EmailField: React.FC<EmailFieldProps> = ({
   form,
   autoComplete = 'email',
+  enterKeyHint = 'next',
 }) => (
   <div>
     <label
@@ -122,6 +126,7 @@ export const EmailField: React.FC<EmailFieldProps> = ({
       <Mail className={iconClassName(form.showEmailError)} aria-hidden="true" />
       <input
         id="auth-email"
+        enterKeyHint={enterKeyHint}
         type="email"
         inputMode="email"
         autoComplete={autoComplete}
@@ -151,12 +156,15 @@ interface PasswordFieldProps {
   /** 'current' no login; 'new' no cadastro/redefinição (regras visíveis). */
   variant: 'current' | 'new';
   label?: string;
+  /** Login: envia. Cadastro: próximo é o aceite; redefinir: confirmar. */
+  enterKeyHint?: 'next' | 'go';
 }
 
 export const PasswordField: React.FC<PasswordFieldProps> = ({
   form,
   variant,
   label = 'Senha',
+  enterKeyHint = 'go',
 }) => {
   const caps = useCapsLockWarning('auth-password');
   return (
@@ -171,6 +179,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
       <Lock className={iconClassName(form.showPasswordError)} aria-hidden="true" />
       <input
         id="auth-password"
+        enterKeyHint={enterKeyHint}
         type={form.showPassword ? 'text' : 'password'}
         autoComplete={variant === 'new' ? 'new-password' : 'current-password'}
         value={form.password}
@@ -310,6 +319,7 @@ export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({
       />
       <input
         id="auth-confirm-password"
+        enterKeyHint="done"
         type={form.showPassword ? 'text' : 'password'}
         autoComplete="new-password"
         value={form.confirmPassword}

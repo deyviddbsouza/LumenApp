@@ -94,6 +94,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
               </label>
               <input
                 id="delete-account-phrase"
+                enterKeyHint="next"
                 type="text"
                 autoComplete="off"
                 value={deletePhrase}
@@ -113,6 +114,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
               <input
                 ref={deletePasswordRef}
                 id="delete-account-password"
+                enterKeyHint="done"
                 type="password"
                 autoComplete="current-password"
                 value={deletePassword}

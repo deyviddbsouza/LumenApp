@@ -3,6 +3,7 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { IntroSplash } from './components/IntroSplash.tsx';
+import { installEnterKeyNext } from './utils/enterKeyNext.ts';
 // Fontes hospedadas localmente (font-display: swap nos @font-face do
 // Fontsource) — sem Google Fonts: sem requisição bloqueante nem terceiros.
 import '@fontsource-variable/plus-jakarta-sans';
@@ -68,6 +69,10 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     },
   });
 }
+
+// Enter em campo com enterKeyHint="next" avança o foco em vez de
+// submeter o formulário no meio (ver utils/enterKeyNext).
+installEnterKeyNext();
 
 // A intro fica fora do App para não remontar (e reiniciar a animação)
 // quando ele troca entre loading, login e tela principal.

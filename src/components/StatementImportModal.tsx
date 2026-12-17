@@ -558,6 +558,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                     </label>
                     <input
                       id="import-bank-balance"
+                      enterKeyHint="done"
                       type="text"
                       inputMode="decimal"
                       autoComplete="off"

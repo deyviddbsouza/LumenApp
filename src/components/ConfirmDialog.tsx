@@ -171,6 +171,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               <input
                 ref={passwordRef}
                 id="confirm-dialog-password"
+                enterKeyHint="done"
                 type="password"
                 autoComplete="current-password"
                 value={password}

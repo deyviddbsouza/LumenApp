@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useModalA11y } from '../useModalA11y';
+import { saveErrorMessage } from '../../utils/connection';
 import { ModalPortal } from '../ModalPortal';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
 import {
@@ -621,6 +622,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               Saldo real (R$)
               <input
                 id="adjust-balance-input"
+                enterKeyHint="done"
                 value={targetBalanceInput}
                 onChange={(e) => {
                   setTargetBalanceInput(e.target.value);
@@ -666,8 +668,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                   try {
                     await onAdjustAccountBalance(adjustingAccount, target);
                     setAdjustingAccount(null);
-                  } catch {
-                    setAdjustError('Não foi possível ajustar. Tente novamente.');
+                  } catch (err) {
+                    setAdjustError(
+                      saveErrorMessage(err, 'Não foi possível ajustar. Tente novamente.')
+                    );
                   } finally {
                     setAdjustSaving(false);
                     adjustSavingRef.current = false;

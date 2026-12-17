@@ -10,7 +10,7 @@ import type { AuthFormState } from './useAuthForm';
 
 export const ForgotForm: React.FC<{ form: AuthFormState }> = ({ form }) => (
   <form onSubmit={form.handleForgotSubmit} noValidate className="mt-6 space-y-4">
-    <EmailField form={form} />
+    <EmailField form={form} enterKeyHint="go" />
 
     {form.forgotSentMessage && <SuccessBanner message={form.forgotSentMessage} />}
 

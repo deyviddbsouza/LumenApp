@@ -582,6 +582,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           </span>
                           <input
                             type="text"
+                            enterKeyHint="done"
                             inputMode="decimal"
                             value={aporteInput}
                             onChange={(e) => {

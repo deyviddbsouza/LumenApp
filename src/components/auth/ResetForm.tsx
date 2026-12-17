@@ -17,7 +17,7 @@ export const ResetForm: React.FC<{ form: AuthFormState }> = ({ form }) => {
   const hasToken = Boolean(form.recoveryAccessToken);
   return (
     <form onSubmit={form.handleResetSubmit} noValidate className="mt-6 space-y-4">
-      <PasswordField form={form} variant="new" label="Nova senha" />
+      <PasswordField form={form} variant="new" label="Nova senha" enterKeyHint="next" />
 
       {hasToken && <ConfirmPasswordField form={form} />}
 
