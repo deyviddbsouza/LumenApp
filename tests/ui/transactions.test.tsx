@@ -161,7 +161,7 @@ describe('Transações (interface)', () => {
     renderTransactions();
 
     await user.type(
-      screen.getByRole('textbox', { name: 'Buscar transação' }),
+      screen.getByRole('textbox', { name: 'Buscar transação por nome, categoria ou valor' }),
       'cafe'
     );
     expect(screen.getByText('Café da manhã')).toBeTruthy();

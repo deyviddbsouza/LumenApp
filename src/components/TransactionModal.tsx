@@ -342,7 +342,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => setTitle((prev) => formatTitleCaseBR(prev))}
-                placeholder="Ex: Supermercado, Salário, Conta de luz"
+                placeholder="Ex: Supermercado, Salário"
                 className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
               />
             </div>

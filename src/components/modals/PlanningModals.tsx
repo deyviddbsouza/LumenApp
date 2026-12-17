@@ -343,7 +343,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onBlur={() => setTitle((prev) => formatTitleCaseBR(prev))}
-              placeholder="Ex: Reserva de Emergência, Viagem"
+              placeholder="Ex: Reserva, Viagem"
               className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             />
           </div>
@@ -634,7 +634,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               onBlur={() => setName((prev) => formatTitleCaseBR(prev))}
-              placeholder="Ex: Streaming, Academia, Software"
+              placeholder="Ex: Streaming, Academia"
               className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             />
           </div>

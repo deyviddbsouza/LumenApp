@@ -57,18 +57,22 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-chip bg-ink-overlay-10 text-ink">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </div>
-            <input
-              type="text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={
-                hasAccount
-                  ? "Ex: 'Mercado 185,40' ou 'Salário +5400'"
-                  : 'Crie uma conta para lançamentos rápidos...'
-              }
-              aria-label="Lançamento rápido por texto"
-              className="w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-placeholder focus:outline-none py-1"
-            />
+            {hasAccount ? (
+              <input
+                type="text"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Ex: Mercado 185,40"
+                aria-label="Lançamento rápido por texto"
+                className="w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-placeholder focus:outline-none py-1"
+              />
+            ) : (
+              // Descrição como texto (não placeholder): placeholder de
+              // input é uma linha só e cortava na borda em 320/360px.
+              <p className="min-w-0 flex-1 break-words py-1 text-sm text-ink-muted">
+                Crie uma conta para usar os lançamentos rápidos.
+              </p>
+            )}
           </div>
 
           {!hasAccount ? (

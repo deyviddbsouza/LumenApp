@@ -99,7 +99,7 @@ export const CategoryPickerSheet: React.FC<CategoryPickerSheetProps> = ({
             </div>
 
             {visible.length === 0 ? (
-              <p className="py-6 text-center text-sm text-ink-muted">
+              <p className="break-words py-6 text-center text-sm text-ink-muted">
                 Nenhuma categoria encontrada para “{query.trim()}”.
               </p>
             ) : (

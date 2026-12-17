@@ -69,6 +69,31 @@ describe('Lançamento rápido (interface)', () => {
     expect(entry?.status).toBe('paid');
   });
 
+  test('sem conta: descrição completa em texto (quebra linha) e botão cria conta', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onRequireAccount = mock(() => {});
+    render(
+      <QuickEntryBar
+        accounts={[]}
+        cards={[]}
+        onCommit={() => {}}
+        onRequireAccount={onRequireAccount}
+      />
+    );
+
+    const description = screen.getByText(
+      'Crie uma conta para usar os lançamentos rápidos.'
+    );
+    expect(description.className).toContain('break-words');
+    // Sem input: nada de placeholder cortado nem digitar à toa.
+    expect(screen.queryByLabelText('Lançamento rápido por texto')).toBeNull();
+
+    await user.click(
+      screen.getByRole('button', { name: /Criar primeira conta/ })
+    );
+    expect(onRequireAccount).toHaveBeenCalledTimes(1);
+  });
+
   test('pendência e transferência aparecem na prévia', async () => {
     const user = userEvent.setup({ delay: null });
     renderBar();

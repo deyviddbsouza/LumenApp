@@ -424,8 +424,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar por nome, categoria ou valor..."
-              aria-label="Buscar transação"
+              placeholder="Nome, categoria ou valor"
+              aria-label="Buscar transação por nome, categoria ou valor"
               className="w-full min-h-[48px] rounded-card border border-border bg-surface-subtle pl-10 pr-4 py-3 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             />
           </div>
@@ -668,7 +668,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
         {filtered.length === 0 ? (
           <div className="py-12 sm:py-14 px-6 text-center">
-            <p className="text-sm font-semibold text-ink-strong">
+            <p className="break-words text-sm font-semibold text-ink-strong">
               {query.trim()
                 ? `Nenhuma transação para “${query.trim()}”.`
                 : hasAnyFilter

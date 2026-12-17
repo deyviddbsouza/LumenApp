@@ -139,7 +139,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
               onBlur={() => setInstitution((prev) => formatTitleCaseBR(prev))}
-              placeholder="Ex: Nubank, Itaú, Inter, Carteira"
+              placeholder="Ex: Nubank, Itaú, Inter"
               className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
             />
           </div>

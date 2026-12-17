@@ -242,13 +242,13 @@ export function getCustomFieldPlaceholder(label: string): string {
     return '00000-000';
   }
   if (lower.includes('pix')) {
-    return 'CPF, e-mail, celular ou aleatória';
+    return 'CPF, e-mail ou celular';
   }
   if (lower.includes('banco')) {
-    return 'Ex: Itaú, Nubank, Bradesco';
+    return 'Ex: Itaú, Nubank';
   }
   if (lower.includes('objetivo')) {
-    return 'Ex: Reserva de R$ 50.000,00';
+    return 'Ex: Reserva de R$ 50 mil';
   }
   return 'Conteúdo / Valor';
 }
