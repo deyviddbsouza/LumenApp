@@ -5,6 +5,7 @@ import {
   NameField,
   PasswordField,
   SubmitButton,
+  TermsAcceptanceField,
 } from './AuthFields';
 import type { AuthFormState } from './useAuthForm';
 
@@ -13,6 +14,8 @@ export const RegisterForm: React.FC<{ form: AuthFormState }> = ({ form }) => (
     <NameField form={form} />
     <EmailField form={form} />
     <PasswordField form={form} variant="new" />
+
+    <TermsAcceptanceField form={form} />
 
     {form.serverError && <ErrorBanner message={form.serverError} />}
 

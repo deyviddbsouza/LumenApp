@@ -140,6 +140,7 @@ describe('sessão: manter conectado + renovação deslizante', () => {
       name: 'Usuária Sessão',
       email,
       password,
+      acceptedTerms: true,
     });
     expect(register.status).toBe(200);
     expect(sessionSetCookie(register)).toBeNull();

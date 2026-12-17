@@ -166,6 +166,7 @@ async function register(email: string, name: string): Promise<string> {
     name,
     email,
     password: 'SenhaForte1!',
+    acceptedTerms: true,
   });
   expect(res.status).toBe(200);
   // Cadastro não emite sessão (anti-enumeração): entra pelo login.

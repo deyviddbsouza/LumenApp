@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { ProfileCustomField } from '../../src/types/lumen.ts';
-import { type UserProfile, type StoredUserRecord, throwIfRestError, mapRowToProfile, toPublicProfile, createEmptyUserData, parseCustomFields } from './shared.ts';
+import { type UserProfile, type StoredUserRecord, type TermsAcceptance, throwIfRestError, mapRowToProfile, mapRowToTermsAcceptance, toPublicProfile, createEmptyUserData, parseCustomFields } from './shared.ts';
 import {
   AVATAR_ASSIGNMENT_COLORS,
   DEFAULT_AVATAR_COLOR,
@@ -18,7 +18,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       const normalized = email.trim().toLowerCase();
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
-          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at
+          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, terms_accepted_at, terms_version, created_at, updated_at
            FROM public.lumen_users WHERE LOWER(BTRIM(email)) = $1 LIMIT 1`,
           [normalized]
         );
@@ -26,6 +26,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const r = res.rows[0];
         return {
           ...mapRowToProfile(r),
+          ...mapRowToTermsAcceptance(r),
           passwordHash: String(r.password_hash ?? ''),
         };
       }
@@ -34,7 +35,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const { data, error } = await this.supabaseAdmin
           .from('lumen_users')
           .select(
-            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at'
+            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, terms_accepted_at, terms_version, created_at, updated_at'
           )
           .eq('email', normalized)
           .limit(1);
@@ -43,6 +44,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
           const r = data[0] as Record<string, unknown>;
           return {
             ...mapRowToProfile(r),
+            ...mapRowToTermsAcceptance(r),
             passwordHash: String(r.password_hash ?? ''),
           };
         }
@@ -154,7 +156,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
     async findUserWithHashById(userId: string): Promise<StoredUserRecord | null> {
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
-          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at
+          `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, terms_accepted_at, terms_version, created_at, updated_at
            FROM public.lumen_users WHERE id = $1 LIMIT 1`,
           [userId]
         );
@@ -162,6 +164,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const r = res.rows[0];
         return {
           ...mapRowToProfile(r),
+          ...mapRowToTermsAcceptance(r),
           passwordHash: String(r.password_hash ?? ''),
         };
       }
@@ -170,7 +173,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         const { data, error } = await this.supabaseAdmin
           .from('lumen_users')
           .select(
-            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at'
+            'id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, terms_accepted_at, terms_version, created_at, updated_at'
           )
           .eq('id', userId)
           .limit(1);
@@ -179,6 +182,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
           const r = data[0] as Record<string, unknown>;
           return {
             ...mapRowToProfile(r),
+            ...mapRowToTermsAcceptance(r),
             passwordHash: String(r.password_hash ?? ''),
           };
         }
@@ -196,6 +200,42 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         : null;
     }
 
+    /**
+     * Prova do aceite de Termos/Privacidade para a exportação LGPD.
+     * null = usuário inexistente; campos null = conta anterior ao
+     * aceite ou adotada via Supabase (sem aceite registrado).
+     */
+    async getTermsAcceptance(
+      userId: string
+    ): Promise<TermsAcceptance | null> {
+      if (this.isPostgresActive() && this.pool) {
+        const res = await this.pool.query(
+          `SELECT terms_accepted_at, terms_version
+           FROM public.lumen_users WHERE id = $1 LIMIT 1`,
+          [userId]
+        );
+        if (res.rows.length === 0) return null;
+        return mapRowToTermsAcceptance(res.rows[0]);
+      }
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const { data, error } = await this.supabaseAdmin
+          .from('lumen_users')
+          .select('terms_accepted_at, terms_version')
+          .eq('id', userId)
+          .limit(1);
+        throwIfRestError(error, 'Erro ao buscar aceite de termos');
+        if (!data || data.length === 0) return null;
+        return mapRowToTermsAcceptance(data[0] as Record<string, unknown>);
+      }
+      const db = this.loadLocal();
+      const u = db.users[userId];
+      if (!u) return null;
+      return {
+        termsAcceptedAt: u.termsAcceptedAt ?? null,
+        termsVersion: u.termsVersion ?? null,
+      };
+    }
+
     async createUser(input: {
       id?: string;
       name: string;
@@ -209,6 +249,13 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       bio?: string;
       customFields?: ProfileCustomField[];
       avatarColor?: string;
+      /**
+       * Prova do aceite de Termos/Privacidade. Só o /register com
+       * aceite explícito passa isto — conta adotada/sincronizada
+       * via Supabase NÃO ganha aceite falso (fica null).
+       */
+      termsAcceptedAt?: string;
+      termsVersion?: string;
     }): Promise<UserProfile> {
       const id = input.id ?? `usr_${crypto.randomUUID()}`;
       const normalizedEmail = input.email.trim().toLowerCase();
@@ -241,12 +288,14 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
           `INSERT INTO public.lumen_users
-            (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, NOW())
+            (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, terms_accepted_at, terms_version, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, NOW())
            ON CONFLICT (id) DO UPDATE SET
              name = EXCLUDED.name,
              email = EXCLUDED.email,
              password_hash = COALESCE(NULLIF(EXCLUDED.password_hash, ''), public.lumen_users.password_hash),
+             terms_accepted_at = COALESCE(public.lumen_users.terms_accepted_at, EXCLUDED.terms_accepted_at),
+             terms_version = COALESCE(public.lumen_users.terms_version, EXCLUDED.terms_version),
              updated_at = NOW()
            RETURNING id, name, email, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at`,
           [
@@ -262,6 +311,8 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
             input.monthlyIncomeCents ?? null,
             bio ?? null,
             JSON.stringify(customFields),
+            input.termsAcceptedAt ?? null,
+            input.termsVersion ?? null,
           ]
         );
         const profile = mapRowToProfile(res.rows[0]);
@@ -285,6 +336,14 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
             monthly_income_cents: input.monthlyIncomeCents ?? null,
             bio: bio ?? null,
             custom_fields: customFields,
+            // Só grava quando há aceite de verdade: omitir no upsert
+            // preserva o registro existente num conflito de id.
+            ...(input.termsAcceptedAt
+              ? {
+                  terms_accepted_at: input.termsAcceptedAt,
+                  terms_version: input.termsVersion ?? null,
+                }
+              : {}),
             created_at: nowIso,
             updated_at: nowIso,
           })
@@ -301,6 +360,7 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
       }
 
       const db = this.loadLocal();
+      const previousLocal = db.users[id];
       const record: StoredUserRecord = {
         id,
         name: input.name.trim(),
@@ -314,6 +374,9 @@ export function withUsersAuth<TBase extends DbConstructor>(Base: TBase) {
         monthlyIncomeCents: input.monthlyIncomeCents ?? null,
         bio,
         customFields,
+        termsAcceptedAt:
+          input.termsAcceptedAt ?? previousLocal?.termsAcceptedAt ?? null,
+        termsVersion: input.termsVersion ?? previousLocal?.termsVersion ?? null,
         createdAt: nowIso,
         updatedAt: nowIso,
       };

@@ -99,7 +99,7 @@ const api = {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, acceptedTerms: true }),
     });
     const body = (await res.json().catch(() => ({}))) as {
       error?: string;

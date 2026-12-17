@@ -191,6 +191,7 @@ describe('versão de sessão em rota de dados', () => {
       name: 'Usuário Inventário',
       email,
       password,
+      acceptedTerms: true,
     });
     expect(register.status).toBe(200);
     const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
@@ -278,6 +279,7 @@ describe('versão de sessão em rota de dados', () => {
       name: 'Usuária Troca Email',
       email: oldEmail,
       password,
+      acceptedTerms: true,
     });
     expect(register.status).toBe(200);
     const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
@@ -352,6 +354,7 @@ describe('versão de sessão em rota de dados', () => {
       name: 'Usuária Destrutiva',
       email: `destructive-${stamp}@example.com`,
       password,
+      acceptedTerms: true,
     });
     expect(register.status).toBe(200);
     const firstLogin = await raw('POST', '/api/auth/login', CSRF, {
@@ -432,6 +435,7 @@ describe('versão de sessão em rota de dados', () => {
       name: 'Usuária Cor Perfil',
       email: `avatar-color-${stamp}@example.com`,
       password,
+      acceptedTerms: true,
     });
     expect(register.status).toBe(200);
     const firstLogin = await raw('POST', '/api/auth/login', CSRF, {

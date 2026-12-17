@@ -37,9 +37,10 @@ app.get('/api/data', requireAuth, async (req: AuthenticatedRequest, res: Respons
  */
 app.get('/api/data/export', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const [profile, data] = await Promise.all([
+    const [profile, data, termsAcceptance] = await Promise.all([
       lumenDb.findUserById(req.userId!),
       lumenDb.getUserData(req.userId!),
+      lumenDb.getTermsAcceptance(req.userId!),
     ]);
     if (!profile) {
       res.status(404).json({ error: 'Usuário não encontrado.' });
@@ -51,6 +52,9 @@ app.get('/api/data/export', requireAuth, async (req: AuthenticatedRequest, res: 
       formatVersion: 1,
       exportedAt,
       profile,
+      // Prova do aceite de Termos/Privacidade (nulls em conta
+      // anterior ao aceite) — faz parte dos dados da conta.
+      termsAcceptance,
       accounts: data.accounts,
       cards: data.cards,
       transactions: data.transactions,

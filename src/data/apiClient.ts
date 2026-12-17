@@ -137,14 +137,16 @@ export const lumenApi = {
   async register(
     name: string,
     email: string,
-    password: string
+    password: string,
+    acceptedTerms: boolean
   ): Promise<{ message: string }> {
     // Resposta genérica idêntica para e-mail novo ou já cadastrado
     // (anti-enumeração), sem sessão automática: a entrada é pelo
-    // login com a senha recém-cadastrada.
+    // login com a senha recém-cadastrada. O aceite de
+    // Termos/Privacidade vai junto e o servidor exige true.
     return apiRequest<{ ok: boolean; message: string }>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, acceptedTerms }),
     });
   },
 

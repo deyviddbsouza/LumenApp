@@ -102,6 +102,7 @@ describe('cadastro anti-enumeração', () => {
       name: 'Dona Original',
       email,
       password,
+      acceptedTerms: true,
     });
     expect(created.status).toBe(200);
     expect(created.json.ok).toBe(true);
@@ -114,6 +115,7 @@ describe('cadastro anti-enumeração', () => {
       name: 'Impostora Teste',
       email,
       password: otherPassword,
+      acceptedTerms: true,
     });
     expect(repeated.status).toBe(created.status);
     expect(repeated.body).toBe(created.body);
@@ -162,6 +164,7 @@ describe('cadastro anti-enumeração', () => {
       name: 'Usuária Real',
       email: realEmail,
       password,
+      acceptedTerms: true,
     });
     expect(created.status).toBe(200);
     const loginWrong = await raw('POST', '/api/auth/login', CSRF, {
@@ -205,6 +208,7 @@ describe('cadastro anti-enumeração', () => {
         name,
         email: mail,
         password,
+        acceptedTerms: true,
       });
       expect(res.status).toBe(200);
     }

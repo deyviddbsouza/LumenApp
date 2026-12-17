@@ -24,6 +24,7 @@ import {
 import { resolveEmailConfirmationRedirectUrl } from '../../src/utils/emailConfirmation.ts';
 import { validateProfilePatchFields } from '../../src/utils/profileValidation.ts';
 import { validatePreferencesPatch } from '../../src/utils/preferences.ts';
+import { TERMS_VERSION } from '../../src/utils/termsVersion.ts';
 import { logError, logNotice } from '../logError.ts';
 import {
   asyncHandler,
@@ -316,7 +317,7 @@ export function registerAuthRoutes(app: express.Express): void {
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   const startedAt = Date.now();
   try {
-    const { name, email, password } = req.body ?? {};
+    const { name, email, password, acceptedTerms } = req.body ?? {};
     const nameStr = typeof name === 'string' ? name : '';
     const emailStr = typeof email === 'string' ? email : '';
     const passwordStr = typeof password === 'string' ? password : '';
@@ -328,16 +329,34 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     const nameCheck = validateFullName(nameStr);
     const emailCheck = validateEmail(emailStr);
     const passwordCheck = validatePassword(passwordStr);
+    // Aceite explícito de Termos/Privacidade, validado junto com os
+    // campos e ANTES de olhar se o e-mail existe: sem aceite, a
+    // resposta é o mesmo 400 para e-mail novo ou já cadastrado —
+    // a anti-enumeração da resposta genérica fica intacta.
+    const termsError =
+      acceptedTerms === true
+        ? null
+        : 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.';
 
-    if (!nameCheck.valid || !emailCheck.valid || !passwordCheck.valid) {
+    if (
+      !nameCheck.valid ||
+      !emailCheck.valid ||
+      !passwordCheck.valid ||
+      termsError
+    ) {
       const firstError =
-        nameCheck.error || emailCheck.error || passwordCheck.error || 'Verifique os campos informados.';
+        nameCheck.error ||
+        emailCheck.error ||
+        passwordCheck.error ||
+        termsError ||
+        'Verifique os campos informados.';
       res.status(400).json({
         error: firstError,
         fieldErrors: {
           ...(nameCheck.error ? { name: nameCheck.error } : {}),
           ...(emailCheck.error ? { email: emailCheck.error } : {}),
           ...(passwordCheck.error ? { password: passwordCheck.error } : {}),
+          ...(termsError ? { terms: termsError } : {}),
         },
       });
       return;
@@ -411,6 +430,10 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       name: nameCheck.normalized,
       email: emailCheck.normalized,
       passwordHash: await hashPassword(passwordStr),
+      // Prova do aceite (migração 010): só nasce aqui, no cadastro
+      // com aceite explícito — login/adoção via Supabase não grava.
+      termsAcceptedAt: new Date().toISOString(),
+      termsVersion: TERMS_VERSION,
     });
     // A sessão foi guardada antes de o usuário existir (FK da linha
     // persistida); agora que ele existe, persiste de verdade.

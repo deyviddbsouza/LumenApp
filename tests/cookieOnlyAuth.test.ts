@@ -103,6 +103,7 @@ describe('cookie-only: fluxo completo', () => {
       name: 'Usuária Teste',
       email,
       password,
+      acceptedTerms: true,
     });
     expect(register.status).toBe(200);
     expect(register.json.token).toBeUndefined();

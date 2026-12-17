@@ -52,6 +52,9 @@ describe('Cadastro genérico (interface)', () => {
     fireEvent.change(screen.getByLabelText('Senha'), {
       target: { value: 'SenhaForte1!' },
     });
+    await user.click(
+      screen.getByRole('checkbox', { name: /Li e aceito os Termos de Uso/ })
+    );
     const submit = screen
       .getAllByRole('button', { name: 'Criar conta' })
       .find((b) => (b as HTMLButtonElement).type === 'submit');

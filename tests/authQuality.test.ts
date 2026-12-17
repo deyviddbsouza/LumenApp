@@ -115,6 +115,7 @@ async function registerAndLogin(email: string): Promise<string> {
     name: 'Usuária Qualidade',
     email,
     password,
+    acceptedTerms: true,
   });
   expect(register.status).toBe(200);
   const login = await raw('POST', '/api/auth/login', CSRF, { email, password });
@@ -217,6 +218,7 @@ describe('teto de senha não tranca conta antiga (1f)', () => {
       name: 'Usuária Qualidade',
       email: `senha-longa-${suffix}@example.com`,
       password: longPassword,
+      acceptedTerms: true,
     });
     expect(register.status).toBe(400);
 

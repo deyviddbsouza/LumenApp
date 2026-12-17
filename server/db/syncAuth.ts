@@ -19,7 +19,7 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
         try {
           await client.query('BEGIN');
           const res = await client.query(
-            `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at
+            `SELECT id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, terms_accepted_at, terms_version, created_at
              FROM public.lumen_users WHERE id = $1 LIMIT 1`,
             [oldId]
           );
@@ -32,11 +32,13 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
             );
             await client.query(
               `INSERT INTO public.lumen_users
-                (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, created_at, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, NOW())
+                (id, name, email, password_hash, avatar_color, phone, city, occupation, birth_date, monthly_income_cents, bio, custom_fields, preferences, terms_accepted_at, terms_version, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, $15, $16, NOW())
                ON CONFLICT (id) DO UPDATE SET
                  email = EXCLUDED.email,
                  password_hash = COALESCE(NULLIF(EXCLUDED.password_hash, ''), public.lumen_users.password_hash),
+                 terms_accepted_at = COALESCE(public.lumen_users.terms_accepted_at, EXCLUDED.terms_accepted_at),
+                 terms_version = COALESCE(public.lumen_users.terms_version, EXCLUDED.terms_version),
                  updated_at = NOW()`,
               [
                 newId,
@@ -52,6 +54,8 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
                 r.bio ?? null,
                 JSON.stringify(parseCustomFields(r.custom_fields)),
                 JSON.stringify(sanitizeStoredPreferences(r.preferences) ?? {}),
+                r.terms_accepted_at ?? null,
+                r.terms_version ?? null,
                 r.created_at ?? new Date().toISOString(),
               ]
             );

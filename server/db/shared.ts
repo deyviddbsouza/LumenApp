@@ -76,6 +76,31 @@ export interface SyncResult {
 export interface StoredUserRecord extends UserProfile {
   passwordHash: string;
   sessionVersion?: number;
+  /**
+   * Prova do aceite de Termos/Privacidade (migração 010). Fica só
+   * no registro interno: toPublicProfile NÃO expõe — o perfil
+   * público não precisa disso; a exportação LGPD inclui à parte.
+   * null = conta anterior ao aceite (ou adotada via Supabase).
+   */
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
+}
+
+export interface TermsAcceptance {
+  termsAcceptedAt: string | null;
+  termsVersion: string | null;
+}
+
+/** Aceite gravado numa linha de lumen_users (nulls se ausente). */
+export function mapRowToTermsAcceptance(
+  r: Record<string, unknown>
+): TermsAcceptance {
+  return {
+    termsAcceptedAt: r.terms_accepted_at
+      ? new Date(String(r.terms_accepted_at)).toISOString()
+      : null,
+    termsVersion: r.terms_version ? String(r.terms_version) : null,
+  };
 }
 
 /** Erro com status HTTP, mapeado pelo middleware de erro do Express. */

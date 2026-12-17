@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   Mail,
   MailCheck,
   User,
+  X,
 } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import {
@@ -18,6 +19,9 @@ import {
   useCapsLockWarning,
 } from '../ui/CapsLockWarning';
 import { PasswordStrengthMeter } from '../ui/PasswordStrengthMeter';
+import { ModalPortal } from '../ModalPortal';
+import { useModalA11y } from '../useModalA11y';
+import { SobreDocContent, type SobreDoc } from '../SobreDocContent';
 import type { AuthFormState } from './useAuthForm';
 
 /*
@@ -392,3 +396,143 @@ export const BackToLoginLink: React.FC<{
     {label}
   </button>
 );
+
+/**
+ * Folha de leitura de Termos/Privacidade dentro do cadastro: mesmo
+ * texto da seção Sobre do Perfil (SobreDocContent, fonte única),
+ * sem sair do fluxo nem perder o que já foi digitado. Fechar volta
+ * o foco ao link; o aceite continua sendo o checkbox — ler não
+ * marca nada sozinho.
+ */
+const TermsDocSheet: React.FC<{
+  doc: SobreDoc | null;
+  onClose: () => void;
+}> = ({ doc, onClose }) => {
+  const dialogRef = useModalA11y<HTMLDivElement>(doc !== null, onClose);
+  if (!doc) return null;
+  return (
+    <ModalPortal>
+      <div
+        className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-scrim-60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-terms-doc-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div
+          ref={dialogRef}
+          className="w-full min-w-0 max-w-lg animate-sheet-in lumen-modal-card rounded-sheet bg-card p-card-md sm:p-card-xl shadow-sheet max-h-[92dvh] overflow-y-auto overflow-x-hidden"
+        >
+          <div
+            className="lumen-modal-handle sm:hidden h-1.5 w-12 rounded-full bg-surface-strong"
+            aria-hidden="true"
+          />
+          <div className="lumen-modal-header flex items-center justify-between">
+            <h2
+              id="auth-terms-doc-title"
+              className="font-display text-base sm:text-lg font-bold text-ink"
+            >
+              {doc === 'termos' ? 'Termos de Uso' : 'Política de Privacidade'}
+            </h2>
+            <IconButton
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </IconButton>
+          </div>
+          <div className="lumen-modal-scroll">
+            <SobreDocContent doc={doc} />
+            <Button
+              size="md"
+              shape="control"
+              type="button"
+              onClick={onClose}
+              className="mt-5 flex w-full active:scale-[0.99]"
+            >
+              Entendi
+            </Button>
+          </div>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+};
+
+/**
+ * Aceite explícito do cadastro: checkbox desmarcado por padrão,
+ * links para os textos (folha de leitura) e erro ligado ao
+ * checkbox por aria-describedby. A linha inteira é o alvo de
+ * toque (≥44px) e o texto quebra em linhas, sem truncar em 320px.
+ */
+export const TermsAcceptanceField: React.FC<{ form: AuthFormState }> = ({
+  form,
+}) => {
+  const [openDoc, setOpenDoc] = useState<SobreDoc | null>(null);
+  const linkClassName =
+    'cursor-pointer font-semibold text-accent-text-strong underline underline-offset-2 transition-colors hover:text-accent-text-deep-hover';
+  const openLink =
+    (doc: SobreDoc) => (e: React.MouseEvent<HTMLButtonElement>) => {
+      // Ler e aceitar são ações separadas: o clique no link abre a
+      // folha e não marca o checkbox.
+      e.preventDefault();
+      e.stopPropagation();
+      setOpenDoc(doc);
+    };
+  return (
+    <div>
+      <div className="flex items-start gap-2.5">
+        <label
+          htmlFor="auth-terms"
+          className="-my-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-start justify-center py-2"
+        >
+          <input
+            id="auth-terms"
+            type="checkbox"
+            checked={form.acceptedTerms}
+            onChange={(e) => {
+              form.setAcceptedTerms(e.target.checked);
+              form.clearServerError();
+            }}
+            aria-label="Li e aceito os Termos de Uso e a Política de Privacidade"
+            aria-invalid={form.showTermsError ? true : undefined}
+            aria-describedby={
+              form.showTermsError ? 'auth-terms-error' : undefined
+            }
+            className="h-5 w-5 shrink-0 cursor-pointer rounded border-border accent-accent-border"
+          />
+        </label>
+        {/* Os links ficam fora do <label> de propósito: botão dentro
+            de label some da árvore de acessibilidade. Tocar no texto
+            alterna o aceite; tocar no link só abre a folha. */}
+        <p
+          className="-ml-2.5 cursor-pointer py-0.5 text-sm leading-relaxed text-ink-secondary-soft"
+          onClick={() => {
+            form.setAcceptedTerms(!form.acceptedTerms);
+            form.clearServerError();
+          }}
+        >
+          Li e aceito os{' '}
+          <button type="button" onClick={openLink('termos')} className={linkClassName}>
+            Termos de Uso
+          </button>{' '}
+          e a{' '}
+          <button
+            type="button"
+            onClick={openLink('privacidade')}
+            className={linkClassName}
+          >
+            Política de Privacidade
+          </button>
+          .
+        </p>
+      </div>
+      <FieldError id="auth-terms-error" message={form.showTermsError} />
+      <TermsDocSheet doc={openDoc} onClose={() => setOpenDoc(null)} />
+    </div>
+  );
+};

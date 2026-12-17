@@ -47,6 +47,10 @@ export function useAuthForm({
   // (sessão longa) e desmarcar é a escolha explícita de sessão
   // curta (12h), ex. num computador compartilhado.
   const [rememberMe, setRememberMe] = useState(true);
+  // Aceite de Termos/Privacidade: desmarcado por padrão e exigido
+  // no cadastro (front e servidor). Trocar de modo zera — o aceite
+  // é uma ação explícita de cada tentativa de cadastro.
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [touched, setTouched] = useState({
     name: false,
     email: false,
@@ -85,6 +89,11 @@ export function useAuthForm({
     return passwordValidation.error;
   })();
 
+  const showTermsError =
+    mode === 'register' && submitted && !acceptedTerms
+      ? 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.'
+      : null;
+
   const showConfirmPasswordError =
     mode === 'reset' && submitted && confirmPassword !== password
       ? 'As senhas não conferem.'
@@ -112,6 +121,7 @@ export function useAuthForm({
     setRegisterDoneMessage('');
     setPassword('');
     setConfirmPassword('');
+    setAcceptedTerms(false);
     setTouched({ name: false, email: false, password: false });
   };
 
@@ -197,7 +207,8 @@ export function useAuthForm({
     if (
       !nameValidation.valid ||
       !emailValidation.valid ||
-      !passwordValidation.valid
+      !passwordValidation.valid ||
+      !acceptedTerms
     ) {
       return;
     }
@@ -209,11 +220,13 @@ export function useAuthForm({
       const res = await lumenApi.register(
         nameValidation.normalized,
         emailValidation.normalized,
-        password
+        password,
+        acceptedTerms
       );
       setMode('login');
       setRegisterDoneMessage(res.message);
       setPassword('');
+      setAcceptedTerms(false);
       setShowPassword(false);
       setSubmitted(false);
       setTouched({ name: false, email: false, password: false });
@@ -245,6 +258,9 @@ export function useAuthForm({
     setShowPassword,
     rememberMe,
     setRememberMe,
+    acceptedTerms,
+    setAcceptedTerms,
+    showTermsError,
     touched,
     setTouched,
     submitted,

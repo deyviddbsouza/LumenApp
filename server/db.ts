@@ -30,6 +30,7 @@ export {
   verifyPassword,
   type DatabaseProvider,
   type StoredUserRecord,
+  type TermsAcceptance,
   type SyncResult,
   type UserFinancialData,
   type UserProfile,
