@@ -32,9 +32,6 @@ describe('Aviso de Caps Lock (interface)', () => {
     render(<AuthScreen onAuthenticated={mock(() => {})} />);
     const user = userEvent.setup({ delay: null });
     await user.click(screen.getByRole('button', { name: 'Já sou cadastrado' }));
-    await user.click(
-      screen.getByRole('button', { name: 'Continuar com E-mail' })
-    );
 
     const password = screen.getByLabelText('Senha');
     expect(screen.queryByText('Caps Lock ativado')).toBeNull();

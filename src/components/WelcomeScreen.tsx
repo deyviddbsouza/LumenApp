@@ -2,11 +2,9 @@ import { Button, IconButton } from './ui/Button';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownRight,
-  ArrowLeft,
   ArrowUpRight,
   Bell,
   Eye,
-  Mail,
   PiggyBank,
   Tags,
   Wallet,
@@ -325,58 +323,3 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   );
 };
 
-interface EntryScreenProps {
-  onEmail: () => void;
-  onRegister: () => void;
-  onBack: () => void;
-}
-
-/** Passo intermediário do "Já sou cadastrado" (sem login social inventado). */
-export const EntryScreen: React.FC<EntryScreenProps> = ({
-  onEmail,
-  onRegister,
-  onBack,
-}) => (
-  <section className="relative mx-auto w-full max-w-[440px] text-center">
-    <IconButton
-      type="button"
-      onClick={onBack}
-      aria-label="Voltar para as boas-vindas"
-      className="absolute -top-2 left-0 flex border border-border-soft bg-card text-ink-secondary-soft shadow-sm hover:text-ink-max-hover"
-    >
-      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-    </IconButton>
-
-    <div className="flex flex-col items-center pt-10">
-      <span className="flex h-20 w-20 items-center justify-center rounded-panel border border-border-soft bg-card shadow-float shadow-elevation/10">
-        <LumenLogo className="h-11 w-11" />
-      </span>
-      <h1 className="font-display mt-6 text-3xl font-bold tracking-tight text-ink-max">
-        Bem-vindo de volta!
-      </h1>
-      <p className="mt-2 text-sm text-ink-muted-soft">
-        Entre com seu e-mail para continuar.
-      </p>
-    </div>
-
-    <Button size="lg"
-      type="button"
-      onClick={onEmail}
-      className="mt-10 flex w-full shadow-float shadow-accent-strong/25 active:scale-[0.99]"
-    >
-      <Mail className="h-5 w-5" aria-hidden="true" />
-      Continuar com E-mail
-    </Button>
-    <Button variant="ghost" size="lg"
-      type="button"
-      onClick={onRegister}
-      className="mt-2 w-full"
-    >
-      Cadastrar
-    </Button>
-
-    <p className="mt-8 text-xs leading-relaxed text-ink-muted-soft">
-      Ambiente privado e isolado. Seus dados não são compartilhados.
-    </p>
-  </section>
-);

@@ -3,7 +3,7 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import type { AuthUser } from '../data/apiClient';
 import { IconButton } from './ui/Button';
 import { PWAInstallButton } from './PWAInstallButton';
-import { EntryScreen, WelcomeScreen } from './WelcomeScreen';
+import { WelcomeScreen } from './WelcomeScreen';
 import { AuthBackdrop } from './auth/AuthBackdrop';
 import { ForgotForm } from './auth/ForgotForm';
 import { LoginForm } from './auth/LoginForm';
@@ -36,7 +36,7 @@ const MODE_HEADING: Record<AuthMode, { title: string; subtitle: string }> = {
 };
 
 /**
- * Tela de entrada: boas-vindas -> (Bem-vindo de volta) -> formulário.
+ * Tela de entrada: boas-vindas -> formulário, sem passo intermediário.
  * Quem já entrou neste aparelho (flag em utils/returningUser) pula o
  * carrossel e abre direto no formulário de login; o carrossel fica
  * para quem nunca viu o app, com caminho discreto de volta a ele.
@@ -63,7 +63,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   // neste aparelho vão direto ao formulário — o modo inicial já é
   // login (reset, no caso do link). Só quem nunca viu o app começa
   // no carrossel.
-  const [step, setStep] = useState<'welcome' | 'entry' | 'form'>(() =>
+  const [step, setStep] = useState<'welcome' | 'form'>(() =>
     recoveryAccessToken || recoveryError || hasEnteredBefore()
       ? 'form'
       : 'welcome'
@@ -85,23 +85,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             setStep('form');
           }}
           onLogin={() => {
-            markHasEntered();
-            setStep('entry');
-          }}
-        />
-      ) : step === 'entry' ? (
-        <EntryScreen
-          onEmail={() => {
+            // Direto ao formulário: a antiga tela "Bem-vindo de
+            // volta!" só tinha "Continuar com E-mail" e custava um
+            // toque; ela só volta a fazer sentido com login social.
             markHasEntered();
             switchMode('login');
             setStep('form');
           }}
-          onRegister={() => {
-            markHasEntered();
-            switchMode('register');
-            setStep('form');
-          }}
-          onBack={() => setStep('welcome')}
         />
       ) : (
         <section className="relative w-full max-w-[420px]">

@@ -91,10 +91,8 @@ describe('Entrada de quem volta (interface)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Já sou cadastrado' }));
     expect(window.localStorage.getItem(HAS_ENTERED_KEY)).toBe('1');
-    // Primeira vez ainda passa pelo "Bem-vindo de volta!".
-    expect(
-      screen.getByRole('heading', { name: 'Bem-vindo de volta!' })
-    ).toBeTruthy();
+    // Sem passo intermediário: cai direto no formulário de login.
+    expectLoginForm();
 
     // Fecha e reabre (ou sai da conta): direto no formulário.
     first.unmount();
@@ -126,12 +124,22 @@ describe('Entrada de quem volta (interface)', () => {
     );
     expectCarousel();
 
-    // E do carrossel dá para voltar ao caminho de entrada.
+    // E do carrossel dá para voltar direto ao formulário.
     await user.click(screen.getByRole('button', { name: 'Já sou cadastrado' }));
-    await user.click(
-      screen.getByRole('button', { name: 'Continuar com E-mail' })
-    );
     expectLoginForm();
+  });
+
+  test('seta de voltar do login retorna à apresentação', async () => {
+    render(<AuthScreen onAuthenticated={mock(() => {})} />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(screen.getByRole('button', { name: 'Já sou cadastrado' }));
+    expectLoginForm();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Voltar para as boas-vindas' })
+    );
+    expectCarousel();
   });
 
   test('login com sucesso grava a flag mesmo se ela não existia', async () => {

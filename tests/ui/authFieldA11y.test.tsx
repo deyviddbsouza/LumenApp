@@ -42,7 +42,6 @@ function expectEmailAttrs(input: HTMLElement, autoComplete: string) {
 async function openLoginForm() {
   const user = userEvent.setup({ delay: null });
   await user.click(screen.getByRole('button', { name: 'Já sou cadastrado' }));
-  await user.click(screen.getByRole('button', { name: 'Continuar com E-mail' }));
   return user;
 }
 
