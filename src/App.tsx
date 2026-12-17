@@ -215,18 +215,6 @@ export default function App() {
   } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileImportOpen, setProfileImportOpen] = useState(false);
-  // Alvo de rolagem ao abrir Contas e cartões pelo Perfil
-  // ("Assinaturas" cai direto na seção; nonce repete a rolagem).
-  const [accountsFocusNonce, setAccountsFocusNonce] = useState(0);
-  const handleProfileNavigate = useCallback(
-    (section: SectionId, target?: 'subscriptions') => {
-      if (section === 'accounts' && target === 'subscriptions') {
-        setAccountsFocusNonce(Date.now());
-      }
-      setActiveSection(section);
-    },
-    []
-  );
 
   const data = useData({
     showToast,
@@ -603,10 +591,6 @@ export default function App() {
               {activeSection === 'accounts' && (
                 <AccountsAndCardsView
                   state={state}
-                  focusSubscriptionsNonce={accountsFocusNonce}
-                  onFocusSubscriptionsConsumed={() =>
-                    setAccountsFocusNonce(0)
-                  }
                   privacyHidden={privacyHidden}
                   onAddAccount={() => {
                     setEditingAccount(null);
@@ -680,7 +664,7 @@ export default function App() {
                   onUserUpdated={setUser}
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}
-                  onNavigate={handleProfileNavigate}
+                  onNavigate={setActiveSection}
                   onOpenImport={() => setProfileImportOpen(true)}
                   onSaveCategory={handleSaveCategory}
                   onDeleteCategory={confirmDeleteCategory}

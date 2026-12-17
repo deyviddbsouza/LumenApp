@@ -1,5 +1,5 @@
 import { Button, IconButton } from '../ui/Button';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   CreditCard as CardIcon,
   Landmark,
@@ -27,13 +27,6 @@ import {
 
 interface AccountsAndCardsViewProps {
   state: LumenState;
-  /**
-   * Nonce para rolar até Assinaturas ao abrir a tela (item
-   * "Assinaturas" do Perfil). 0/ausente = abrir no topo, como sempre.
-   */
-  focusSubscriptionsNonce?: number;
-  /** Chamado após rolar, para a próxima visita abrir no topo. */
-  onFocusSubscriptionsConsumed?: () => void;
   privacyHidden: boolean;
   onAddAccount: () => void;
   onEditAccount: (acc: Account) => void;
@@ -61,8 +54,6 @@ const sectionCard =
 
 export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   state,
-  focusSubscriptionsNonce = 0,
-  onFocusSubscriptionsConsumed,
   privacyHidden,
   onAddAccount,
   onEditAccount,
@@ -78,23 +69,6 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   onDeleteSubscription,
 }) => {
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
-  const subscriptionsRef = useRef<HTMLElement>(null);
-  const subscriptionsHeadingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (!focusSubscriptionsNonce) return;
-    const frame = requestAnimationFrame(() => {
-      const reducedMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      ).matches;
-      subscriptionsRef.current?.scrollIntoView?.({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'start',
-      });
-      subscriptionsHeadingRef.current?.focus({ preventScroll: true });
-      onFocusSubscriptionsConsumed?.();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [focusSubscriptionsNonce, onFocusSubscriptionsConsumed]);
   const [adjustingAccount, setAdjustingAccount] = useState<Account | null>(null);
   const [targetBalanceInput, setTargetBalanceInput] = useState('');
   const [adjustError, setAdjustError] = useState<string | null>(null);
@@ -478,14 +452,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       </section>
 
       {/* Assinaturas */}
-      <section ref={subscriptionsRef} className={`${sectionCard} scroll-mt-4`}>
+      <section className={sectionCard}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3
-              ref={subscriptionsHeadingRef}
-              tabIndex={-1}
-              className="text-[15px] font-bold text-ink-secondary focus:outline-none"
-            >
+            <h3 className="text-[15px] font-bold text-ink-secondary">
               Assinaturas
             </h3>
             <p className="text-xs text-ink-muted">

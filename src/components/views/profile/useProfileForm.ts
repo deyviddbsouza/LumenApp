@@ -36,36 +36,20 @@ export function useProfileForm(props: ProfileViewProps) {
     onSaveCategory,
   } = props;
   const [openSection, setOpenSection] = useState<ProfileSection | null>(null);
-  // Item do menu clicado por último: dois itens podem abrir a mesma
-  // seção (Dados pessoais/Renda mensal), mas só o clicado fica ativo.
+  // Item do menu clicado por último (cada destino tem uma entrada
+  // só no menu, sem atalhos duplicados).
   const [activeMenuItem, setActiveMenuItem] = useState<string | null>(null);
   const sectionContentRef = useRef<HTMLDivElement>(null);
-  const openProfileSection = (
-    section: ProfileSection,
-    menuItem: string = section,
-    focusFieldId?: string
-  ) => {
-    // Clicar de novo no MESMO item fecha; clicar no item irmão (mesma
-    // seção, outro destino) mantém aberto e só troca o ativo/foco.
-    const closing = openSection === section && activeMenuItem === menuItem;
+  const openProfileSection = (section: ProfileSection) => {
+    // Clicar de novo no mesmo item fecha a seção.
+    const closing = openSection === section;
     setOpenSection(closing ? null : section);
-    setActiveMenuItem(closing ? null : menuItem);
+    setActiveMenuItem(closing ? null : section);
     if (closing) return;
     requestAnimationFrame(() => {
       const reducedMotion = window.matchMedia(
         '(prefers-reduced-motion: reduce)'
       ).matches;
-      if (focusFieldId) {
-        const field = document.getElementById(focusFieldId);
-        if (field) {
-          field.scrollIntoView?.({
-            behavior: reducedMotion ? 'auto' : 'smooth',
-            block: 'center',
-          });
-          field.focus({ preventScroll: true });
-          return;
-        }
-      }
       // No mobile o conteúdo abre abaixo do menu: rola até ele.
       if (window.innerWidth < 1024) {
         sectionContentRef.current?.scrollIntoView?.({
@@ -75,8 +59,8 @@ export function useProfileForm(props: ProfileViewProps) {
       }
     });
   };
-  // Itens que navegam para outra aba (Contas e cartões/Assinaturas):
-  // só o clicado fica ativo e nenhuma seção do perfil fica aberta.
+  // Item que navega para outra aba (Contas e cartões): fica ativo e
+  // nenhuma seção do perfil fica aberta.
   const markNavigateMenuItem = (menuItem: string) => {
     setOpenSection(null);
     setActiveMenuItem(menuItem);

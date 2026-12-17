@@ -14,12 +14,10 @@ import {
   Moon,
   Phone,
   Plus,
-  Repeat,
   Tag,
   Trash2,
   User,
   UserCheck,
-  Wallet,
   X,
 } from 'lucide-react';
 import { formatBRL, formatFullDateBR } from '../../utils/formatters';
@@ -79,12 +77,14 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
     label: string,
     subtitle: string | null,
     onClick: () => void,
-    active = false
+    active = false,
+    // Ação/navegação não expande seção: sem aria-expanded.
+    expandable = true
   ) => (
     <button
       type="button"
       onClick={onClick}
-      aria-expanded={active}
+      aria-expanded={expandable ? active : undefined}
       className={`w-full flex items-center gap-3 px-4 py-3 text-left cursor-pointer transition-colors hover:bg-surface-subtle-hover ${
         active ? 'bg-accent-tint-soft' : ''
       }`}
@@ -275,19 +275,12 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
               {menuItem(
                 <User className="h-5 w-5" aria-hidden="true" />,
                 'Dados pessoais',
-                'Nome, telefone, cidade e objetivo',
-                () => openProfileSection('dados', 'dados'),
-                activeMenuItem === 'dados'
-              )}
-              {menuItem(
-                <Wallet className="h-5 w-5" aria-hidden="true" />,
-                'Renda mensal',
                 user.monthlyIncomeCents !== null &&
                   user.monthlyIncomeCents !== undefined
-                  ? formatBRL(user.monthlyIncomeCents)
-                  : 'Não informada',
-                () => openProfileSection('dados', 'renda', 'prof-income'),
-                activeMenuItem === 'renda'
+                  ? `Nome, telefone, cidade e renda mensal de ${formatBRL(user.monthlyIncomeCents)}`
+                  : 'Nome, telefone, cidade, objetivo e renda mensal',
+                () => openProfileSection('dados'),
+                activeMenuItem === 'dados'
               )}
               {menuItem(
                 <Plus className="h-5 w-5" aria-hidden="true" />,
@@ -313,23 +306,13 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 menuItem(
                   <CreditCard className="h-5 w-5" aria-hidden="true" />,
                   'Contas e cartões',
-                  null,
+                  'Contas, cartões e assinaturas',
                   () => {
                     markNavigateMenuItem('contas');
                     onNavigate('accounts');
                   },
-                  activeMenuItem === 'contas'
-                )}
-              {onNavigate &&
-                menuItem(
-                  <Repeat className="h-5 w-5" aria-hidden="true" />,
-                  'Assinaturas',
-                  'Ficam em Contas e cartões',
-                  () => {
-                    markNavigateMenuItem('assinaturas');
-                    onNavigate('accounts', 'subscriptions');
-                  },
-                  activeMenuItem === 'assinaturas'
+                  activeMenuItem === 'contas',
+                  false
                 )}
               {menuItem(
                 <Bell className="h-5 w-5" aria-hidden="true" />,
@@ -358,6 +341,12 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 () => openProfileSection('categorias'),
                 activeMenuItem === 'categorias'
               )}
+            </>
+          )}
+
+          {menuGroup(
+            'Dados',
+            <>
               {(onOpenImport || onNavigate) &&
                 menuItem(
                   <FileUp className="h-5 w-5" aria-hidden="true" />,
@@ -366,14 +355,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                   () =>
                     onOpenImport
                       ? onOpenImport()
-                      : onNavigate?.('transactions')
+                      : onNavigate?.('transactions'),
+                  false,
+                  false
                 )}
-            </>
-          )}
-
-          {menuGroup(
-            'Dados',
-            <>
               {menuItem(
                 <Download className="h-5 w-5" aria-hidden="true" />,
                 'Exportar dados',

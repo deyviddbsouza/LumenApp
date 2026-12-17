@@ -1,9 +1,9 @@
 /**
  * Interface: preferências sincronizadas na conta (conta vence o
  * cache, primeira vez sobe o aparelho, mudança manda patch parcial,
- * sem rede o cache continua) e menu do Perfil sem duplicado ativo
- * (Renda mensal foca o campo; Assinaturas navega com alvo e a tela
- * de Contas rola até a seção).
+ * sem rede o cache continua) e menu do Perfil sem entradas
+ * duplicadas (renda dentro de Dados pessoais; assinaturas dentro
+ * de Contas e cartões; importar/exportar/limpar no grupo Dados).
  */
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
@@ -179,7 +179,7 @@ describe('usePreferences: conta vence, cache é só cache', () => {
   });
 });
 
-function renderProfile(onNavigate = mock(() => {})) {
+function renderProfile(onNavigate = mock(() => {}), onOpenImport?: () => void) {
   render(
     <ProfileView
       user={baseUser}
@@ -188,6 +188,7 @@ function renderProfile(onNavigate = mock(() => {})) {
       onClearFinancialData={async () => false}
       onLogout={() => {}}
       onNavigate={onNavigate}
+      onOpenImport={onOpenImport}
       onSaveCategory={async () => true}
       onDeleteCategory={() => {}}
       reminderPrefs={DEFAULT_REMINDER_PREFS}
@@ -207,32 +208,57 @@ function menuButton(label: string): HTMLElement {
   return button;
 }
 
-describe('menu do Perfil: duplicados diferenciados', () => {
-  test('Renda mensal abre Dados focando a renda; só ela fica ativa', async () => {
+describe('menu do Perfil: sem entradas duplicadas', () => {
+  const MENU_LABELS = [
+    'Dados pessoais',
+    'Informações extras',
+    'Segurança',
+    'Contas e cartões',
+    'Lembretes',
+    'Tema',
+    'Categorias',
+    'Importar extrato',
+    'Exportar dados',
+    'Limpar meus dados',
+  ];
+
+  test('cada destino aparece uma vez; atalhos duplicados saíram', () => {
+    renderProfile();
+    const buttons = screen.getAllByRole('button');
+    for (const label of MENU_LABELS) {
+      const matches = buttons.filter((el) =>
+        el.textContent?.startsWith(label)
+      );
+      expect(matches.length).toBe(1);
+    }
+    // Atalhos que duplicavam destino não existem mais como item.
+    expect(
+      buttons.some((el) => el.textContent?.startsWith('Renda mensal'))
+    ).toBe(false);
+    expect(
+      buttons.some((el) => el.textContent?.startsWith('Assinaturas'))
+    ).toBe(false);
+    // Descoberta compensada no subtítulo da entrada destino.
+    expect(menuButton('Dados pessoais').textContent).toContain(
+      'renda mensal'
+    );
+    expect(menuButton('Contas e cartões').textContent).toContain(
+      'assinaturas'
+    );
+  });
+
+  test('Dados pessoais abre a seção com o campo de renda; clicar de novo fecha', async () => {
     renderProfile();
     const user = userEvent.setup({ delay: null });
 
-    await user.click(menuButton('Renda mensal'));
-    const income = await screen.findByLabelText(/Renda mensal declarada/);
-    await waitFor(() => expect(document.activeElement).toBe(income));
-    expect(menuButton('Renda mensal').getAttribute('aria-expanded')).toBe(
-      'true'
-    );
-    expect(menuButton('Dados pessoais').getAttribute('aria-expanded')).toBe(
-      'false'
-    );
-
-    // Item irmão: seção continua aberta, ativo troca.
     await user.click(menuButton('Dados pessoais'));
-    expect(screen.getByLabelText(/Renda mensal declarada/)).toBeTruthy();
+    expect(
+      await screen.findByLabelText(/Renda mensal declarada/)
+    ).toBeTruthy();
     expect(menuButton('Dados pessoais').getAttribute('aria-expanded')).toBe(
       'true'
     );
-    expect(menuButton('Renda mensal').getAttribute('aria-expanded')).toBe(
-      'false'
-    );
 
-    // Clicar de novo no mesmo item fecha.
     await user.click(menuButton('Dados pessoais'));
     await waitFor(() =>
       expect(screen.queryByLabelText(/Renda mensal declarada/)).toBeNull()
@@ -242,63 +268,77 @@ describe('menu do Perfil: duplicados diferenciados', () => {
     );
   });
 
-  test('Assinaturas navega com alvo; Contas sem alvo; só o clicado ativo', async () => {
+  test('Contas e cartões navega (sem aria-expanded) e a tela tem Assinaturas', async () => {
     const onNavigate = renderProfile();
     const user = userEvent.setup({ delay: null });
 
-    await user.click(menuButton('Assinaturas'));
-    expect(onNavigate).toHaveBeenCalledWith('accounts', 'subscriptions');
-    expect(menuButton('Assinaturas').getAttribute('aria-expanded')).toBe(
-      'true'
-    );
-    expect(menuButton('Contas e cartões').getAttribute('aria-expanded')).toBe(
-      'false'
-    );
-
-    await user.click(menuButton('Contas e cartões'));
+    const contas = menuButton('Contas e cartões');
+    expect(contas.getAttribute('aria-expanded')).toBeNull();
+    await user.click(contas);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith('accounts');
-    expect(menuButton('Contas e cartões').getAttribute('aria-expanded')).toBe(
-      'true'
+
+    render(
+      <AccountsAndCardsView
+        state={makeState()}
+        privacyHidden={false}
+        onAddAccount={() => {}}
+        onEditAccount={() => {}}
+        onDeleteAccount={() => {}}
+        onAdjustAccountBalance={async () => {}}
+        onAddCard={() => {}}
+        onEditCard={() => {}}
+        onDeleteCard={() => {}}
+        onPayCardInvoice={async () => {}}
+        onAddSubscription={() => {}}
+        onEditSubscription={() => {}}
+        onToggleSubscription={() => {}}
+        onDeleteSubscription={() => {}}
+      />
     );
-    expect(menuButton('Assinaturas').getAttribute('aria-expanded')).toBe(
-      'false'
-    );
+    expect(
+      screen.getByRole('heading', { name: 'Assinaturas' })
+    ).toBeTruthy();
   });
 
-  test('Contas e Cartões rola até Assinaturas quando recebe o alvo', async () => {
-    const scrolled: string[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this.textContent?.slice(0, 30) ?? '');
-    };
-    const onConsumed = mock(() => {});
-    try {
-      render(
-        <AccountsAndCardsView
-          state={makeState()}
-          privacyHidden={false}
-          focusSubscriptionsNonce={123}
-          onFocusSubscriptionsConsumed={onConsumed}
-          onAddAccount={() => {}}
-          onEditAccount={() => {}}
-          onDeleteAccount={() => {}}
-          onAdjustAccountBalance={async () => {}}
-          onAddCard={() => {}}
-          onEditCard={() => {}}
-          onDeleteCard={() => {}}
-          onPayCardInvoice={async () => {}}
-          onAddSubscription={() => {}}
-          onEditSubscription={() => {}}
-          onToggleSubscription={() => {}}
-          onDeleteSubscription={() => {}}
-        />
-      );
-      await waitFor(() => expect(onConsumed).toHaveBeenCalled());
-      expect(scrolled.join(' ')).toContain('Assinaturas');
-      const heading = screen.getByRole('heading', { name: 'Assinaturas' });
-      expect(document.activeElement).toBe(heading);
-    } finally {
-      Element.prototype.scrollIntoView = original;
-    }
+  test('grupo Dados concentra importar, exportar e limpar, nessa ordem', async () => {
+    const onOpenImport = mock(() => {});
+    renderProfile(mock(() => {}), onOpenImport);
+    const user = userEvent.setup({ delay: null });
+
+    const labels = screen
+      .getAllByRole('button')
+      .map((el) => el.textContent ?? '');
+    const dadosIdx = MENU_LABELS.slice(7).map((label) =>
+      labels.findIndex((text) => text.startsWith(label))
+    );
+    expect(dadosIdx[0]).toBeGreaterThan(-1);
+    expect(dadosIdx[0]).toBeLessThan(dadosIdx[1] ?? 0);
+    expect(dadosIdx[1]).toBeLessThan(dadosIdx[2] ?? 0);
+
+    // Importar é ação (modal), não seção: sem aria-expanded.
+    const importar = menuButton('Importar extrato');
+    expect(importar.getAttribute('aria-expanded')).toBeNull();
+    await user.click(importar);
+    expect(onOpenImport).toHaveBeenCalledTimes(1);
+
+    // Exportar e limpar abrem as seções de sempre, um ativo por vez.
+    await user.click(menuButton('Exportar dados'));
+    expect(
+      await screen.findByRole('heading', { name: 'Exportar meus dados' })
+    ).toBeTruthy();
+    expect(menuButton('Exportar dados').getAttribute('aria-expanded')).toBe(
+      'true'
+    );
+    await user.click(menuButton('Limpar meus dados'));
+    expect(
+      await screen.findByRole('heading', { name: 'Controle da Conta' })
+    ).toBeTruthy();
+    expect(menuButton('Exportar dados').getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+    expect(
+      menuButton('Limpar meus dados').getAttribute('aria-expanded')
+    ).toBe('true');
   });
 });
