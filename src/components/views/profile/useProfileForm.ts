@@ -161,6 +161,13 @@ export function useProfileForm(props: ProfileViewProps) {
   // Danger zone state
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [deletePhrase, setDeletePhrase] = useState('');
+  // Excluir a conta exige reautenticação: frase EXCLUIR + senha atual
+  // (o servidor recusa sem senha e com senha errada, sem deslogar).
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletePasswordError, setDeletePasswordError] = useState<
+    string | null
+  >(null);
+  const deletePasswordRef = useRef<HTMLInputElement>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
   const syncedUserIdRef = useRef(user.id);
@@ -509,16 +516,34 @@ export function useProfileForm(props: ProfileViewProps) {
 
   const handleDeleteAccount = async () => {
     if (deletePhrase.trim().toUpperCase() !== 'EXCLUIR') return;
+    if (!deletePassword) {
+      setDeletePasswordError(
+        'Informe sua senha atual para excluir a conta.'
+      );
+      deletePasswordRef.current?.focus();
+      return;
+    }
     setDeletingAccount(true);
+    setDeletePasswordError(null);
     try {
-      await lumenApi.deleteAccountProfile();
+      await lumenApi.deleteAccountProfile(deletePassword);
+      setDeletePassword('');
       onLogout();
-    } catch {
+    } catch (err) {
       setDeletingAccount(false);
-      setProfileFeedback({
-        type: 'err',
-        text: 'Não foi possível excluir a conta. Tente de novo.',
-      });
+      const message =
+        err instanceof Error ? err.message : 'Não foi possível excluir a conta. Tente de novo.';
+      if (/senha atual/i.test(message)) {
+        // Erro junto do campo, painel continua aberto e nada digitado
+        // se perde (frase e senha seguem aqui para corrigir).
+        setDeletePasswordError(
+          'Senha atual incorreta. Confira e tente de novo — sua conta não foi excluída.'
+        );
+        deletePasswordRef.current?.focus();
+        deletePasswordRef.current?.select();
+      } else {
+        setProfileFeedback({ type: 'err', text: message });
+      }
     }
   };
 
@@ -589,6 +614,11 @@ export function useProfileForm(props: ProfileViewProps) {
     setConfirmDeleteAccount,
     deletePhrase,
     setDeletePhrase,
+    deletePassword,
+    setDeletePassword,
+    deletePasswordError,
+    setDeletePasswordError,
+    deletePasswordRef,
     deletingAccount,
     setDeletingAccount,
     openProfileSection,

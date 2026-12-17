@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { isProductionRuntime, lumenDb } from './db.ts';
+import { isProductionRuntime, lumenDb, verifyPassword } from './db.ts';
 import { SharedRateLimiter } from './rateLimit.ts';
 import { getSupabaseRuntimeConfig } from './supabaseConfig.ts';
 import { shouldUseSecureCookie } from './sessionCookie.ts';
@@ -203,6 +203,34 @@ export async function requireAuth(
 
 export function isNonEmptyString(val: unknown): val is string {
   return typeof val === 'string' && val.trim().length > 0;
+}
+
+/**
+ * Reautenticação para ações destrutivas/irreversíveis (excluir conta,
+ * limpar dados): sessão ativa não basta — quem pegar um aparelho
+ * desbloqueado não apaga tudo sem a senha. Sem senha = 400; senha
+ * errada = 403, nunca 401 (o cliente trata 401 como sessão expirada
+ * e deslogaria quem só digitou a senha errada; a sessão continua viva).
+ * Retorna true só quando a senha confere; caso contrário já respondeu.
+ */
+export async function requireCurrentPassword(
+  req: AuthenticatedRequest,
+  res: Response,
+  missingMessage: string
+): Promise<boolean> {
+  const currentPassword = (req.body ?? {}).currentPassword;
+  if (!isNonEmptyString(currentPassword)) {
+    res.status(400).json({ error: missingMessage });
+    return false;
+  }
+  const stored = await lumenDb.findUserWithHashById(req.userId!);
+  if (!stored || !(await verifyPassword(currentPassword, stored.passwordHash))) {
+    res.status(403).json({
+      error: 'Senha atual incorreta. Confira e tente de novo.',
+    });
+    return false;
+  }
+  return true;
 }
 
 export function isValidCents(val: unknown): val is number {

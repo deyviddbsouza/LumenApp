@@ -1,6 +1,6 @@
 import { Button, IconButton } from './ui/Button';
-import React from 'react';
-import { TriangleAlert, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { KeyRound, TriangleAlert, X } from 'lucide-react';
 import { useModalA11y } from './useModalA11y';
 import { ModalPortal } from './ModalPortal';
 
@@ -8,7 +8,14 @@ export interface ConfirmRequest {
   title: string;
   description: string;
   confirmLabel: string;
-  onConfirm: () => void | Promise<void>;
+  /**
+   * Ação destrutiva irreversível (ex.: limpar todos os dados): exige
+   * reautenticação — o modal ganha o campo "Senha atual", passa a
+   * senha ao onConfirm e só fecha se ele resolver; erro (senha
+   * errada) aparece junto do campo, sem fechar nem apagar o digitado.
+   */
+  requiresPassword?: boolean;
+  onConfirm: (currentPassword?: string) => void | Promise<void>;
 }
 
 interface ConfirmDialogProps {
@@ -29,8 +36,56 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onClose,
 }) => {
   const containerRef = useModalA11y<HTMLDivElement>(Boolean(request), onCancel);
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // Cada abertura começa limpa: senha de uma tentativa anterior (ou de
+  // outro modal) nunca fica esperando no campo.
+  useEffect(() => {
+    if (request) {
+      setPassword('');
+      setPasswordError(null);
+      setSubmitting(false);
+    }
+  }, [request]);
 
   if (!request) return null;
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    if (!request.requiresPassword) {
+      const action = request.onConfirm;
+      onClose();
+      void action();
+      return;
+    }
+    if (!password) {
+      setPasswordError('Informe sua senha atual para continuar.');
+      passwordRef.current?.focus();
+      return;
+    }
+    setSubmitting(true);
+    setPasswordError(null);
+    try {
+      await request.onConfirm(password);
+      setPassword('');
+      onClose();
+    } catch (err) {
+      // Senha errada (403) ou falha: erro junto do campo, modal aberto,
+      // senha digitada continua aqui para corrigir.
+      setPasswordError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Não foi possível concluir. Tente de novo.'
+      );
+      passwordRef.current?.focus();
+      passwordRef.current?.select();
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <ModalPortal>
@@ -61,6 +116,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <IconButton
             type="button"
             onClick={onCancel}
+            disabled={submitting}
             aria-label="Fechar"
             className="text-ink-faint hover:text-ink-hover hover:bg-surface-subtle-hover"
           >
@@ -75,12 +131,70 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           >
             {request.description}
           </p>
+
+          {request.requiresPassword && (
+            <div className="mt-4 space-y-2">
+              <label
+                htmlFor="confirm-dialog-password"
+                className="flex items-center gap-1.5 text-xs font-semibold text-ink-strong"
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Senha atual
+              </label>
+              <p
+                id="confirm-dialog-password-hint"
+                className="text-xs text-ink-muted"
+              >
+                Para confirmar que é você, informe sua senha atual.
+              </p>
+              <input
+                ref={passwordRef}
+                id="confirm-dialog-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={submitting}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (passwordError) setPasswordError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleConfirm();
+                  }
+                }}
+                placeholder="Sua senha atual"
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={
+                  passwordError
+                    ? 'confirm-dialog-password-hint confirm-dialog-password-error'
+                    : 'confirm-dialog-password-hint'
+                }
+                className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
+                  passwordError
+                    ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
+                    : 'border-border focus:ring-ring-soft focus:border-border-focus'
+                }`}
+              />
+              {passwordError && (
+                <p
+                  id="confirm-dialog-password-error"
+                  role="alert"
+                  className="text-xs font-medium text-danger-text"
+                >
+                  {passwordError}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="lumen-modal-footer flex gap-2">
           <Button variant="secondary" size="md"
             type="button"
             data-autofocus
+            disabled={submitting}
             onClick={onCancel}
             className="flex-1 text-ink-strong"
           >
@@ -88,14 +202,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </Button>
           <button
             type="button"
-            onClick={() => {
-              const action = request.onConfirm;
-              onClose();
-              void action();
-            }}
-            className="flex-1 min-h-[44px] rounded-full bg-danger hover:bg-danger-strong px-4 py-2.5 text-sm font-bold text-on-solid transition-colors cursor-pointer"
+            disabled={submitting}
+            onClick={() => void handleConfirm()}
+            className="flex-1 min-h-[44px] rounded-full bg-danger hover:bg-danger-strong px-4 py-2.5 text-sm font-bold text-on-solid transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            {request.confirmLabel}
+            {submitting ? 'Aguarde...' : request.confirmLabel}
           </button>
         </div>
       </div>

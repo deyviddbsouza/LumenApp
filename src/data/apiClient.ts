@@ -203,9 +203,11 @@ export const lumenApi = {
     });
   },
 
-  async deleteAccountProfile(): Promise<void> {
+  /** Excluir a conta exige reautenticação com a senha atual. */
+  async deleteAccountProfile(currentPassword: string): Promise<void> {
     await apiRequest('/api/auth/profile', {
       method: 'DELETE',
+      body: JSON.stringify({ currentPassword }),
     });
   },
 
@@ -215,8 +217,12 @@ export const lumenApi = {
     return { ...data, categories: data.categories ?? [] };
   },
 
-  async clearData(): Promise<void> {
-    await apiRequest('/api/data/clear', { method: 'POST' });
+  /** Limpar os dados também exige reautenticação com a senha atual. */
+  async clearData(currentPassword: string): Promise<void> {
+    await apiRequest('/api/data/clear', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword }),
+    });
   },
 
   async saveAccount(input: Omit<Account, 'id'>, existingId?: string): Promise<Account> {

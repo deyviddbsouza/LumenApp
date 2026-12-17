@@ -49,7 +49,14 @@ function raw(
       {
         method,
         headers: {
-          ...(payload ? { 'Content-Type': 'application/json' } : {}),
+          ...(payload
+            ? {
+                'Content-Type': 'application/json',
+                // Sem Content-Length o cliente http do Node descarta
+                // o corpo de DELETE (o fetch do navegador envia).
+                'Content-Length': String(Buffer.byteLength(payload)),
+              }
+            : {}),
           ...headers,
         },
       },
@@ -171,10 +178,12 @@ describe('cookie-only: fluxo completo', () => {
     const relogin = await raw('POST', '/api/auth/login', CSRF, { email, password });
     expect(relogin.status).toBe(200);
     const relogged = sessionCookie(relogin);
-    const deleted = await raw('DELETE', '/api/auth/profile', {
-      Cookie: relogged.header,
-      ...CSRF,
-    });
+    const deleted = await raw(
+      'DELETE',
+      '/api/auth/profile',
+      { Cookie: relogged.header, ...CSRF },
+      { currentPassword: password }
+    );
     expect(deleted.status).toBe(200);
   });
 });

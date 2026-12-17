@@ -30,6 +30,7 @@ import {
   issueSessionCookie,
   readSessionCookie,
   requireAuth,
+  requireCurrentPassword,
   sendRateLimited,
   supabaseAuthFetch,
   verifyToken,
@@ -756,6 +757,17 @@ app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, re
 
 app.delete('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    // Excluir a conta exige reautenticação: digitar EXCLUIR num
+    // aparelho desbloqueado não pode apagar tudo sem a senha.
+    if (
+      !(await requireCurrentPassword(
+        req,
+        res,
+        'Informe a senha atual para excluir a conta.'
+      ))
+    ) {
+      return;
+    }
     await lumenDb.deleteUserAccount(req.userId!);
     clearSessionCookie(req, res);
     res.json({ ok: true });

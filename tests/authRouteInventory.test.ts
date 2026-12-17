@@ -67,7 +67,14 @@ function raw(
       {
         method,
         headers: {
-          ...(payload ? { 'Content-Type': 'application/json' } : {}),
+          ...(payload
+            ? {
+                'Content-Type': 'application/json',
+                // Sem Content-Length o cliente http do Node descarta
+                // o corpo de DELETE (o fetch do navegador envia).
+                'Content-Length': String(Buffer.byteLength(payload)),
+              }
+            : {}),
           ...headers,
         },
       },
@@ -247,10 +254,12 @@ describe('versão de sessão em rota de dados', () => {
     });
     expect(relogin.status).toBe(200);
     const cookieC = sessionCookie(relogin);
-    const deleted = await raw('DELETE', '/api/auth/profile', {
-      Cookie: cookieC.header,
-      ...CSRF,
-    });
+    const deleted = await raw(
+      'DELETE',
+      '/api/auth/profile',
+      { Cookie: cookieC.header, ...CSRF },
+      { currentPassword: newPassword }
+    );
     expect(deleted.status).toBe(200);
   });
 
@@ -317,10 +326,87 @@ describe('versão de sessão em rota de dados', () => {
     expect(me.status).toBe(200);
 
     // Limpeza.
-    const deleted = await raw('DELETE', '/api/auth/profile', {
-      Cookie: newCookie.header,
-      ...CSRF,
-    });
+    const deleted = await raw(
+      'DELETE',
+      '/api/auth/profile',
+      { Cookie: newCookie.header, ...CSRF },
+      { currentPassword: password }
+    );
     expect(deleted.status).toBe(200);
   });
+  test('excluir conta e limpar dados exigem senha atual sem deslogar', async () => {
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const register = await raw('POST', '/api/auth/register', CSRF, {
+      name: 'Usuária Destrutiva',
+      email: `destructive-${stamp}@example.com`,
+      password,
+    });
+    expect(register.status).toBe(201);
+    const cookie = sessionCookie(register);
+    const auth = { Cookie: cookie.header, ...CSRF };
+
+    const created = await raw('POST', '/api/accounts', auth, {
+      name: 'Conta',
+      institution: 'Banco',
+      kind: 'checking',
+      initialBalanceCents: 1000,
+    });
+    expect(created.status).toBe(201);
+
+    // Limpar dados sem senha: 400 e nada é apagado.
+    const clearMissing = await raw('POST', '/api/data/clear', auth, {});
+    expect(clearMissing.status).toBe(400);
+    expect(String(clearMissing.json.error)).toContain('senha atual');
+
+    // Senha errada: 403 (não 401), sessão viva e dados intactos.
+    const clearWrong = await raw('POST', '/api/data/clear', auth, {
+      currentPassword: 'SenhaErrada1!',
+    });
+    expect(clearWrong.status).toBe(403);
+    expect(String(clearWrong.json.error)).toContain('incorreta');
+    const dataAfterWrong = await raw('GET', '/api/data', {
+      Cookie: cookie.header,
+    });
+    expect(dataAfterWrong.status).toBe(200);
+    expect(
+      (dataAfterWrong.json.accounts as unknown[] | undefined)?.length
+    ).toBe(1);
+
+    // Com a senha certa, limpa de verdade (conta de acesso continua).
+    const cleared = await raw('POST', '/api/data/clear', auth, {
+      currentPassword: password,
+    });
+    expect(cleared.status).toBe(200);
+    const dataAfterClear = await raw('GET', '/api/data', {
+      Cookie: cookie.header,
+    });
+    expect(dataAfterClear.status).toBe(200);
+    expect(
+      (dataAfterClear.json.accounts as unknown[] | undefined)?.length
+    ).toBe(0);
+
+    // Excluir conta sem senha: 400; errada: 403 e sessão continua viva.
+    const deleteMissing = await raw('DELETE', '/api/auth/profile', auth, {});
+    expect(deleteMissing.status).toBe(400);
+    expect(String(deleteMissing.json.error)).toContain('senha atual');
+    const deleteWrong = await raw('DELETE', '/api/auth/profile', auth, {
+      currentPassword: 'SenhaErrada1!',
+    });
+    expect(deleteWrong.status).toBe(403);
+    const meAfterWrong = await raw('GET', '/api/auth/me', {
+      Cookie: cookie.header,
+    });
+    expect(meAfterWrong.status).toBe(200);
+
+    // Com a senha certa, exclui e a sessão morre.
+    const deleted = await raw('DELETE', '/api/auth/profile', auth, {
+      currentPassword: password,
+    });
+    expect(deleted.status).toBe(200);
+    const meAfterDelete = await raw('GET', '/api/auth/me', {
+      Cookie: cookie.header,
+    });
+    expect(meAfterDelete.status).toBe(401);
+  });
+
 });

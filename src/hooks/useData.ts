@@ -952,21 +952,16 @@ export function useData({
         description:
           'Isso apaga permanentemente todas as suas contas, cartões, lançamentos, planejamentos, metas e assinaturas. Sua conta de acesso continua existindo, mas os dados financeiros não poderão ser recuperados.',
         confirmLabel: 'Sim, apagar tudo',
-        onConfirm: async () => {
-          try {
-            await lumenApi.clearData();
-            applyLocal(() => createEmptyState());
-            showToast('Dados financeiros apagados');
-            clearResolveRef.current?.(true);
-          } catch {
-            showToast(
-              'Não foi possível limpar os dados. Tente de novo.',
-              'error'
-            );
-            clearResolveRef.current?.(false);
-          } finally {
-            clearResolveRef.current = null;
-          }
+        // Destrutivo e irreversível: reautenticação com a senha atual,
+        // igual à exclusão de conta. Erro (senha errada) volta pro
+        // modal, que continua aberto — nada é apagado nem resolvido.
+        requiresPassword: true,
+        onConfirm: async (currentPassword) => {
+          await lumenApi.clearData(currentPassword ?? '');
+          applyLocal(() => createEmptyState());
+          showToast('Dados financeiros apagados');
+          clearResolveRef.current?.(true);
+          clearResolveRef.current = null;
         },
       });
     });

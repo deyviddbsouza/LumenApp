@@ -1,6 +1,7 @@
 import { Button } from '../../ui/Button';
 import React from 'react';
 import {
+  KeyRound,
   ShieldAlert,
 } from 'lucide-react';
 import type { ProfileViewProps } from './profileTypes';
@@ -18,6 +19,11 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
     setConfirmDeleteAccount,
     deletePhrase,
     setDeletePhrase,
+    deletePassword,
+    setDeletePassword,
+    deletePasswordError,
+    setDeletePasswordError,
+    deletePasswordRef,
     deletingAccount,
     handleDeleteAccount,
   } = form;
@@ -69,18 +75,69 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
         </div>
 
         {confirmDeleteAccount && (
-          <div className="rounded-control border border-danger-border bg-danger-tint p-3.5 space-y-2.5">
+          <div className="rounded-control border border-danger-border bg-danger-tint p-3.5 space-y-3">
             <p className="text-xs text-danger-text-strong font-medium">
-              Esta ação apaga permanentemente seu perfil, informações e todos os dados financeiros. Digite <strong>EXCLUIR</strong> para confirmar:
+              Esta ação apaga permanentemente seu perfil, informações e todos os dados financeiros. Digite <strong>EXCLUIR</strong> e informe sua senha atual para confirmar:
             </p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="delete-account-phrase"
+                className="text-xs font-semibold text-danger-text-strong"
+              >
+                Digite EXCLUIR
+              </label>
               <input
+                id="delete-account-phrase"
                 type="text"
+                autoComplete="off"
                 value={deletePhrase}
                 onChange={(e) => setDeletePhrase(e.target.value)}
                 placeholder="EXCLUIR"
-                className="rounded-chip border border-danger-border-strong bg-card px-3 py-1.5 text-xs font-mono text-danger-text-deep focus:outline-none"
+                className="min-h-[44px] w-full rounded-chip border border-danger-border-strong bg-card px-3 py-2 text-sm font-mono text-danger-text-deep placeholder:text-ink-placeholder focus:outline-none focus:ring-2 focus:ring-danger-bright/20 focus:border-danger-bright"
               />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="delete-account-password"
+                className="flex items-center gap-1.5 text-xs font-semibold text-danger-text-strong"
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Senha atual
+              </label>
+              <input
+                ref={deletePasswordRef}
+                id="delete-account-password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => {
+                  setDeletePassword(e.target.value);
+                  if (deletePasswordError) setDeletePasswordError(null);
+                }}
+                placeholder="Sua senha atual"
+                aria-invalid={deletePasswordError ? true : undefined}
+                aria-describedby={
+                  deletePasswordError
+                    ? 'delete-account-password-error'
+                    : undefined
+                }
+                className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
+                  deletePasswordError
+                    ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
+                    : 'border-danger-border-strong focus:ring-danger-bright/20 focus:border-danger-bright'
+                }`}
+              />
+              {deletePasswordError && (
+                <p
+                  id="delete-account-password-error"
+                  role="alert"
+                  className="text-xs font-medium text-danger-text"
+                >
+                  {deletePasswordError}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="danger"
                 type="button"
                 disabled={
@@ -88,7 +145,6 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                   deletePhrase.trim().toUpperCase() !== 'EXCLUIR'
                 }
                 onClick={handleDeleteAccount}
-                
               >
                 {deletingAccount ? 'Excluindo...' : 'Confirmar exclusão'}
               </Button>
@@ -97,8 +153,10 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                 onClick={() => {
                   setConfirmDeleteAccount(false);
                   setDeletePhrase('');
+                  setDeletePassword('');
+                  setDeletePasswordError(null);
                 }}
-                className="text-xs text-danger-text px-2 py-1 cursor-pointer"
+                className="min-h-[44px] text-xs text-danger-text px-2 py-1 cursor-pointer"
               >
                 Cancelar
               </button>

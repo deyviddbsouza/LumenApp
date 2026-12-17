@@ -33,6 +33,29 @@ const api = {
     if (!res.ok) throw new Error(body.error ?? 'Erro ao salvar perfil.');
     return body;
   }),
+  // Idem para as ações destrutivas com senha (destructivePassword.test.tsx).
+  deleteAccountProfile: mock(async (currentPassword: string) => {
+    const res = await fetch('/api/auth/profile', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao excluir conta.');
+  }),
+  clearData: mock(async (currentPassword: string) => {
+    const res = await fetch('/api/data/clear', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify({ currentPassword }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao limpar dados.');
+  }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async () => {}),
   restoreTransaction: mock(async (id: string) =>
