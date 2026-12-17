@@ -1,4 +1,9 @@
 import { Button } from '../../ui/Button';
+import {
+  CapsLockWarning,
+  joinDescribedBy,
+  useCapsLockWarning,
+} from '../../ui/CapsLockWarning';
 import React from 'react';
 import {
   Check,
@@ -36,6 +41,9 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
     loggingOutAll,
     handleLogoutAll,
   } = form;
+  const capsCurrent = useCapsLockWarning('pwd-current');
+  const capsNew = useCapsLockWarning('pwd-new');
+  const capsLogoutAll = useCapsLockWarning('logout-all-password');
   return (
     <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
       <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
@@ -66,9 +74,17 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
+              onKeyDown={capsCurrent.onKeyDown}
+              onKeyUp={capsCurrent.onKeyUp}
+              onBlur={capsCurrent.onBlur}
               placeholder="Sua senha atual"
                   autoComplete="current-password"
+              aria-describedby={capsCurrent.describedById}
               className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-ring-soft"
+            />
+            <CapsLockWarning
+              id={capsCurrent.warningId}
+              active={capsCurrent.capsLockOn}
             />
           </div>
           <div>
@@ -92,6 +108,9 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
               type={showNewPassword ? 'text' : 'password'}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              onKeyDown={capsNew.onKeyDown}
+              onKeyUp={capsNew.onKeyUp}
+              onBlur={capsNew.onBlur}
               placeholder="Mín. 8 caracteres fortes"
                   autoComplete="new-password"
               aria-invalid={
@@ -100,11 +119,12 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
                   ? true
                   : undefined
               }
-              aria-describedby={
+              aria-describedby={joinDescribedBy(
+                capsNew.describedById,
                 newPassword.length > 0 || passwordSubmitted
                   ? 'pwd-new-rules'
-                  : undefined
-              }
+                  : null
+              )}
               className={`w-full rounded-chip border px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 ${
                 (passwordSubmitted || newPassword.length > 0) &&
                 !newPasswordValidation.valid
@@ -112,6 +132,7 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
                   : 'border-border bg-surface-subtle focus:ring-ring-soft'
               }`}
             />
+            <CapsLockWarning id={capsNew.warningId} active={capsNew.capsLockOn} />
           </div>
         </div>
 
@@ -218,21 +239,29 @@ export const SegurancaSection: React.FC<SegurancaSectionProps> = ({ form }) => {
                   if (logoutAllError) setLogoutAllError(null);
                 }}
                 onKeyDown={(e) => {
+                  capsLogoutAll.onKeyDown(e);
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void handleLogoutAll();
                   }
                 }}
+                onKeyUp={capsLogoutAll.onKeyUp}
+                onBlur={capsLogoutAll.onBlur}
                 placeholder="Sua senha atual"
                 aria-invalid={logoutAllError ? true : undefined}
-                aria-describedby={
-                  logoutAllError ? 'logout-all-password-error' : undefined
-                }
+                aria-describedby={joinDescribedBy(
+                  logoutAllError ? 'logout-all-password-error' : null,
+                  capsLogoutAll.describedById
+                )}
                 className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
                   logoutAllError
                     ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
                     : 'border-danger-border-strong focus:ring-danger-bright/20 focus:border-danger-bright'
                 }`}
+              />
+              <CapsLockWarning
+                id={capsLogoutAll.warningId}
+                active={capsLogoutAll.capsLockOn}
               />
               {logoutAllError && (
                 <p

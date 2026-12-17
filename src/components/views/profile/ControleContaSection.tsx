@@ -1,4 +1,9 @@
 import { Button } from '../../ui/Button';
+import {
+  CapsLockWarning,
+  joinDescribedBy,
+  useCapsLockWarning,
+} from '../../ui/CapsLockWarning';
 import React from 'react';
 import {
   KeyRound,
@@ -27,6 +32,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
     deletingAccount,
     handleDeleteAccount,
   } = form;
+  const capsDelete = useCapsLockWarning('delete-account-password');
   return (
     <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
       <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
@@ -114,18 +120,26 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                   setDeletePassword(e.target.value);
                   if (deletePasswordError) setDeletePasswordError(null);
                 }}
+                onKeyDown={capsDelete.onKeyDown}
+                onKeyUp={capsDelete.onKeyUp}
+                onBlur={capsDelete.onBlur}
                 placeholder="Sua senha atual"
                 aria-invalid={deletePasswordError ? true : undefined}
-                aria-describedby={
+                aria-describedby={joinDescribedBy(
                   deletePasswordError
                     ? 'delete-account-password-error'
-                    : undefined
-                }
+                    : null,
+                  capsDelete.describedById
+                )}
                 className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
                   deletePasswordError
                     ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
                     : 'border-danger-border-strong focus:ring-danger-bright/20 focus:border-danger-bright'
                 }`}
+              />
+              <CapsLockWarning
+                id={capsDelete.warningId}
+                active={capsDelete.capsLockOn}
               />
               {deletePasswordError && (
                 <p

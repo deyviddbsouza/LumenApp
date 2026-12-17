@@ -12,6 +12,11 @@ import {
   User,
 } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
+import {
+  CapsLockWarning,
+  joinDescribedBy,
+  useCapsLockWarning,
+} from '../ui/CapsLockWarning';
 import type { AuthFormState } from './useAuthForm';
 
 /*
@@ -147,7 +152,9 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
   form,
   variant,
   label = 'Senha',
-}) => (
+}) => {
+  const caps = useCapsLockWarning('auth-password');
+  return (
   <div>
     <label
       htmlFor="auth-password"
@@ -166,19 +173,21 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
           form.setPassword(e.target.value);
           form.clearServerError();
         }}
-        onBlur={form.handlePasswordBlur}
+        onKeyDown={caps.onKeyDown}
+        onKeyUp={caps.onKeyUp}
+        onBlur={() => {
+          caps.onBlur();
+          form.handlePasswordBlur();
+        }}
         placeholder={
           variant === 'new' ? 'Mínimo de 8 caracteres' : 'Digite sua senha'
         }
         aria-invalid={form.showPasswordError ? true : undefined}
-        aria-describedby={
-          [
-            form.showPasswordError ? 'auth-password-error' : null,
-            variant === 'new' ? 'auth-password-rules' : null,
-          ]
-            .filter(Boolean)
-            .join(' ') || undefined
-        }
+        aria-describedby={joinDescribedBy(
+          form.showPasswordError ? 'auth-password-error' : null,
+          caps.describedById,
+          variant === 'new' ? 'auth-password-rules' : null
+        )}
         className={`${inputClassName(form.showPasswordError)} pr-12`}
       />
       <IconButton
@@ -195,12 +204,14 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         )}
       </IconButton>
     </div>
+    <CapsLockWarning id={caps.warningId} active={caps.capsLockOn} />
     <FieldError id="auth-password-error" message={form.showPasswordError} />
 
     {variant === 'new' && <PasswordRules form={form} />}
 
   </div>
-);
+  );
+};
 
 const PasswordRules: React.FC<{ form: AuthFormState }> = ({ form }) => (
   <ul id="auth-password-rules" className="mt-3 space-y-1.5">
@@ -267,7 +278,9 @@ export const RememberMeRow: React.FC<{ form: AuthFormState }> = ({ form }) => (
 
 export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({
   form,
-}) => (
+}) => {
+  const caps = useCapsLockWarning('auth-confirm-password');
+  return (
   <div>
     <label
       htmlFor="auth-confirm-password"
@@ -289,22 +302,28 @@ export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({
           form.setConfirmPassword(e.target.value);
           form.clearServerError();
         }}
+        onKeyDown={caps.onKeyDown}
+        onKeyUp={caps.onKeyUp}
+        onBlur={caps.onBlur}
         placeholder="Repita a nova senha"
         aria-invalid={form.showConfirmPasswordError ? true : undefined}
-        aria-describedby={
+        aria-describedby={joinDescribedBy(
           form.showConfirmPasswordError
             ? 'auth-confirm-password-error'
-            : undefined
-        }
+            : null,
+          caps.describedById
+        )}
         className={inputClassName(form.showConfirmPasswordError)}
       />
     </div>
+    <CapsLockWarning id={caps.warningId} active={caps.capsLockOn} />
     <FieldError
       id="auth-confirm-password-error"
       message={form.showConfirmPasswordError}
     />
   </div>
-);
+  );
+};
 
 export const SuccessBanner: React.FC<{ message: string }> = ({ message }) => (
   <p

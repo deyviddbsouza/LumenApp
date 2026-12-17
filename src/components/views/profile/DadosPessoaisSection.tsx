@@ -1,4 +1,9 @@
 import { Button } from '../../ui/Button';
+import {
+  CapsLockWarning,
+  joinDescribedBy,
+  useCapsLockWarning,
+} from '../../ui/CapsLockWarning';
 import React from 'react';
 import {
   KeyRound,
@@ -52,6 +57,7 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
     handleClearSingleField,
     handleClearAllOptionalFields,
   } = form;
+  const capsEmailPassword = useCapsLockWarning('prof-email-password');
   return (
     <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-border-subtle">
@@ -182,18 +188,25 @@ export const DadosPessoaisSection: React.FC<DadosPessoaisSectionProps> = ({ form
                   setEmailChangePassword(e.target.value);
                   if (emailPasswordError) setEmailPasswordError(null);
                 }}
+                onKeyDown={capsEmailPassword.onKeyDown}
+                onKeyUp={capsEmailPassword.onKeyUp}
+                onBlur={capsEmailPassword.onBlur}
                 placeholder="Sua senha atual"
                 aria-invalid={emailPasswordError ? true : undefined}
-                aria-describedby={
-                  emailPasswordError
-                    ? 'prof-email-password-hint prof-email-password-error'
-                    : 'prof-email-password-hint'
-                }
+                aria-describedby={joinDescribedBy(
+                  'prof-email-password-hint',
+                  emailPasswordError ? 'prof-email-password-error' : null,
+                  capsEmailPassword.describedById
+                )}
                 className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
                   emailPasswordError
                     ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
                     : 'border-border focus:ring-ring-soft focus:border-border-focus'
                 }`}
+              />
+              <CapsLockWarning
+                id={capsEmailPassword.warningId}
+                active={capsEmailPassword.capsLockOn}
               />
               {emailPasswordError && (
                 <p

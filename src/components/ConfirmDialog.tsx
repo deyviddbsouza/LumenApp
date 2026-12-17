@@ -1,4 +1,9 @@
 import { Button, IconButton } from './ui/Button';
+import {
+  CapsLockWarning,
+  joinDescribedBy,
+  useCapsLockWarning,
+} from './ui/CapsLockWarning';
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyRound, TriangleAlert, X } from 'lucide-react';
 import { useModalA11y } from './useModalA11y';
@@ -40,6 +45,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const caps = useCapsLockWarning('confirm-dialog-password');
 
   // Cada abertura começa limpa: senha de uma tentativa anterior (ou de
   // outro modal) nunca fica esperando no campo.
@@ -48,6 +54,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       setPassword('');
       setPasswordError(null);
       setSubmitting(false);
+      caps.onBlur();
     }
   }, [request]);
 
@@ -159,24 +166,28 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                   if (passwordError) setPasswordError(null);
                 }}
                 onKeyDown={(e) => {
+                  caps.onKeyDown(e);
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     void handleConfirm();
                   }
                 }}
+                onKeyUp={caps.onKeyUp}
+                onBlur={caps.onBlur}
                 placeholder="Sua senha atual"
                 aria-invalid={passwordError ? true : undefined}
-                aria-describedby={
-                  passwordError
-                    ? 'confirm-dialog-password-hint confirm-dialog-password-error'
-                    : 'confirm-dialog-password-hint'
-                }
+                aria-describedby={joinDescribedBy(
+                  'confirm-dialog-password-hint',
+                  passwordError ? 'confirm-dialog-password-error' : null,
+                  caps.describedById
+                )}
                 className={`min-h-[44px] w-full rounded-chip border bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:ring-2 ${
                   passwordError
                     ? 'border-danger-border-bright focus:ring-danger-bright/20 focus:border-danger-bright'
                     : 'border-border focus:ring-ring-soft focus:border-border-focus'
                 }`}
               />
+              <CapsLockWarning id={caps.warningId} active={caps.capsLockOn} />
               {passwordError && (
                 <p
                   id="confirm-dialog-password-error"
