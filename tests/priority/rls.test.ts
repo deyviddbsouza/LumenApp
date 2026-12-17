@@ -23,12 +23,11 @@ import { fileURLToPath } from 'url';
  *   anon/authenticated/service_role/PUBLIC; acesso só via RPC
  *   SECURITY DEFINER com EXECUTE apenas para service_role.
  *
- * DIVERGÊNCIA CONHECIDA (documentada em teste próprio, não escondida):
- * a migração 001 ainda cria policies FOR ALL (estado antigo). Quem
- * aplicar só a 001 fica com escrita direta do dono via PostgREST. O
- * estado endurecido vem do bootstrap server/schema.ts, que faz DROP
- * dessas policies e cria as de SELECT — e é esse DROP que o teste de
- * divergência protege contra remoção acidental.
+ * A migração 001 ainda cria policies FOR ALL (estado antigo), mas a
+ * 009 fecha a divergência: DROP de cada policy FOR ALL, policy FOR
+ * SELECT só do dono e REVOKE/GRANT nas 8 tabelas — o mesmo estado
+ * final do bootstrap server/schema.ts. Um banco novo criado só pelas
+ * migrações nasce endurecido; os testes abaixo travam os dois lados.
  */
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -437,15 +436,14 @@ describe('[estático] RLS — tabelas internas e RPCs (migrações 004/005)', ()
   }
 });
 
-describe('[estático] RLS — divergência conhecida da migração 001 (documentada, não escondida)', () => {
+describe('[estático] RLS — migração 001 (estado antigo, fechado pela 009)', () => {
   const sql001 = req(migrations.get('001_lumen_schema.sql'), 'migração 001');
   const policies001 = parsePolicies(sql001);
   const appTables001 = APP_TABLES.filter((t) => t !== 'lumen_categories');
 
   test('001 ainda cria policies FOR ALL nas 7 tabelas originais, sem REVOKE/GRANT', () => {
-    // Se este teste quebrar porque a 001 foi endurecida, ótimo: atualize
-    // a documentação junto. Enquanto ela estiver assim, aplicar só a
-    // 001 NÃO basta — o endurecimento depende do bootstrap schema.ts.
+    // Histórico: a 001 sozinha NÃO basta — quem fecha é a 009 (teste
+    // abaixo). Se a 001 for endurecida um dia, atualize junto.
     expect(policies001).toHaveLength(appTables001.length);
     expect(policies001.map((p) => p.table).sort()).toEqual(
       [...appTables001].sort()
@@ -492,6 +490,86 @@ describe('[estático] RLS — divergência conhecida da migração 001 (document
       );
       expect(req(drop, 'DROP').index).toBeLessThan(createIndex);
     }
+  });
+});
+
+describe('[estático] RLS — endurecimento (migração 009 fecha a divergência da 001)', () => {
+  const sql = req(
+    migrations.get('009_lumen_rls_hardening.sql'),
+    'migração 009'
+  );
+  const policies = parsePolicies(sql);
+  const privileges = parsePrivileges(sql);
+
+  test('RLS ligado nas 8 tabelas do app', () => {
+    const enabled = rlsEnabledTables(sql);
+    for (const table of APP_TABLES) {
+      expect(enabled.has(table), `${table} sem RLS na 009`).toBe(true);
+    }
+  });
+
+  test('exatamente 8 policies, todas FOR SELECT só do dono, sem WITH CHECK', () => {
+    expect(policies).toHaveLength(APP_TABLES.length);
+    expect(policies.map((p) => p.table).sort()).toEqual([...APP_TABLES].sort());
+    for (const policy of policies) {
+      expect(policy.command, policy.name).toBe('SELECT');
+      expect(policy.rest, policy.name).not.toMatch(/WITH CHECK/i);
+      expect(ownerColumn(policy), policy.name).toBe(
+        policy.table === 'lumen_users' ? 'id' : 'user_id'
+      );
+    }
+    expect(sql).not.toMatch(
+      /CREATE POLICY[^;]*\bFOR\s+(ALL|INSERT|UPDATE|DELETE)\b/i
+    );
+  });
+
+  test('DROP de cada policy FOR ALL da 001 antes da substituta SELECT', () => {
+    const sql001 = req(migrations.get('001_lumen_schema.sql'), 'migração 001');
+    const drops = [
+      ...sql.matchAll(/DROP POLICY IF EXISTS\s+(\w+)\s+ON\s+(?:public\.)?(\w+)/gi),
+    ].map((m) => ({
+      name: req(m[1], 'policy removida').toLowerCase(),
+      table: req(m[2], 'tabela do DROP').toLowerCase(),
+      index: m.index ?? 0,
+    }));
+    for (const old of parsePolicies(sql001)) {
+      const drop = drops.find((d) => d.name === old.name && d.table === old.table);
+      expect(drop, `009 não remove ${old.name} (${old.table})`).toBeDefined();
+      const replacement = policies.find((p) => p.table === old.table);
+      expect(replacement, `${old.table} sem policy SELECT na 009`).toBeDefined();
+      const createIndex = sql.search(
+        new RegExp(`CREATE POLICY\\s+${req(replacement, 'policy SELECT').name}\\b`, 'i')
+      );
+      expect(req(drop, 'DROP').index).toBeLessThan(createIndex);
+    }
+  });
+
+  test('REVOKE ALL de anon e de authenticated nas 8 tabelas', () => {
+    for (const role of ['anon', 'authenticated']) {
+      const covered = tablesCoveredBy(privileges, 'REVOKE', role);
+      for (const table of APP_TABLES) {
+        expect(covered.has(table), `${table} sem REVOKE de ${role} na 009`).toBe(true);
+      }
+    }
+  });
+
+  test('GRANT SELECT só para authenticated; lumen_users por coluna sem segredos', () => {
+    const covered = tablesCoveredBy(privileges, 'GRANT', 'authenticated', 'SELECT');
+    for (const table of APP_TABLES) {
+      expect(covered.has(table), `${table} sem GRANT SELECT na 009`).toBe(true);
+    }
+    expect(tablesCoveredBy(privileges, 'GRANT', 'anon').size).toBe(0);
+    const userGrants = privileges.filter(
+      (p) =>
+        p.kind === 'GRANT' &&
+        !p.isFunction &&
+        tablesInTarget(p.target).includes('lumen_users')
+    );
+    expect(userGrants).toHaveLength(1);
+    const columns = req(req(userGrants[0], 'GRANT de lumen_users').columns ?? undefined, 'colunas do GRANT');
+    expect(columns).toContain('preferences');
+    expect(columns).not.toContain('password_hash');
+    expect(columns).not.toContain('session_version');
   });
 });
 

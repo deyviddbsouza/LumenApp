@@ -320,6 +320,18 @@ export async function isAuthRateLimited(
   return authRateLimiter.isLimited(clientIp(req), email);
 }
 
+/**
+ * Só para testes: zera os contadores em memória do rate limit de
+ * auth. Sem isto, o teste de password spraying (65 tentativas do
+ * 127.0.0.1) estoura o balde por IP do processo e os arquivos de
+ * teste que rodarem depois dele recebem 429 — a ordem dos arquivos
+ * no `bun test` não é garantida, então a suíte virava loteria.
+ * Contadores compartilhados via RPC não são tocados.
+ */
+export function resetAuthRateLimiterForTests(): void {
+  authRateLimiter.resetMemory();
+}
+
 /** Mesma mensagem genérica qualquer que seja o balde que bloqueou. */
 export function sendRateLimited(res: Response): void {
   res.status(429).json({

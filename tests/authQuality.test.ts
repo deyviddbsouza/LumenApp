@@ -3,6 +3,7 @@ import http from 'http';
 import { createApiApp } from '../server.ts';
 import { hashPassword, lumenDb } from '../server/db.ts';
 import { AUTH_IP_RATE_LIMIT_MAX } from '../server/rateLimit.ts';
+import { resetAuthRateLimiterForTests } from '../server/http.ts';
 
 /*
  * Testes pedidos na auditoria de qualidade (1a/1d/1e), em nível
@@ -17,8 +18,10 @@ import { AUTH_IP_RATE_LIMIT_MAX } from '../server/rateLimit.ts';
  * E o teto novo de senha (1f) não tranca quem já tinha senha longa:
  * cadastro/troca impõem o limite, login continua aceitando.
  *
- * A ordem importa: o teste de spraying consome o balde por IP do
- * 127.0.0.1, então ele roda por último neste arquivo.
+ * O teste de spraying consome o balde por IP do 127.0.0.1, então ele
+ * roda por último neste arquivo E o afterAll zera os contadores em
+ * memória: sem isso, os arquivos que rodassem depois deste na suíte
+ * (ordem não garantida) recebiam 429 no registro/login.
  */
 
 let server: http.Server;
@@ -35,6 +38,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
+  resetAuthRateLimiterForTests();
 });
 
 interface RawResponse {
@@ -240,7 +244,7 @@ describe('teto de senha não tranca conta antiga (1f)', () => {
   });
 });
 
-// Por último: consome o balde por IP deste processo de teste.
+// Por último neste arquivo; o afterAll zera o balde para a suíte.
 describe('rate limit por IP com e-mails diferentes (1a)', () => {
   test('password spraying do mesmo IP recebe 429 sem repetir e-mail', async () => {
     // Tentativas anteriores deste arquivo já somaram no balde do IP;

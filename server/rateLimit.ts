@@ -82,6 +82,11 @@ export class MemoryRateLimiter {
   record(keyHash: string, count: number, resetAt: number): void {
     this.attempts.set(keyHash, { count, resetAt });
   }
+
+  /** Zera os contadores em memória (isolamento entre testes). */
+  clear(): void {
+    this.attempts.clear();
+  }
 }
 
 const RPC_TIMEOUT_MS = 1_500;
@@ -171,6 +176,19 @@ export class SharedRateLimiter {
             `fallback local estrito por instância:`,
           err
         ));
+  }
+
+  /**
+   * Zera só o fallback em memória e o breaker. Os contadores
+   * compartilhados (RPC) não são tocados — em produção ninguém chama
+   * isto; existe para o teste de spraying não vazar o balde por IP
+   * (127.0.0.1) para os outros arquivos da suíte, cuja ordem de
+   * execução não é garantida.
+   */
+  resetMemory(): void {
+    this.memory.clear();
+    this.consecutiveFailures = 0;
+    this.breakerOpenUntil = 0;
   }
 
   /**
@@ -284,6 +302,11 @@ export class AuthRateLimiter {
 
   constructor(options: SharedRateLimiterOptions = {}) {
     this.limiter = new SharedRateLimiter(options);
+  }
+
+  /** Isolamento entre testes: ver SharedRateLimiter.resetMemory. */
+  resetMemory(): void {
+    this.limiter.resetMemory();
   }
 
   /**
