@@ -19,6 +19,7 @@ import {
   validatePassword,
 } from '../../../utils/authValidation';
 import { validateCategoryInput } from '../../../utils/categories';
+import { customFieldDocumentError } from '../../../utils/customFieldPrivacy';
 import type { ProfileSection, ProfileViewProps } from './profileTypes';
 
 /**
@@ -91,6 +92,11 @@ export function useProfileForm(props: ProfileViewProps) {
   const [savingCustomField, setSavingCustomField] = useState(false);
   const [editFieldLabel, setEditFieldLabel] = useState('');
   const [editFieldValue, setEditFieldValue] = useState('');
+  // Erro da seção de informações extras (ex.: CPF/CNPJ inválido):
+  // aparece junto da seção, não no topo do perfil.
+  const [customFieldError, setCustomFieldError] = useState<string | null>(
+    null
+  );
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -396,6 +402,15 @@ export function useProfileForm(props: ProfileViewProps) {
   const handleAddCustomField = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingCustomField || !newFieldLabel.trim() || !newFieldValue.trim()) return;
+    const documentError = customFieldDocumentError(
+      newFieldLabel.trim(),
+      newFieldValue.trim()
+    );
+    if (documentError) {
+      setCustomFieldError(documentError);
+      return;
+    }
+    setCustomFieldError(null);
     setSavingCustomField(true);
     const nextList: ProfileCustomField[] = [
       ...customFields,
@@ -416,10 +431,9 @@ export function useProfileForm(props: ProfileViewProps) {
         text: 'Nova informação adicionada ao perfil.',
       });
     } catch (err) {
-      setProfileFeedback({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Erro ao adicionar informação.',
-      });
+      setCustomFieldError(
+        err instanceof Error ? err.message : 'Erro ao adicionar informação.'
+      );
     } finally {
       setSavingCustomField(false);
     }
@@ -427,6 +441,15 @@ export function useProfileForm(props: ProfileViewProps) {
 
   const handleSaveEditedCustomField = async (fieldId: string) => {
     if (savingCustomField || !editFieldLabel.trim() || !editFieldValue.trim()) return;
+    const documentError = customFieldDocumentError(
+      editFieldLabel.trim(),
+      editFieldValue.trim()
+    );
+    if (documentError) {
+      setCustomFieldError(documentError);
+      return;
+    }
+    setCustomFieldError(null);
     setSavingCustomField(true);
     const nextList = customFields.map((f) =>
       f.id === fieldId
@@ -443,10 +466,9 @@ export function useProfileForm(props: ProfileViewProps) {
         text: 'Informação atualizada com sucesso.',
       });
     } catch (err) {
-      setProfileFeedback({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Erro ao atualizar informação.',
-      });
+      setCustomFieldError(
+        err instanceof Error ? err.message : 'Erro ao atualizar informação.'
+      );
     } finally {
       setSavingCustomField(false);
     }
@@ -465,10 +487,9 @@ export function useProfileForm(props: ProfileViewProps) {
         text: 'Informação removida.',
       });
     } catch (err) {
-      setProfileFeedback({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'Erro ao remover informação.',
-      });
+      setCustomFieldError(
+        err instanceof Error ? err.message : 'Erro ao remover informação.'
+      );
     } finally {
       setSavingCustomField(false);
     }
@@ -584,6 +605,8 @@ export function useProfileForm(props: ProfileViewProps) {
     setEditFieldLabel,
     editFieldValue,
     setEditFieldValue,
+    customFieldError,
+    setCustomFieldError,
     currentPassword,
     setCurrentPassword,
     newPassword,

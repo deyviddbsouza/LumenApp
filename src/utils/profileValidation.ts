@@ -1,5 +1,6 @@
 import type { ProfileCustomField } from '../types/lumen.ts';
 import { normalizeAvatarColor } from './avatarColors.ts';
+import { customFieldDocumentError } from './customFieldPrivacy.ts';
 
 /**
  * Validação dos campos livres do perfil no servidor.
@@ -133,6 +134,13 @@ function validateCustomFields(
     if (CONTROL_CHARS.test(trimmedLabel) || CONTROL_CHARS.test(trimmedValue)) {
       return { ok: false, error };
     }
+    // Título indicando CPF/CNPJ: dígito verificador precisa fechar,
+    // senão o documento nem entra (mesma regra do front).
+    const documentError = customFieldDocumentError(
+      trimmedLabel,
+      trimmedValue
+    );
+    if (documentError) return { ok: false, error: documentError };
     // Id é só chave de edição na UI: fora do padrão, a camada de banco
     // gera um novo (parseCustomFields) em vez de barrar o salvamento.
     const safeId =
