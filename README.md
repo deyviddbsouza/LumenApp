@@ -52,13 +52,21 @@ Produção: https://lumen-app-pied.vercel.app
 
 ## Instalação e execução local
 
-Pré-requisito: [Bun](https://bun.sh).
+Pré-requisitos: [Bun](https://bun.sh) ≥ 1.2 (gerenciador oficial do
+projeto — `packageManager`/`engines` no `package.json`, lockfile
+`bun.lock`) e Node `^20.19.0 || >=22.12.0` (exigência do Vite 8).
 
 ```bash
 bun install
 cp .env.example .env   # preencher com os valores do seu Supabase
 bun run dev            # servidor + frontend em http://localhost:3000
 ```
+
+Sem Bun, o `npm install` também resolve as dependências (sem
+`--legacy-peer-deps`) e os scripts rodam com `npm run dev`,
+`npm run build` etc. Nesse caso não commite o `package-lock.json`
+gerado: o lockfile canônico é o `bun.lock`. A suíte de testes usa o
+runner do Bun (`bun test`), então ela continua exigindo o Bun.
 
 Outros scripts (`package.json`):
 
