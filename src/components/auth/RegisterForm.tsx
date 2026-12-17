@@ -1,0 +1,21 @@
+import React from 'react';
+import {
+  EmailField,
+  ErrorBanner,
+  NameField,
+  PasswordField,
+  SubmitButton,
+} from './AuthFields';
+import type { AuthFormState } from './useAuthForm';
+
+export const RegisterForm: React.FC<{ form: AuthFormState }> = ({ form }) => (
+  <form onSubmit={form.handleRegisterSubmit} noValidate className="mt-6 space-y-4">
+    <NameField form={form} />
+    <EmailField form={form} />
+    <PasswordField form={form} variant="new" />
+
+    {form.serverError && <ErrorBanner message={form.serverError} />}
+
+    <SubmitButton form={form} label="Criar conta" />
+  </form>
+);

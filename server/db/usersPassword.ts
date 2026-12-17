@@ -55,7 +55,7 @@ export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
 
     /**
      * Versão de sessão do usuário (claim `ver` do token). Incrementar
-     * invalida todos os tokens emitidos antes (logout/troca de senha/e-mail).
+     * invalida todos os tokens emitidos antes (logout-all/troca de senha/e-mail).
      * Persistida em lumen_users.session_version (migração 007; o
      * bootstrap Postgres também cria a coluna). FAIL-CLOSED: erro de
      * banco propaga em vez de devolver a versão em memória — devolver
@@ -114,7 +114,7 @@ export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
           }
         }
       } catch (err) {
-        // Propaga: quem chamou (logout/troca de senha/reset) precisa
+        // Propaga: quem chamou (logout-all/troca de senha/reset) precisa
         // saber que a revogação não persistiu, em vez de fingir sucesso.
         logNotice('[Lumen DB] Session version persist notice:', err);
         throw err;

@@ -1,0 +1,268 @@
+import type React from 'react';
+import { useMemo, useState } from 'react';
+import { lumenApi, type AuthUser } from '../../data/apiClient';
+import {
+  getPasswordChecks,
+  validateEmail,
+  validateFullName,
+  validatePassword,
+} from '../../utils/authValidation';
+import { formatTitleCaseBR } from '../../utils/formatters';
+
+export type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
+
+interface UseAuthFormOptions {
+  onAuthenticated: (user: AuthUser) => void;
+  /** Token de recovery vindo do link do e-mail (#access_token&type=recovery). */
+  recoveryAccessToken?: string | null;
+  /** Link de recuperação inválido/expirado detectado ao abrir o app. */
+  recoveryError?: string | null;
+  onPasswordReset?: () => void;
+}
+
+/**
+ * Estado e envio dos quatro modos de autenticação (login, cadastro,
+ * esqueci, redefinir). Os formulários (LoginForm etc.) só renderizam
+ * campos a partir daqui; a regra de quando mostrar cada erro e o
+ * que cada submit faz vive neste hook, num lugar só.
+ */
+export function useAuthForm({
+  onAuthenticated,
+  recoveryAccessToken = null,
+  recoveryError = null,
+  onPasswordReset,
+}: UseAuthFormOptions) {
+  const [mode, setMode] = useState<AuthMode>(
+    recoveryAccessToken || recoveryError ? 'reset' : 'login'
+  );
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [forgotSentMessage, setForgotSentMessage] = useState('');
+  const [registerDoneMessage, setRegisterDoneMessage] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [touched, setTouched] = useState({
+    name: false,
+    email: false,
+    password: false,
+  });
+  const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState('');
+
+  const nameValidation = useMemo(() => validateFullName(name), [name]);
+  const emailValidation = useMemo(() => validateEmail(email), [email]);
+  const passwordValidation = useMemo(() => validatePassword(password), [password]);
+  const passwordChecks = useMemo(() => getPasswordChecks(password), [password]);
+
+  // Erro visível por campo: só depois de tocar no campo ou tentar
+  // enviar, e com a regra de cada modo explícita (sem ternário
+  // aninhado). Login não impõe força de senha nem formato além do
+  // básico — quem já tem conta entra com a senha que tem.
+  const showNameError = ((): string | null => {
+    if (mode !== 'register') return null;
+    if (!touched.name && !submitted) return null;
+    return nameValidation.error;
+  })();
+
+  const showEmailError = ((): string | null => {
+    if (mode === 'reset') return null;
+    if (!touched.email && !submitted) return null;
+    if (mode === 'login' && !email.trim()) return 'Informe seu e-mail.';
+    return emailValidation.error;
+  })();
+
+  const showPasswordError = ((): string | null => {
+    if (mode === 'forgot') return null;
+    if (!touched.password && !submitted) return null;
+    if (mode === 'login') return password ? null : 'Informe sua senha.';
+    return passwordValidation.error;
+  })();
+
+  const showConfirmPasswordError =
+    mode === 'reset' && submitted && confirmPassword !== password
+      ? 'As senhas não conferem.'
+      : null;
+
+  const passwordRules = [
+    { key: 'minLength', label: 'Mínimo de 8 caracteres', met: passwordChecks.minLength },
+    { key: 'hasUppercase', label: '1 letra maiúscula (A-Z)', met: passwordChecks.hasUppercase },
+    { key: 'hasLowercase', label: '1 letra minúscula (a-z)', met: passwordChecks.hasLowercase },
+    { key: 'hasNumber', label: '1 número (0-9)', met: passwordChecks.hasNumber },
+    {
+      key: 'hasSpecial',
+      label: '1 caractere especial (!@#$...)',
+      met: passwordChecks.hasSpecial,
+    },
+  ];
+
+  const switchMode = (nextMode: AuthMode) => {
+    if (loading) return;
+    setShowPassword(false);
+    setMode(nextMode);
+    setServerError('');
+    setSubmitted(false);
+    setForgotSentMessage('');
+    setRegisterDoneMessage('');
+    setPassword('');
+    setConfirmPassword('');
+    setTouched({ name: false, email: false, password: false });
+  };
+
+  /** Digitar em qualquer campo limpa o erro vindo do servidor. */
+  const clearServerError = () => {
+    if (serverError) setServerError('');
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setTouched((prev) => ({ ...prev, email: true }));
+    setServerError('');
+    if (!emailValidation.valid) return;
+    setLoading(true);
+    try {
+      const res = await lumenApi.forgotPassword(emailValidation.normalized);
+      setForgotSentMessage(res.message);
+    } catch (err) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível enviar o link. Tente novamente.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setTouched((prev) => ({ ...prev, password: true }));
+    setServerError('');
+    if (!recoveryAccessToken) return;
+    if (!passwordValidation.valid || confirmPassword !== password) return;
+    setLoading(true);
+    try {
+      await lumenApi.resetPassword(recoveryAccessToken, password);
+      switchMode('login');
+      onPasswordReset?.();
+    } catch (err) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível redefinir a senha. Tente novamente.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setTouched({ name: true, email: true, password: true });
+    setServerError('');
+    if (!emailValidation.valid || !password) return;
+    setLoading(true);
+    try {
+      const res = await lumenApi.login(emailValidation.normalized, password);
+      onAuthenticated(res.user);
+    } catch (err) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível concluir a autenticação.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setTouched({ name: true, email: true, password: true });
+    setServerError('');
+    if (
+      !nameValidation.valid ||
+      !emailValidation.valid ||
+      !passwordValidation.valid
+    ) {
+      return;
+    }
+    setLoading(true);
+    try {
+      // Resposta genérica (e-mail novo ou já cadastrado, sem
+      // sessão automática): mostra a mensagem e leva ao login
+      // com o e-mail preenchido para entrar/recuperar a senha.
+      const res = await lumenApi.register(
+        nameValidation.normalized,
+        emailValidation.normalized,
+        password
+      );
+      setMode('login');
+      setRegisterDoneMessage(res.message);
+      setPassword('');
+      setShowPassword(false);
+      setSubmitted(false);
+      setTouched({ name: false, email: false, password: false });
+    } catch (err) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível concluir a autenticação.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return {
+    mode,
+    switchMode,
+    recoveryAccessToken,
+    recoveryError,
+    name,
+    setName,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    confirmPassword,
+    setConfirmPassword,
+    showPassword,
+    setShowPassword,
+    touched,
+    setTouched,
+    submitted,
+    loading,
+    serverError,
+    clearServerError,
+    forgotSentMessage,
+    registerDoneMessage,
+    showNameError,
+    showEmailError,
+    showPasswordError,
+    showConfirmPasswordError,
+    passwordRules,
+    /** Nome sai do campo já em Title Case, como sempre. */
+    handleNameBlur: () => {
+      setTouched((prev) => ({ ...prev, name: true }));
+      setName((prev) => formatTitleCaseBR(prev));
+    },
+    handleEmailBlur: () => {
+      setTouched((prev) => ({ ...prev, email: true }));
+      setEmail((prev) => prev.trim().toLowerCase());
+    },
+    handlePasswordBlur: () =>
+      setTouched((prev) => ({ ...prev, password: true })),
+    handleLoginSubmit,
+    handleRegisterSubmit,
+    handleForgotSubmit,
+    handleResetSubmit,
+  };
+}
+
+export type AuthFormState = ReturnType<typeof useAuthForm>;

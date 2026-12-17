@@ -95,7 +95,7 @@ describe('cookie-only: fluxo completo', () => {
   const email = `cookie-only-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
   const password = 'SenhaForte1!';
 
-  test('registro/login/me sem token no JSON; Bearer válido recusado; logout revoga', async () => {
+  test('registro/login/me sem token no JSON; Bearer válido recusado; logout limpa o cookie sem derrubar outras sessões', async () => {
     // Registro: resposta genérica anti-enumeração, sem usuário,
     // sem token e SEM cookie (sessão automática só para e-mail
     // novo revelaria a existência pelo header).
@@ -167,7 +167,9 @@ describe('cookie-only: fluxo completo', () => {
     });
     expect(noCsrf.status).toBe(403);
 
-    // Logout: limpa o cookie e revoga a sessão (cookie antigo morre).
+    // Logout comum: limpa o cookie deste aparelho, sem bump de
+    // session_version — outra sessão do mesmo usuário continua viva
+    // (revogar tudo é logout-all, com senha).
     const logout = await raw('POST', '/api/auth/logout', {
       Cookie: logged.header,
       ...CSRF,
@@ -180,9 +182,9 @@ describe('cookie-only: fluxo completo', () => {
     ).toBe(true);
 
     const meAfterLogout = await raw('GET', '/api/auth/me', {
-      Cookie: logged.header,
+      Cookie: registered.header,
     });
-    expect(meAfterLogout.status).toBe(401);
+    expect(meAfterLogout.status).toBe(200);
 
     // Limpeza: entra de novo e exclui a conta de teste.
     const relogin = await raw('POST', '/api/auth/login', CSRF, { email, password });

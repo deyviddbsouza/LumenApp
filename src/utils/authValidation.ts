@@ -1,3 +1,22 @@
+/*
+ * Validação de nome/e-mail/senha compartilhada entre front e
+ * servidor (mesmo módulo importado dos dois lados): a regra que a
+ * tela mostra é exatamente a que a rota impõe.
+ *
+ * Limites máximos (auditoria 1f): sem teto, um cadastro com nome,
+ * e-mail ou senha gigantes era aceito e gravado — e senha enorme
+ * ainda custa CPU no scrypt a cada tentativa. Os tetos são
+ * generosos para o uso real (e-mail no limite do RFC 5321, senha
+ * bem acima de qualquer gerenciador) e valem para cadastro, troca
+ * e redefinição de senha. Login NÃO usa validatePassword: quem já
+ * tem senha mais longa que o teto continua entrando normalmente.
+ */
+export const AUTH_FIELD_LIMITS = {
+  name: 120,
+  email: 254,
+  password: 128,
+} as const;
+
 export interface PasswordChecks {
   minLength: boolean;
   hasLowercase: boolean;
@@ -17,6 +36,13 @@ export function validateFullName(rawName: string): {
       valid: false,
       normalized,
       error: 'Informe seu nome completo (primeiro e segundo nome).',
+    };
+  }
+  if (normalized.length > AUTH_FIELD_LIMITS.name) {
+    return {
+      valid: false,
+      normalized,
+      error: `Informe seu nome completo com no máximo ${AUTH_FIELD_LIMITS.name} caracteres.`,
     };
   }
 
@@ -44,7 +70,12 @@ export function validateEmail(rawEmail: string): {
 } {
   const normalized = rawEmail.trim().toLowerCase();
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  if (!normalized || normalized.includes('..') || !emailRegex.test(normalized)) {
+  if (
+    !normalized ||
+    normalized.length > AUTH_FIELD_LIMITS.email ||
+    normalized.includes('..') ||
+    !emailRegex.test(normalized)
+  ) {
     return {
       valid: false,
       normalized,
@@ -70,6 +101,14 @@ export function validatePassword(password: string): {
   error: string | null;
 } {
   const checks = getPasswordChecks(password);
+  if (password.length > AUTH_FIELD_LIMITS.password) {
+    return {
+      valid: false,
+      checks,
+      error: `A senha precisa ter no máximo ${AUTH_FIELD_LIMITS.password} caracteres.`,
+    };
+  }
+
   const missing: string[] = [];
   if (!checks.minLength) missing.push('no mínimo 8 caracteres');
   if (!checks.hasUppercase) missing.push('uma letra maiúscula');

@@ -12,7 +12,7 @@ import { createApiApp } from '../server.ts';
  *   este teste — para ser pública, precisa entrar na allowlist de
  *   propósito, com revisão.
  * - A versão de sessão (session_version) é conferida em toda
- *   requisição autenticada: token antigo (logout/troca de senha)
+ *   requisição autenticada: token antigo (logout-all/troca de senha)
  *   recebe 401 também em rota de DADOS, não só em /api/auth/me.
  * - Bearer não é credencial em nenhuma rota; cookie malformado é
  *   401 (não 500 nem requisição pendurada).
@@ -186,7 +186,7 @@ describe('versão de sessão em rota de dados', () => {
   const password = 'SenhaForte1!';
   const newPassword = 'OutraSenha2!';
 
-  test('troca de senha e logout revogam o cookie antigo em /api/data', async () => {
+  test('troca de senha revoga o cookie antigo em /api/data; logout comum não derruba outra sessão', async () => {
     const register = await raw('POST', '/api/auth/register', CSRF, {
       name: 'Usuário Inventário',
       email,
@@ -241,7 +241,9 @@ describe('versão de sessão em rota de dados', () => {
     const dataB = await raw('GET', '/api/data', { Cookie: cookieB.header });
     expect(dataB.status).toBe(200);
 
-    // Logout revoga também em rota de dados.
+    // Logout comum sai só deste aparelho: não bumpa session_version,
+    // então o cookie de outra sessão continua válido em /api/data.
+    // Revogar tudo é logout-all/troca de senha (acima).
     const logout = await raw('POST', '/api/auth/logout', {
       Cookie: cookieB.header,
       ...CSRF,
@@ -250,7 +252,7 @@ describe('versão de sessão em rota de dados', () => {
     const dataAfterLogout = await raw('GET', '/api/data', {
       Cookie: cookieB.header,
     });
-    expect(dataAfterLogout.status).toBe(401);
+    expect(dataAfterLogout.status).toBe(200);
 
     // Limpeza: entra com a senha nova e exclui a conta de teste.
     const relogin = await raw('POST', '/api/auth/login', CSRF, {

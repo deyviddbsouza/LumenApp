@@ -25,7 +25,7 @@ describe('estados de acabamento', () => {
       read(file).includes('animate-spin')
     );
     // Único spinner: botão de submit do login/cadastro (ação, não tela).
-    expect(withSpinner).toEqual(['src/components/AuthScreen.tsx']);
+    expect(withSpinner).toEqual(['src/components/auth/AuthFields.tsx']);
     const app = read('src/App.tsx');
     expect(app).toContain('<ViewSkeleton section={activeSection} />');
     expect(app).toContain('fallback={<ViewSkeleton');

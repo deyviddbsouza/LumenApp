@@ -166,7 +166,7 @@ describe('SupabaseSessionStore', () => {
     expect(await store.get(USER)).toBeNull();
   });
 
-  test('clear (logout/senha/exclusão) apaga a linha persistida', async () => {
+  test('clear (logout-all/senha/exclusão) apaga a linha persistida', async () => {
     const backend = new MemoryBackend();
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const store = makeStore(backend, null);

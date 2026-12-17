@@ -3,8 +3,10 @@ import type { Request, Response } from 'express';
 import {
   hashPassword,
   lumenDb,
+  toPublicProfile,
   toUserMetadataPayload,
   verifyPassword,
+  type StoredUserRecord,
   type UserProfile,
 } from '../db.ts';
 import { createSupabaseAnonClient } from '../supabaseConfig.ts';
@@ -31,12 +33,10 @@ import {
   isNonEmptyString,
   isNonNegativeCents,
   issueSessionCookie,
-  readSessionCookie,
   requireAuth,
   requireCurrentPassword,
   sendRateLimited,
   supabaseAuthFetch,
-  verifyToken,
   waitMinimumResponseTime,
   type AuthenticatedRequest,
 } from '../http.ts';
@@ -53,6 +53,263 @@ import {
  */
 export const REGISTER_GENERIC_MESSAGE =
   'Se o e-mail estiver disponível, sua conta foi criada. Entre com o e-mail e a senha que você cadastrou; se você já tinha uma conta, entre normalmente ou recupere a senha.';
+
+/* ---------------- LOGIN: caminhos de autenticação ----------------
+ * A rota /login só orquestra: authenticateLocal (hash local +
+ * sincronização), authenticateViaSupabase (senha conhecida pelo
+ * Supabase Auth, linha local re-sincronizada) e syncToSupabase
+ * (migração de conta local antiga). O perfil público sai sempre de
+ * toPublicProfile — montá-lo à mão em cada caminho já esqueceu
+ * campo novo uma vez (preferences).
+ */
+
+type SupabaseAnonClient = NonNullable<
+  ReturnType<typeof createSupabaseAnonClient>
+>;
+type SupabaseSession = { access_token: string; refresh_token?: string | null };
+
+interface LoginContext {
+  req: Request;
+  email: string;
+  password: string;
+  storedUser: StoredUserRecord | null;
+  supabase: SupabaseAnonClient | null;
+}
+
+type SupabaseLoginResult =
+  | { kind: 'authenticated'; user: UserProfile }
+  | { kind: 'rejected'; status: number; error: string }
+  | { kind: 'no-match' };
+
+async function persistSupabaseSession(
+  userId: string,
+  session: SupabaseSession | null | undefined
+): Promise<void> {
+  if (!session?.access_token) return;
+  await lumenDb.setUserSupabaseSession(
+    userId,
+    session.access_token,
+    session.refresh_token ?? ''
+  );
+}
+
+/**
+ * Senha confere com o hash local? Devolve o perfil público já
+ * sincronizado com o Supabase Auth; null se não há linha local ou
+ * a senha não confere (aí quem decide é authenticateViaSupabase).
+ */
+async function authenticateLocal(
+  ctx: LoginContext
+): Promise<UserProfile | null> {
+  if (!ctx.storedUser) return null;
+  const matched = await verifyPassword(ctx.password, ctx.storedUser.passwordHash);
+  if (!matched) return null;
+  return syncToSupabase(ctx, toPublicProfile(ctx.storedUser));
+}
+
+/**
+ * Auto-sync & migrate existing local accounts into Supabase Auth on
+ * login. Falha de sincronização nunca impede a entrada: registra o
+ * aviso e devolve o perfil como está (rekeyado, se o Auth tiver
+ * outro id para o mesmo e-mail).
+ */
+async function syncToSupabase(
+  ctx: LoginContext,
+  profile: UserProfile
+): Promise<UserProfile> {
+  const { supabase, email, password } = ctx;
+  if (!supabase) return profile;
+  let user = profile;
+  try {
+    let authUser = null;
+    let authSession = null;
+
+    const { data: signInData, error: signInErr } =
+      await supabase.auth.signInWithPassword({ email, password });
+
+    if (!signInErr && signInData.user) {
+      authUser = signInData.user;
+      authSession = signInData.session;
+    } else {
+      // Sincroniza conta local no Supabase Auth. Se o e-mail
+      // ainda não foi confirmado, o signUp de um usuário não
+      // confirmado reenvia o e-mail de confirmação (com o
+      // rate limit do Supabase) — é o caminho de reenvio que
+      // a tela de link expirado orienta.
+      const emailNotConfirmed = signInErr?.message
+        ?.toLowerCase()
+        .includes('email not confirmed');
+      const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: resolveEmailConfirmationRedirectUrl(
+            ctx.req.headers.origin
+          ),
+          data: toUserMetadataPayload(user),
+        },
+      });
+      if (!signUpErr && signUpData.user && !emailNotConfirmed) {
+        lumenDb.setLastAuthError(null);
+        authUser = signUpData.user;
+        authSession = signUpData.session;
+      } else if (signUpErr) {
+        lumenDb.setLastAuthError(signUpErr.message);
+        logNotice('[Lumen Auth] Supabase login signUp sync notice:', signUpErr);
+      } else if (emailNotConfirmed) {
+        lumenDb.setLastAuthError(signInErr?.message ?? null);
+      }
+    }
+
+    if (authUser?.id) {
+      lumenDb.setLastAuthError(null);
+      if (authUser.id !== user.id) {
+        const rekeyed = await lumenDb.rekeyLocalUserId(user.id, authUser.id);
+        if (rekeyed) {
+          user = rekeyed;
+        }
+      }
+      if (authSession?.access_token) {
+        await persistSupabaseSession(user.id, authSession);
+        await lumenDb.syncUserWithRlsIfAvailable(user.id).catch(() => {});
+      }
+    }
+  } catch (syncErr) {
+    lumenDb.setLastAuthError(
+      syncErr instanceof Error ? syncErr.message : String(syncErr)
+    );
+    logNotice('[Lumen Auth] Supabase login sync notice:', syncErr);
+  }
+  return user;
+}
+
+/**
+ * If user isn't in lumen_users yet OR their local password_hash is
+ * empty/outdated, authenticate directly against Supabase Auth and
+ * re-sync the database row. 'rejected' é resposta definitiva do
+ * Auth (e-mail não confirmado, rate limit dele); 'no-match' cai no
+ * 401 genérico da rota, com tempo mínimo.
+ */
+async function authenticateViaSupabase(
+  ctx: LoginContext
+): Promise<SupabaseLoginResult> {
+  const { supabase, email, password, storedUser } = ctx;
+  if (!supabase) return { kind: 'no-match' };
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (!error && data.user) {
+    lumenDb.setLastAuthError(null);
+    const user = storedUser
+      ? await resyncStoredUser(ctx, data.user.id, data.session)
+      : await adoptSupabaseUser(ctx, data.user, data.session);
+    return { kind: 'authenticated', user };
+  }
+
+  const msg = error?.message?.toLowerCase() ?? '';
+  if (msg.includes('email not confirmed')) {
+    // Só chega aqui com a senha certa no Supabase: revelar a
+    // confirmação pendente não vira oráculo para quem não sabe a
+    // senha (a mensagem genérica cobre esse caso).
+    return {
+      kind: 'rejected',
+      status: 401,
+      error: 'Confirme o seu e-mail no link enviado antes de entrar.',
+    };
+  }
+  if (msg.includes('rate limit') || msg.includes('too many')) {
+    return {
+      kind: 'rejected',
+      status: 429,
+      error:
+        'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.',
+    };
+  }
+  return { kind: 'no-match' };
+}
+
+/** Linha local existe, mas a senha válida é a do Supabase: atualiza o hash e rekeya se preciso. */
+async function resyncStoredUser(
+  ctx: LoginContext,
+  supabaseUserId: string,
+  session: SupabaseSession | null
+): Promise<UserProfile> {
+  const storedUser = ctx.storedUser!;
+  await lumenDb.updateUserPassword(
+    storedUser.id,
+    await hashPassword(ctx.password),
+    ctx.password
+  );
+  let syncedUser = toPublicProfile(storedUser);
+  if (supabaseUserId !== storedUser.id) {
+    const rekeyed = await lumenDb.rekeyLocalUserId(
+      storedUser.id,
+      supabaseUserId
+    );
+    if (rekeyed) syncedUser = rekeyed;
+  }
+  await persistSupabaseSession(syncedUser.id, session);
+  return syncedUser;
+}
+
+/**
+ * Nenhuma linha com esse e-mail: ou o UUID já existe localmente
+ * (e-mail trocado no Auth — atualiza a linha) ou a conta nasce
+ * agora a partir dos metadados do Supabase.
+ */
+async function adoptSupabaseUser(
+  ctx: LoginContext,
+  supabaseUser: { id: string; user_metadata?: Record<string, unknown> },
+  session: SupabaseSession | null
+): Promise<UserProfile> {
+  const { email, password } = ctx;
+  // No row matched the e-mail; check if UUID already exists (e.g. email updated in Auth)
+  const existingById = await lumenDb.findUserById(supabaseUser.id);
+  const meta = supabaseUser.user_metadata ?? {};
+  const displayName =
+    typeof meta.name === 'string' && meta.name.trim()
+      ? meta.name.trim()
+      : existingById?.name || (email.split('@')[0] ?? '');
+
+  let profile: UserProfile;
+  if (existingById) {
+    await lumenDb.updateUserPassword(
+      existingById.id,
+      await hashPassword(password),
+      password
+    );
+    profile =
+      (await lumenDb.updateUserProfile(existingById.id, {
+        email,
+        name: displayName,
+      })) ?? existingById;
+  } else {
+    profile = await lumenDb.createUser({
+      id: supabaseUser.id,
+      name: displayName,
+      email,
+      passwordHash: await hashPassword(password),
+      phone: typeof meta.phone === 'string' ? meta.phone : undefined,
+      city: typeof meta.city === 'string' ? meta.city : undefined,
+      occupation: typeof meta.occupation === 'string' ? meta.occupation : undefined,
+      birthDate: typeof meta.birth_date === 'string' ? meta.birth_date : undefined,
+      monthlyIncomeCents:
+        typeof meta.monthly_income_cents === 'number'
+          ? meta.monthly_income_cents
+          : null,
+      bio: typeof meta.bio === 'string' ? meta.bio : undefined,
+      customFields: Array.isArray(meta.custom_fields) ? meta.custom_fields : [],
+      avatarColor:
+        typeof meta.avatar_color === 'string' ? meta.avatar_color : undefined,
+    });
+  }
+
+  await persistSupabaseSession(profile.id, session);
+  return profile;
+}
 
 export function registerAuthRoutes(app: express.Express): void {
 /* ---------------- AUTH ROUTES ---------------- */
@@ -199,274 +456,65 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       sendRateLimited(res);
       return;
     }
-    const storedUser = await lumenDb.findUserByEmail(normalizedEmail);
-    const supabase = createSupabaseAnonClient();
-
-    const localPasswordMatched = Boolean(
-      storedUser && (await verifyPassword(password, storedUser.passwordHash))
-    );
-
-    // If user isn't in lumen_users yet OR their local password_hash is empty/outdated,
-    // authenticate directly against Supabase Auth and re-sync the database row.
-    if (!localPasswordMatched) {
-      if (supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: normalizedEmail,
-          password,
-        });
-
-        if (!error && data.user) {
-          lumenDb.setLastAuthError(null);
-
-          if (storedUser) {
-            await lumenDb.updateUserPassword(
-              storedUser.id,
-              await hashPassword(password),
-              password
-            );
-            let syncedUser: UserProfile = {
-              id: storedUser.id,
-              name: storedUser.name,
-              email: storedUser.email,
-              avatarColor: storedUser.avatarColor,
-              phone: storedUser.phone,
-              city: storedUser.city,
-              occupation: storedUser.occupation,
-              birthDate: storedUser.birthDate,
-              monthlyIncomeCents: storedUser.monthlyIncomeCents ?? null,
-              bio: storedUser.bio,
-              customFields: storedUser.customFields ?? [],
-              preferences: storedUser.preferences ?? null,
-              createdAt: storedUser.createdAt,
-              updatedAt: storedUser.updatedAt,
-            };
-            if (data.user.id !== storedUser.id) {
-              const rekeyed = await lumenDb.rekeyLocalUserId(
-                storedUser.id,
-                data.user.id
-              );
-              if (rekeyed) syncedUser = rekeyed;
-            }
-            if (data.session?.access_token) {
-              await lumenDb.setUserSupabaseSession(
-                syncedUser.id,
-                data.session.access_token,
-                data.session.refresh_token ?? ''
-              );
-            }
-            await issueSessionCookie(req, res, syncedUser);
-            res.json({ user: syncedUser });
-            return;
-          }
-
-          // No row matched normalizedEmail; check if UUID already exists (e.g. email updated in Auth)
-          const existingById = await lumenDb.findUserById(data.user.id);
-          const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
-          const displayName =
-            typeof meta.name === 'string' && meta.name.trim()
-              ? meta.name.trim()
-              : existingById?.name || (normalizedEmail.split('@')[0] ?? '');
-
-          let profile: UserProfile;
-          if (existingById) {
-            await lumenDb.updateUserPassword(
-              existingById.id,
-              await hashPassword(password),
-              password
-            );
-            profile =
-              (await lumenDb.updateUserProfile(existingById.id, {
-                email: normalizedEmail,
-                name: displayName,
-              })) ?? existingById;
-          } else {
-            profile = await lumenDb.createUser({
-              id: data.user.id,
-              name: displayName,
-              email: normalizedEmail,
-              passwordHash: await hashPassword(password),
-              phone: typeof meta.phone === 'string' ? meta.phone : undefined,
-              city: typeof meta.city === 'string' ? meta.city : undefined,
-              occupation: typeof meta.occupation === 'string' ? meta.occupation : undefined,
-              birthDate: typeof meta.birth_date === 'string' ? meta.birth_date : undefined,
-              monthlyIncomeCents:
-                typeof meta.monthly_income_cents === 'number'
-                  ? meta.monthly_income_cents
-                  : null,
-              bio: typeof meta.bio === 'string' ? meta.bio : undefined,
-              customFields: Array.isArray(meta.custom_fields) ? meta.custom_fields : [],
-              avatarColor:
-                typeof meta.avatar_color === 'string' ? meta.avatar_color : undefined,
-            });
-          }
-
-          if (data.session?.access_token) {
-            await lumenDb.setUserSupabaseSession(
-              profile.id,
-              data.session.access_token,
-              data.session.refresh_token ?? ''
-            );
-          }
-
-          await issueSessionCookie(req, res, profile);
-          res.json({ user: profile });
-          return;
-        }
-
-        if (error) {
-          const msg = error.message?.toLowerCase() ?? '';
-          if (msg.includes('email not confirmed')) {
-            res.status(401).json({
-              error:
-                'Confirme o seu e-mail no link enviado antes de entrar.',
-            });
-            return;
-          }
-          if (msg.includes('rate limit') || msg.includes('too many')) {
-            res.status(429).json({
-              error:
-                'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.',
-            });
-            return;
-          }
-        }
-      }
-
-      if (!supabase && lumenDb.getProvider() === 'isolated_local' && process.env.VERCEL) {
-        res.status(503).json({
-          error:
-            'Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.',
-        });
-        return;
-      }
-
-      // Mesma resposta e tempo mínimo exista ou não a conta:
-      // sem usuário local não há scrypt, e o relógio não pode
-      // virar oráculo de enumeração.
-      await waitMinimumResponseTime(startedAt);
-      res.status(401).json({ error: 'E-mail ou senha incorretos.' });
-      return;
-    }
-
-    if (!storedUser) {
-      await waitMinimumResponseTime(startedAt);
-      res.status(401).json({ error: 'E-mail ou senha incorretos.' });
-      return;
-    }
-
-    let user: UserProfile = {
-      id: storedUser.id,
-      name: storedUser.name,
-      email: storedUser.email,
-      avatarColor: storedUser.avatarColor,
-      phone: storedUser.phone,
-      city: storedUser.city,
-      occupation: storedUser.occupation,
-      birthDate: storedUser.birthDate,
-      monthlyIncomeCents: storedUser.monthlyIncomeCents ?? null,
-      bio: storedUser.bio,
-      customFields: storedUser.customFields ?? [],
-      preferences: storedUser.preferences ?? null,
-      createdAt: storedUser.createdAt,
-      updatedAt: storedUser.updatedAt,
+    const ctx: LoginContext = {
+      req,
+      email: normalizedEmail,
+      password,
+      storedUser: await lumenDb.findUserByEmail(normalizedEmail),
+      supabase: createSupabaseAnonClient(),
     };
 
-    // Auto-sync & migrate existing local accounts into Supabase Auth on login
-    if (supabase) {
-      try {
-        let authUser = null;
-        let authSession = null;
-
-        const { data: signInData, error: signInErr } =
-          await supabase.auth.signInWithPassword({
-            email: normalizedEmail,
-            password,
-          });
-
-        if (!signInErr && signInData.user) {
-          authUser = signInData.user;
-          authSession = signInData.session;
-        } else {
-          // Sincroniza conta local no Supabase Auth. Se o e-mail
-          // ainda não foi confirmado, o signUp de um usuário não
-          // confirmado reenvia o e-mail de confirmação (com o
-          // rate limit do Supabase) — é o caminho de reenvio que
-          // a tela de link expirado orienta.
-          const emailNotConfirmed = signInErr?.message
-            ?.toLowerCase()
-            .includes('email not confirmed');
-          const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
-            email: normalizedEmail,
-            password,
-            options: {
-              emailRedirectTo: resolveEmailConfirmationRedirectUrl(
-                req.headers.origin
-              ),
-              data: toUserMetadataPayload(user),
-            },
-          });
-          if (!signUpErr && signUpData.user && !emailNotConfirmed) {
-            lumenDb.setLastAuthError(null);
-            authUser = signUpData.user;
-            authSession = signUpData.session;
-          } else if (signUpErr) {
-            lumenDb.setLastAuthError(signUpErr.message);
-            logNotice('[Lumen Auth] Supabase login signUp sync notice:', signUpErr);
-          } else if (emailNotConfirmed) {
-            lumenDb.setLastAuthError(signInErr?.message ?? null);
-          }
-        }
-
-        if (authUser?.id) {
-          lumenDb.setLastAuthError(null);
-          if (authUser.id !== user.id) {
-            const rekeyed = await lumenDb.rekeyLocalUserId(user.id, authUser.id);
-            if (rekeyed) {
-              user = rekeyed;
-            }
-          }
-          if (authSession?.access_token) {
-            await lumenDb.setUserSupabaseSession(
-              user.id,
-              authSession.access_token,
-              authSession.refresh_token ?? ''
-            );
-            await lumenDb.syncUserWithRlsIfAvailable(user.id).catch(() => {});
-          }
-        }
-      } catch (syncErr) {
-        lumenDb.setLastAuthError(
-          syncErr instanceof Error ? syncErr.message : String(syncErr)
-        );
-        logNotice('[Lumen Auth] Supabase login sync notice:', syncErr);
-      }
+    // 1) Senha confere com o hash local: entra e sincroniza a conta
+    //    com o Supabase Auth (migração de contas antigas).
+    const localUser = await authenticateLocal(ctx);
+    if (localUser) {
+      await issueSessionCookie(req, res, localUser);
+      res.json({ user: localUser });
+      return;
     }
 
-    await issueSessionCookie(req, res, user);
+    // 2) Não confere (ou não há linha local): o Supabase Auth pode
+    //    conhecer a senha — autentica lá e re-sincroniza a linha.
+    const viaSupabase = await authenticateViaSupabase(ctx);
+    if (viaSupabase.kind === 'authenticated') {
+      await issueSessionCookie(req, res, viaSupabase.user);
+      res.json({ user: viaSupabase.user });
+      return;
+    }
+    if (viaSupabase.kind === 'rejected') {
+      res.status(viaSupabase.status).json({ error: viaSupabase.error });
+      return;
+    }
 
-    res.json({ user });
+    if (!ctx.supabase && lumenDb.getProvider() === 'isolated_local' && process.env.VERCEL) {
+      res.status(503).json({
+        error:
+          'Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.',
+      });
+      return;
+    }
+
+    // Mesma resposta e tempo mínimo exista ou não a conta:
+    // sem usuário local não há scrypt, e o relógio não pode
+    // virar oráculo de enumeração.
+    await waitMinimumResponseTime(startedAt);
+    res.status(401).json({ error: 'E-mail ou senha incorretos.' });
   } catch (err) {
     logError('Login error:', err);
     res.status(500).json({ error: 'Erro ao autenticar.' });
   }
 });
 
+/*
+ * Logout comum sai SÓ deste aparelho: limpa o cookie e pronto.
+ * Não bumpa session_version nem apaga a sessão Supabase persistida
+ * — sair no celular não pode derrubar o computador (auditoria 1e).
+ * Revogar tudo é o "Sair de todos os aparelhos" (logout-all, com
+ * senha), troca de senha e reset.
+ */
 app.post(
   '/api/auth/logout',
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-    // Invalida todas as sessões emitidas (versão de sessão) e limpa o cookie.
-    const token = readSessionCookie(req);
-    if (token) {
-      const payload = verifyToken(token);
-      if (payload) {
-        // Cookie é limpo mesmo se a revogação falhar ao persistir,
-        // mas a falha fica registrada (nunca silenciosa).
-        await lumenDb
-          .bumpSessionVersion(payload.sub)
-          .catch((err) => logError('Logout session revoke error:', err));
-        await lumenDb.clearUserSupabaseSession(payload.sub);
-      }
-    }
     clearSessionCookie(req, res);
     res.json({ ok: true });
   })

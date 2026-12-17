@@ -174,7 +174,8 @@ LUMEN_TEST_DB_URL=postgresql://postgres:test@localhost:54329/lumen_test \
   JSON, guardado em memória JavaScript ou aceito via
   `Authorization: Bearer` — um XSS não encontra credencial
   reutilizável para exfiltrar. Revogação por `session_version` no
-  logout/troca de senha.
+  "sair de todos os aparelhos"/troca de senha; logout comum sai só
+  do aparelho atual, sem derrubar as outras sessões.
 - Guarda cross-site em toda mutação `/api`: header do cliente +
   validação de Origin/Referer/Sec-Fetch-Site; CORS fechado (nenhum
   `Access-Control-Allow-*` emitido).
