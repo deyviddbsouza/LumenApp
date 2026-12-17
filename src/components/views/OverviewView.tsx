@@ -167,16 +167,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     // Mobile: coluna única na ordem de sempre (wrappers em
-    // display:contents + order-* nos cards). A partir de lg: duas
+    // display:contents + order-* nos cards). Tablet (md): grade de
+    // 2 colunas na mesma ordem (saldo/avisos/lançamento rápido em
+    // largura cheia; planejamento+categorias, balanço+evolução e
+    // contas+cartões em pares) — sem card esticado de ponta a ponta.
+    // A partir de lg: duas
     // colunas rebalanceadas para terminarem parecidas (a lateral era
     // bem mais longa e sobrava um vazio sob a principal): principal
     // com saldo, lançamento rápido, planejamento e evolução (gráfico
     // largo); lateral com avisos, categorias, balanço, contas e
     // cartões. Sem mudar cor/raio/fonte.
-    <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start">
+    <div className="flex flex-col gap-4 sm:gap-6 md:grid md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
       <div className="contents lg:flex lg:flex-col lg:gap-6 lg:min-w-0 lumen-stagger">
         {/* Balance hero, Mobills-inspired: month, big balance, income/expense */}
-        <section className="order-1 lumen-card rounded-panel bg-card px-5 py-6 sm:px-8 sm:py-8 shadow-card">
+        <section className="order-1 md:col-span-2 lumen-card rounded-panel bg-card px-5 py-6 sm:px-8 sm:py-8 shadow-card">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div
@@ -303,7 +307,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </section>
         {/* Onboarding Banner: automatically disappears when any account, card, or record is added */}
         {showOnboarding && (
-          <section className="order-2 lumen-card relative rounded-control border-2 border-border-ink-soft bg-card p-card sm:p-card-md shadow-xs">
+          <section className="order-2 md:col-span-2 lumen-card relative rounded-control border-2 border-border-ink-soft bg-card p-card sm:p-card-md shadow-xs">
             <IconButton shape="rounded"
               type="button"
               onClick={() => setBannerDismissed(true)}
@@ -349,7 +353,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           cards={state.cards}
           onCommit={onQuickCommit}
           onRequireAccount={onOpenNewAccount}
-          className="order-4"
+          className="order-4 md:col-span-2"
         />
         {/* Planejamento mensal */}
         <section className="order-5">
@@ -471,7 +475,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <Button variant="secondary" size="md"
                   type="button"
                   onClick={() => onNavigate('budgets')}
-                  className="w-full sm:w-auto sm:min-w-72 mx-auto flex text-ink-secondary"
+                  className="w-full sm:w-auto sm:min-w-72 md:w-full md:min-w-0 mx-auto flex text-ink-secondary"
                 >
                   Definir novo planejamento
                 </Button>
@@ -501,7 +505,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           reminders={reminders}
           privacyHidden={privacyHidden}
           onAction={onReminderAction}
-          className="order-3"
+          className="order-3 md:col-span-2"
         />
         {/* Despesas por categoria */}
         <section className="order-6 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
@@ -546,7 +550,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <Button size="md"
                   type="button"
                   onClick={() => onOpenNewTransaction('expense')}
-                  className="mt-5 w-full sm:w-auto sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0"
+                  className="mt-5 w-full sm:w-auto sm:min-w-72 md:w-full md:min-w-0 mx-auto flex"
                 >
                   Novo lançamento
                 </Button>
@@ -686,7 +690,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               size="md"
               type="button"
               onClick={onOpenNewAccount}
-              className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0"
+              className="mt-4 w-full sm:w-auto sm:min-w-72 md:w-full md:min-w-0 mx-auto flex"
             >
               Adicionar conta
             </Button>
@@ -759,7 +763,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               size="md"
               type="button"
               onClick={onOpenNewCard}
-              className="mt-4 w-full sm:w-auto sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0"
+              className="mt-4 w-full sm:w-auto sm:min-w-72 md:w-full md:min-w-0 mx-auto flex"
             >
               Adicionar cartão
             </Button>

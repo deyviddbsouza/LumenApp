@@ -183,7 +183,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </Button>
           </div>
         ) : (
-          <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
+          <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
             {state.accounts.map((acc) => {
               const balanceCents = getAccountBalanceCents(acc, state.transactions);
               const initial = (acc.institution || acc.name)
@@ -295,7 +295,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </Button>
           </div>
         ) : (
-          <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
+          <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
             {state.cards.map((card) => {
               const openInvoiceCents = getCardOpenInvoiceCents(card, state.transactions);
               const utilization = Math.min(
@@ -507,7 +507,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             </Button>
           </div>
         ) : (
-          <div className="lumen-stagger grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
+          <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
             {state.subscriptions.map((sub) => {
               const card = sub.cardId
                 ? state.cards.find((c) => c.id === sub.cardId)

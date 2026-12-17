@@ -99,7 +99,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-5 sm:gap-6 my-auto w-full min-w-0">
+        <div className="flex flex-col sm:flex-row md:flex-col items-center gap-5 sm:gap-6 my-auto w-full min-w-0">
           {/* Lado a lado só no tablet (card em largura cheia). No lg+ o
               card vive na coluna lateral de 320-400px: rosca em cima,
               legenda em largura total embaixo, senão nome, % e valor
@@ -217,7 +217,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
               <Button variant="solid"
                 type="button"
                 onClick={() => onSelectCategory?.(selectedSlice.category)}
-                className="shrink-0 basis-full sm:basis-auto lg:basis-full"
+                className="shrink-0 basis-full sm:basis-auto md:basis-full"
               >
                 Ver lançamentos
               </Button>

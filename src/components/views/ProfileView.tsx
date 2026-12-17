@@ -174,7 +174,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
   );
 
   return (
-    <div className="lumen-stagger space-y-4 sm:space-y-6">
+    <div className="lumen-stagger space-y-4 sm:space-y-6 w-full max-w-6xl mx-auto">
       {/* Topo claro na identidade Lumen */}
       <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg">
         <div className="flex flex-col items-center text-center gap-3">
@@ -319,7 +319,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-4 sm:gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[380px_minmax(0,1fr)] gap-4 sm:gap-6 items-start">
         {/* Menu em grupos */}
         <div className="space-y-4">
           {menuGroup(

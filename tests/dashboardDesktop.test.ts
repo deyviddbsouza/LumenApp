@@ -15,7 +15,7 @@ describe('Dashboard desktop (duas colunas)', () => {
   test('container: coluna única no mobile, grid de duas colunas no lg', () => {
     expect(overview).toContain('flex flex-col gap-4 sm:gap-6');
     expect(overview).toContain(
-      'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]'
+      'md:grid md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]'
     );
     // Wrappers somem no mobile (contents) e viram colunas no lg.
     expect(
@@ -96,10 +96,10 @@ const evolution = readFileSync(
 );
 
 describe('Coluna lateral estreita (320–400px) sem sobreposição', () => {
-  test('rosca: lado a lado só no tablet; no lg+ legenda embaixo, largura total', () => {
+  test('rosca: lado a lado só no celular grande; meia coluna (md+) legenda embaixo', () => {
     // Regressão da foto: xl:flex-row punha rosca (176px) + legenda lado a
     // lado numa coluna de no máximo 400px e nome/%/valor se sobrepunham.
-    expect(donut).toContain('flex flex-col sm:flex-row lg:flex-col');
+    expect(donut).toContain('flex flex-col sm:flex-row md:flex-col');
     expect(donut).not.toContain('xl:flex-row');
   });
 
@@ -110,13 +110,14 @@ describe('Coluna lateral estreita (320–400px) sem sobreposição', () => {
   });
 
   test('tooltip da categoria: botão desce de linha na coluna estreita', () => {
-    expect(donut).toContain('basis-full sm:basis-auto lg:basis-full');
+    expect(donut).toContain('basis-full sm:basis-auto md:basis-full');
     expect(donut).toContain('flex w-full min-w-0 flex-wrap');
   });
 
   test('botões da lateral não estouram a coluna de 320px (min-w-72 = 288px)', () => {
-    // Balanço vazio, Adicionar conta e Adicionar cartão.
-    expect(overview.match(/sm:min-w-72 mx-auto flex lg:w-full lg:min-w-0/g)?.length).toBe(3);
+    // Planejamento, balanço vazio, Adicionar conta e Adicionar cartão:
+    // meia coluna no tablet e lateral no desktop não estouram.
+    expect(overview.match(/sm:min-w-72 md:w-full md:min-w-0 mx-auto flex/g)?.length).toBe(4);
   });
 
   test('evolução na principal: gráfico com teto de largura no lg', () => {

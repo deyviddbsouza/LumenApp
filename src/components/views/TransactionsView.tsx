@@ -411,11 +411,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   };
 
   return (
-    <div className="lumen-stagger space-y-4 sm:space-y-6">
+    <div className="lumen-stagger space-y-4 sm:space-y-6 w-full max-w-5xl mx-auto">
       {/* Toolbar + resumo compacto */}
       <div className="lumen-card rounded-panel bg-card shadow-card p-3.5 sm:p-card-md flex flex-col gap-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="relative w-full lg:max-w-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative w-full md:max-w-sm">
             <Search
               className="h-4 w-4 text-ink-faint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
