@@ -10,6 +10,7 @@ import { LoginForm } from './auth/LoginForm';
 import { RegisterForm } from './auth/RegisterForm';
 import { ResetForm } from './auth/ResetForm';
 import { useAuthForm, type AuthMode } from './auth/useAuthForm';
+import { hasEnteredBefore, markHasEntered } from '../utils/returningUser';
 
 interface AuthScreenProps {
   onAuthenticated: (user: AuthUser) => void;
@@ -36,6 +37,9 @@ const MODE_HEADING: Record<AuthMode, { title: string; subtitle: string }> = {
 
 /**
  * Tela de entrada: boas-vindas -> (Bem-vindo de volta) -> formulário.
+ * Quem já entrou neste aparelho (flag em utils/returningUser) pula o
+ * carrossel e abre direto no formulário de login; o carrossel fica
+ * para quem nunca viu o app, com caminho discreto de volta a ele.
  * O estado e o envio dos quatro modos vivem em useAuthForm; cada
  * modo renderiza o seu formulário (auth/LoginForm etc.) e o fundo
  * animado é o AuthBackdrop. Aqui fica só a casca: passos, logo,
@@ -54,9 +58,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     onPasswordReset,
   });
   const { mode, switchMode } = form;
-  // Link de recuperação pula direto pro formulário, como antes.
-  const [step, setStep] = useState<'welcome' | 'entry' | 'form'>(
-    recoveryAccessToken || recoveryError ? 'form' : 'welcome'
+  // Passo inicial decidido de forma síncrona na primeira renderização
+  // (sem piscar o carrossel): link de recuperação e quem já entrou
+  // neste aparelho vão direto ao formulário — o modo inicial já é
+  // login (reset, no caso do link). Só quem nunca viu o app começa
+  // no carrossel.
+  const [step, setStep] = useState<'welcome' | 'entry' | 'form'>(() =>
+    recoveryAccessToken || recoveryError || hasEnteredBefore()
+      ? 'form'
+      : 'welcome'
   );
   const heading = MODE_HEADING[mode];
 
@@ -67,18 +77,27 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {step === 'welcome' ? (
         <WelcomeScreen
           onRegister={() => {
+            // Saiu do carrossel: já viu a apresentação e escolheu o
+            // caminho — na próxima abertura vai direto ao login,
+            // mesmo que abandone o formulário agora.
+            markHasEntered();
             switchMode('register');
             setStep('form');
           }}
-          onLogin={() => setStep('entry')}
+          onLogin={() => {
+            markHasEntered();
+            setStep('entry');
+          }}
         />
       ) : step === 'entry' ? (
         <EntryScreen
           onEmail={() => {
+            markHasEntered();
             switchMode('login');
             setStep('form');
           }}
           onRegister={() => {
+            markHasEntered();
             switchMode('register');
             setStep('form');
           }}
@@ -172,6 +191,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             Ambiente privado e isolado. Seus dados não são compartilhados.
           </p>
+
+          {mode !== 'reset' && (
+            <p className="mt-2 text-center">
+              <button
+                type="button"
+                onClick={() => setStep('welcome')}
+                className="inline-flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-semibold text-ink-muted-soft underline-offset-4 transition-colors hover:text-ink-max-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
+              >
+                Ver apresentação do Lumen
+              </button>
+            </p>
+          )}
         </section>
       )}
     </main>

@@ -8,6 +8,7 @@ import {
   validatePassword,
 } from '../../utils/authValidation';
 import { formatTitleCaseBR } from '../../utils/formatters';
+import { markHasEntered } from '../../utils/returningUser';
 
 export type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
 
@@ -161,6 +162,8 @@ export function useAuthForm({
     setLoading(true);
     try {
       await lumenApi.resetPassword(recoveryAccessToken, password);
+      // Redefiniu a senha: daqui em diante volta direto ao login.
+      markHasEntered();
       switchMode('login');
       onPasswordReset?.();
     } catch (err) {
@@ -187,6 +190,9 @@ export function useAuthForm({
         password,
         rememberMe
       );
+      // Entrou de verdade: próximas aberturas deslogado vão direto
+      // ao formulário, sem carrossel.
+      markHasEntered();
       onAuthenticated(res.user);
     } catch (err) {
       setServerError(
@@ -223,6 +229,9 @@ export function useAuthForm({
         password,
         acceptedTerms
       );
+      // Cadastro concluído (resposta genérica, sem sessão): quem
+      // voltar deslogado abre direto no login para entrar.
+      markHasEntered();
       setMode('login');
       setRegisterDoneMessage(res.message);
       setPassword('');

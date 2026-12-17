@@ -13,6 +13,7 @@ import {
   type EmailConfirmationReturn,
 } from '../utils/emailConfirmation';
 import { markSessionResolved } from '../utils/sessionReady';
+import { markHasEntered } from '../utils/returningUser';
 
 interface UseAuthParams {
   refreshData: (silent?: boolean) => Promise<void>;
@@ -133,6 +134,10 @@ export function useAuth({
       const restored = await lumenApi.me();
       if (cancelled) return;
       if (restored) {
+        // Sessão salva entra direto no app, como sempre — e grava a
+        // flag "já entrou aqui", para quem já usava o app antes dela
+        // existir não rever o carrossel quando sair da conta.
+        markHasEntered();
         setUser(restored);
         await refreshData(false).catch(() => undefined);
       }
@@ -145,6 +150,7 @@ export function useAuth({
   }, []);
 
   const handleAuthenticated = async (authedUser: AuthUser) => {
+    markHasEntered();
     setUser(authedUser);
     callbacksRef.current.onAuthenticatedUi();
     // Falha aqui aparece no banner de sync com Tentar de novo
@@ -153,6 +159,8 @@ export function useAuth({
   };
 
   const handleLogout = () => {
+    // A flag "já entrou aqui" fica de propósito: ao sair, a tela de
+    // entrada abre direto no login, sem rever o carrossel.
     void lumenApi.logout().catch(() => undefined);
     // Invalidate any in-flight refresh so it cannot repopulate state.
     setUser(null);

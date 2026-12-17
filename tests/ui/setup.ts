@@ -7,6 +7,7 @@
  */
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterEach } from 'bun:test';
+import { HAS_ENTERED_KEY } from '../../src/utils/returningUser';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -38,4 +39,8 @@ afterEach(() => {
   cleanup();
   document.body.innerHTML = '';
   document.body.removeAttribute('style');
+  // A flag "já entrou aqui" é gravada ao passar pela entrada: sem
+  // limpar, um teste que entra mudaria o passo inicial (carrossel
+  // -> login direto) dos testes seguintes que renderizam AuthScreen.
+  window.localStorage.removeItem(HAS_ENTERED_KEY);
 });
