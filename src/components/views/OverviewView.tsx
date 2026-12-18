@@ -26,7 +26,6 @@ import type {
 } from '../../types/lumen';
 import type { AuthUser } from '../../data/apiClient';
 import {
-  getBudgetSpentCents,
   getCardInvoiceSummary,
   type LumenState,
 } from '../../data/lumenRepository';
@@ -41,7 +40,11 @@ import {
   pendingAccountTotalsCents,
   previousMonthKey,
 } from '../../utils/dashboardInsights';
-import { sortBudgetsByRisk } from '../../utils/planningInsights';
+import {
+  budgetLabel,
+  budgetsForMonth,
+  sortBudgetsByRisk,
+} from '../../utils/planningInsights';
 import {
   formatBRL,
   formatDateBR,
@@ -186,14 +189,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     [state.cards, state.transactions]
   );
 
-  const budgetSpent = useMemo(
-    () =>
-      new Map(
-        state.budgets.map((budget) => [
-          budget.id,
-          getBudgetSpentCents(budget.category, selectedMonth, state.transactions),
-        ])
-      ),
+  // Orçamentos vigentes no mês exibido (limite efetivo com rollover).
+  const effectiveBudgets = useMemo(
+    () => budgetsForMonth(state.budgets, selectedMonth, state.transactions),
     [state.budgets, selectedMonth, state.transactions]
   );
 
@@ -568,7 +566,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </button>
           </div>
           <div className="lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
-            {state.budgets.length === 0 ? (
+            {effectiveBudgets.length === 0 ? (
               <div className="text-center py-3">
                 <ReceiptText
                   className="h-10 w-10 text-ink mx-auto mb-3"
@@ -591,22 +589,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             ) : (
               <div className="space-y-4">
                 {sortBudgetsByRisk(
-                  state.budgets.map((budget) => {
-                    const spentCents = budgetSpent.get(budget.id) ?? 0;
-                    return {
-                      budget,
-                      spentCents,
-                      pct:
-                        budget.limitCents > 0
-                          ? Math.round((spentCents / budget.limitCents) * 100)
-                          : 0,
-                      isOver: spentCents > budget.limitCents,
-                    };
-                  })
+                  effectiveBudgets.map((effective) => ({
+                    budget: {
+                      ...effective.budget,
+                      limitCents: effective.effectiveLimitCents,
+                    },
+                    spentCents: effective.spentCents,
+                    pct:
+                      effective.effectiveLimitCents > 0
+                        ? Math.round(
+                            (effective.spentCents /
+                              effective.effectiveLimitCents) *
+                              100
+                          )
+                        : 0,
+                    isOver:
+                      effective.spentCents > effective.effectiveLimitCents,
+                  }))
                 )
                   .slice(0, 4)
-                  .map(({ budget }) => {
-                  const spent = budgetSpent.get(budget.id) ?? 0;
+                  .map(({ budget, spentCents: spent }) => {
                   const ratio =
                     budget.limitCents > 0
                       ? Math.min(1, spent / budget.limitCents)
@@ -623,14 +625,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       onClick={() => onNavigate('budgets')}
                       aria-label={
                         privacyHidden
-                          ? `${budget.category}: valores ocultos. Ver planejamento`
-                          : `${budget.category}: ${formatBRL(spent)} de ${formatBRL(budget.limitCents)}, ${pct}% do orçamento usado. Ver planejamento`
+                          ? `${budgetLabel(budget)}: valores ocultos. Ver planejamento`
+                          : `${budgetLabel(budget)}: ${formatBRL(spent)} de ${formatBRL(budget.limitCents)}, ${pct}% do orçamento usado. Ver planejamento`
                       }
                       className="lumen-press w-full text-left cursor-pointer"
                     >
                       <span className="block text-sm">
                         <span className="block font-semibold text-ink break-words">
-                          {budget.category}
+                          {budgetLabel(budget)}
                         </span>
                         <span className="mt-0.5 block text-xs text-ink-muted whitespace-nowrap">
                           <span

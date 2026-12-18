@@ -207,6 +207,11 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );`,
   `ALTER TABLE public.lumen_budgets ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  // Vigência mensal + rollover + teto geral (migração 014).
+  `ALTER TABLE public.lumen_budgets ADD COLUMN IF NOT EXISTS month TEXT;`,
+  `ALTER TABLE public.lumen_budgets ADD COLUMN IF NOT EXISTS rollover BOOLEAN NOT NULL DEFAULT FALSE;`,
+  `ALTER TABLE public.lumen_budgets ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'category';`,
+  `UPDATE public.lumen_budgets SET month = to_char(created_at, 'YYYY-MM') WHERE month IS NULL;`,
 
   `CREATE TABLE IF NOT EXISTS public.lumen_goals (
     id TEXT PRIMARY KEY,
@@ -221,6 +226,22 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   );`,
   `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS monthly_target_cents BIGINT NOT NULL DEFAULT 0;`,
   `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  // Meta vinculada a conta (migração 014).
+  `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS linked_account_id TEXT;`,
+  `ALTER TABLE public.lumen_goals ADD COLUMN IF NOT EXISTS linked_baseline_cents BIGINT;`,
+  `CREATE TABLE IF NOT EXISTS public.lumen_goal_contributions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    goal_id TEXT NOT NULL,
+    amount_cents BIGINT NOT NULL,
+    date TEXT NOT NULL,
+    account_id TEXT,
+    transaction_id TEXT,
+    record_only BOOLEAN NOT NULL DEFAULT TRUE,
+    reversed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );`,
 
   // Categorias personalizadas do usuário (registros referenciam pelo nome).
   `CREATE TABLE IF NOT EXISTS public.lumen_categories (
@@ -310,6 +331,11 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_lumen_tx_user_external_id ON public.lumen_transactions(user_id, external_id) WHERE external_id IS NOT NULL AND deleted_at IS NULL;`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_subs_user ON public.lumen_subscriptions(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_budgets_user ON public.lumen_budgets(user_id);`,
+  // Duplicado de categoria no mesmo mês é impossível no banco.
+  // (A migração 014 move duplicados legados para backup antes;
+  // aqui, banco novo já nasce sem duplicados.)
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_lumen_budgets_user_category_month ON public.lumen_budgets(user_id, category, month);`,
+  `CREATE INDEX IF NOT EXISTS idx_lumen_goal_contributions_user_goal ON public.lumen_goal_contributions(user_id, goal_id, date);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_goals_user ON public.lumen_goals(user_id);`,
   `CREATE INDEX IF NOT EXISTS idx_lumen_categories_user ON public.lumen_categories(user_id);`,
   // Nome único por usuário (case-insensitive, cobre receita e despesa:
@@ -323,6 +349,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_subscriptions ENABLE ROW LEVEL SECURITY;`,
   `ALTER TABLE public.lumen_budgets ENABLE ROW LEVEL SECURITY;`,
   `ALTER TABLE public.lumen_goals ENABLE ROW LEVEL SECURITY;`,
+  `ALTER TABLE public.lumen_goal_contributions ENABLE ROW LEVEL SECURITY;`,
   `ALTER TABLE public.lumen_categories ENABLE ROW LEVEL SECURITY;`,
 
   // RLS somente leitura do próprio usuário. Escrita direta via PostgREST
@@ -351,6 +378,8 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `DROP POLICY IF EXISTS lumen_goals_owner ON public.lumen_goals;`,
   `DROP POLICY IF EXISTS lumen_goals_select_owner ON public.lumen_goals;`,
   `CREATE POLICY lumen_goals_select_owner ON public.lumen_goals FOR SELECT USING ((select auth.uid())::text = user_id);`,
+  `DROP POLICY IF EXISTS lumen_goal_contributions_select_owner ON public.lumen_goal_contributions;`,
+  `CREATE POLICY lumen_goal_contributions_select_owner ON public.lumen_goal_contributions FOR SELECT USING ((select auth.uid())::text = user_id);`,
   `DROP POLICY IF EXISTS lumen_categories_owner ON public.lumen_categories;`,
   `DROP POLICY IF EXISTS lumen_categories_select_owner ON public.lumen_categories;`,
   `CREATE POLICY lumen_categories_select_owner ON public.lumen_categories FOR SELECT USING ((select auth.uid())::text = user_id);`,
@@ -361,14 +390,14 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
       REVOKE ALL ON public.lumen_users, public.lumen_accounts,
         public.lumen_credit_cards, public.lumen_transactions,
         public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals,
-        public.lumen_categories
+        public.lumen_goal_contributions, public.lumen_categories
         FROM anon;
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
       REVOKE ALL ON public.lumen_users, public.lumen_accounts,
         public.lumen_credit_cards, public.lumen_transactions,
         public.lumen_subscriptions, public.lumen_budgets, public.lumen_goals,
-        public.lumen_categories
+        public.lumen_goal_contributions, public.lumen_categories
         FROM authenticated;
       GRANT SELECT (id, name, email, avatar_color, phone, city, occupation,
         birth_date, monthly_income_cents, bio, custom_fields, preferences,
@@ -376,7 +405,8 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
         updated_at) ON public.lumen_users TO authenticated;
       GRANT SELECT ON public.lumen_accounts, public.lumen_credit_cards,
         public.lumen_transactions, public.lumen_subscriptions,
-        public.lumen_budgets, public.lumen_goals, public.lumen_categories
+        public.lumen_budgets, public.lumen_goals, public.lumen_goal_contributions,
+        public.lumen_categories
         TO authenticated;
     END IF;
   END $$;`,

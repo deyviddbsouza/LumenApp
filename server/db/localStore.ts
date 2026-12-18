@@ -45,6 +45,9 @@ export function withLocalStore<TBase extends DbConstructor>(Base: TBase) {
       if (!Array.isArray(db.dataByUser[userId].categories)) {
         db.dataByUser[userId].categories = [];
       }
+      if (!Array.isArray(db.dataByUser[userId].goalContributions)) {
+        db.dataByUser[userId].goalContributions = [];
+      }
       return db.dataByUser[userId];
     }
   };

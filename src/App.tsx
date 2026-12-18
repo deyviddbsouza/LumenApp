@@ -33,6 +33,7 @@ import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/views/OverviewView';
 import { ViewSkeleton } from './components/ViewSkeleton';
 import { buildReminders, type Reminder } from './utils/reminders';
+import { computeAccountBalancesCents } from './utils/dashboardInsights';
 import { installmentGroupSize } from './utils/installments';
 import { splitGroupMembers } from './utils/transactionSplits';
 import { useAuth } from './hooks/useAuth';
@@ -251,7 +252,6 @@ export default function App() {
     refreshData,
     resetData,
     guardTempItem,
-    existingBudgetCategories,
     clearResolveRef,
     handleSaveTransaction,
     handleQuickCommit,
@@ -273,6 +273,7 @@ export default function App() {
     handleSaveGoal,
     confirmDeleteGoal,
     handleContributeGoal,
+    handleCopyBudgetsFromPreviousMonth,
     handleSaveCategory,
     confirmDeleteCategory,
     handleClearAllData,
@@ -353,11 +354,13 @@ export default function App() {
             cards: state.cards,
             transactions: state.transactions,
             budgets: state.budgets,
+            goals: state.goals,
+            accounts: state.accounts,
             prefs: reminderPrefs,
             today: getTodayISO(),
           })
         : [],
-    [user, state.cards, state.transactions, state.budgets, reminderPrefs]
+    [user, state.cards, state.transactions, state.budgets, state.goals, state.accounts, reminderPrefs]
   );
   const handleReminderAction = useCallback((reminder: Reminder) => {
     if (reminder.kind === 'overdue-pending') {
@@ -705,6 +708,7 @@ export default function App() {
                   }}
                   onDeleteGoal={confirmDeleteGoal}
                   onContributeGoal={handleContributeGoal}
+                  onCopyBudgetsFromPreviousMonth={handleCopyBudgetsFromPreviousMonth}
                 />
               )}
 
@@ -795,8 +799,9 @@ export default function App() {
 
       <BudgetModal
         open={budgetModalOpen}
+        month={selectedMonth}
         editingBudget={editingBudget}
-        existingCategories={existingBudgetCategories}
+        existingCategories={state.budgets.filter((b) => b.month === selectedMonth).map((b) => b.category)}
         customCategories={state.categories}
         onClose={() => {
           setBudgetModalOpen(false);
@@ -807,6 +812,8 @@ export default function App() {
 
       <GoalModal
         open={goalModalOpen}
+        accounts={state.accounts}
+        accountBalances={computeAccountBalancesCents(state.accounts, state.transactions)}
         editingGoal={editingGoal}
         onClose={() => {
           setGoalModalOpen(false);

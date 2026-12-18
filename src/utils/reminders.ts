@@ -1,10 +1,17 @@
 import type {
+  Account,
   Budget,
   CreditCard,
+  Goal,
   SectionId,
   Transaction,
 } from '../types/lumen';
 import { getCardInvoiceSummary } from './cardInvoiceCycle.ts';
+import {
+  budgetLabel,
+  budgetsForMonth,
+  goalEffectiveCurrentCents,
+} from './planningInsights.ts';
 
 /**
  * Lembretes (central de avisos) — lógica pura, calculada dos dados
@@ -13,18 +20,24 @@ import { getCardInvoiceSummary } from './cardInvoiceCycle.ts';
  * deslocar um vencimento.
  */
 
-export type ReminderKind = 'card-due' | 'overdue-pending' | 'budget-limit';
+export type ReminderKind =
+  | 'card-due'
+  | 'overdue-pending'
+  | 'budget-limit'
+  | 'goal-overdue';
 
 export interface ReminderPrefs {
   'card-due': boolean;
   'overdue-pending': boolean;
   'budget-limit': boolean;
+  'goal-overdue': boolean;
 }
 
 export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
   'card-due': true,
   'overdue-pending': true,
   'budget-limit': true,
+  'goal-overdue': true,
 };
 
 export interface Reminder {
@@ -52,12 +65,20 @@ export interface Reminder {
   limitCents?: number;
   /** Percentual inteiro do limite já usado (pode passar de 100). */
   percent?: number;
+  // goal-overdue
+  goalId?: string;
+  goalTitle?: string;
+  /** Dias desde a data-alvo (positivo = atrasada há X dias). */
+  daysOverdue?: number;
+  targetDate?: string;
 }
 
 export interface ReminderInput {
   cards: CreditCard[];
   transactions: Transaction[];
   budgets: Budget[];
+  goals?: Goal[];
+  accounts?: Account[];
   prefs: ReminderPrefs;
   /** Dia de hoje no fuso local, YYYY-MM-DD. */
   today: string;
@@ -192,28 +213,63 @@ function budgetReminders(input: ReminderInput): Reminder[] {
   const monthKey = today.slice(0, 7);
   const reminders: Reminder[] = [];
 
-  for (const budget of budgets) {
-    if (budget.limitCents <= 0) continue;
-    const spentCents = transactions
-      .filter(
-        (tx) =>
-          tx.type === 'expense' &&
-          tx.category === budget.category &&
-          tx.date.startsWith(monthKey)
-      )
-      .reduce((sum, tx) => sum + tx.amountCents, 0);
-    // Comparação em inteiros (centavos): 79,9% não dispara, 80% dispara.
-    if (spentCents * 100 < budget.limitCents * 80) continue;
-    const percent = Math.round((spentCents * 100) / budget.limitCents);
+  // Limite vigente no mês corrente (com rollover), não a linha crua:
+  // aviso e tela mostram o mesmo número.
+  for (const effective of budgetsForMonth(budgets, monthKey, transactions)) {
+    const { budget, effectiveLimitCents: limitCents, spentCents } = effective;
+    if (limitCents <= 0) continue;
+    if (spentCents * 100 < limitCents * 80) continue;
+    const percent = Math.round((spentCents * 100) / limitCents);
     reminders.push({
       id: `budget-limit:${budget.id}`,
       kind: 'budget-limit',
-      severity: spentCents >= budget.limitCents ? 'danger' : 'warning',
+      severity: spentCents >= limitCents ? 'danger' : 'warning',
       target: 'budgets',
       amountCents: spentCents,
-      category: budget.category,
-      limitCents: budget.limitCents,
+      category: budgetLabel(budget),
+      limitCents,
       percent,
+    });
+  }
+  return reminders;
+}
+
+/** Meta vencida e ainda não atingida (progresso efetivo). */
+function goalOverdueReminders(input: ReminderInput): Reminder[] {
+  const { goals = [], accounts = [], transactions, today } = input;
+  const reminders: Reminder[] = [];
+  for (const goal of goals) {
+    if (!goal.targetDate || goal.targetDate >= today) continue;
+    const linked = goal.linkedAccountId
+      ? accounts.find((a) => a.id === goal.linkedAccountId)
+      : undefined;
+    let linkedBalance: number | null = null;
+    if (linked) {
+      linkedBalance = linked.initialBalanceCents;
+      for (const tx of transactions) {
+        if (tx.status !== 'paid') continue;
+        if (tx.type === 'transfer') {
+          if (tx.accountId === linked.id) linkedBalance -= tx.amountCents;
+          if (tx.targetAccountId === linked.id) linkedBalance += tx.amountCents;
+        } else if (!tx.cardId && tx.accountId === linked.id) {
+          linkedBalance +=
+            tx.type === 'income' ? tx.amountCents : -tx.amountCents;
+        }
+      }
+    }
+    const effective = goalEffectiveCurrentCents(goal, linkedBalance);
+    const remaining = goal.targetCents - effective;
+    if (remaining <= 0) continue;
+    reminders.push({
+      id: `goal-overdue:${goal.id}`,
+      kind: 'goal-overdue',
+      severity: 'danger',
+      target: 'budgets',
+      amountCents: remaining,
+      goalId: goal.id,
+      goalTitle: goal.title,
+      daysOverdue: diffDaysISO(goal.targetDate, today),
+      targetDate: goal.targetDate,
     });
   }
   return reminders;
@@ -222,7 +278,8 @@ function budgetReminders(input: ReminderInput): Reminder[] {
 const KIND_ORDER: Record<ReminderKind, number> = {
   'card-due': 0,
   'overdue-pending': 1,
-  'budget-limit': 2,
+  'goal-overdue': 2,
+  'budget-limit': 3,
 };
 
 /** Avisos ativos, mais urgentes primeiro (perigo antes de atenção). */
@@ -231,6 +288,7 @@ export function buildReminders(input: ReminderInput): Reminder[] {
     ...(input.prefs['card-due'] ? cardDueReminders(input) : []),
     ...(input.prefs['overdue-pending'] ? overduePendingReminder(input) : []),
     ...(input.prefs['budget-limit'] ? budgetReminders(input) : []),
+    ...(input.prefs['goal-overdue'] ? goalOverdueReminders(input) : []),
   ];
   return reminders.sort((a, b) => {
     if (a.severity !== b.severity) return a.severity === 'danger' ? -1 : 1;
@@ -256,6 +314,7 @@ export function parseReminderPrefs(raw: string | null): ReminderPrefs {
       'card-due': parsed['card-due'] !== false,
       'overdue-pending': parsed['overdue-pending'] !== false,
       'budget-limit': parsed['budget-limit'] !== false,
+      'goal-overdue': parsed['goal-overdue'] !== false,
     };
   } catch {
     return { ...DEFAULT_REMINDER_PREFS };

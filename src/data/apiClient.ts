@@ -410,7 +410,7 @@ export const lumenApi = {
     dataETag = etag ? etag.replace(/^W\//, '').replace(/"/g, '').trim() : null;
     const data = body as LumenState;
     // Servidor anterior às categorias personalizadas não manda o campo.
-    return { ...data, categories: data.categories ?? [] };
+    return { ...data, categories: data.categories ?? [], goalContributions: data.goalContributions ?? [] };
   },
 
   /** Limpar os dados também exige reautenticação com a senha atual. */
@@ -571,6 +571,15 @@ export const lumenApi = {
     });
   },
 
+  async copyBudgetsFromPreviousMonth(
+    month: string
+  ): Promise<{ created: Budget[]; skipped: number }> {
+    return apiRequest('/api/budgets/copy-previous', {
+      method: 'POST',
+      body: JSON.stringify({ month }),
+    });
+  },
+
   async deleteBudget(id: string): Promise<void> {
     await apiRequest(`/api/budgets/${encodeURIComponent(id)}`, {
       method: 'DELETE',
@@ -591,22 +600,49 @@ export const lumenApi = {
   },
 
   /**
-   * Retorna o delta realmente aplicado pelo servidor (aporte acima
-   * do que falta é limitado ao restante) para o "Desfazer" reverter
-   * exatamente esse valor. undefined se a resposta não trouxer.
+   * Aporte numa meta: com accountId movimenta dinheiro (transferência
+   * para a conta vinculada ou despesa da conta); sem, é só registro.
+   * Retorna o delta aplicado + ids para o Desfazer exato.
    */
   async contributeGoal(
     id: string,
-    amountCents: number
-  ): Promise<number | undefined> {
+    amountCents: number,
+    accountId?: string
+  ): Promise<{
+    appliedCents: number;
+    contributionId?: string;
+    transactionId?: string;
+    recordOnly: boolean;
+  }> {
+    const res = await apiRequest<{
+      ok: boolean;
+      appliedCents?: number;
+      contributionId?: string;
+      transactionId?: string;
+      recordOnly?: boolean;
+    }>(`/api/goals/${encodeURIComponent(id)}/contribute`, {
+      method: 'POST',
+      body: JSON.stringify({ amountCents, accountId }),
+    });
+    return {
+      appliedCents: typeof res?.appliedCents === 'number' ? res.appliedCents : 0,
+      contributionId: res?.contributionId,
+      transactionId: res?.transactionId,
+      recordOnly: res?.recordOnly ?? !accountId,
+    };
+  },
+
+  async undoGoalContribution(
+    id: string,
+    contributionId: string
+  ): Promise<{ appliedCents: number }> {
     const res = await apiRequest<{ ok: boolean; appliedCents?: number }>(
-      `/api/goals/${encodeURIComponent(id)}/contribute`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ amountCents }),
-      }
+      `/api/goals/${encodeURIComponent(id)}/contributions/${encodeURIComponent(contributionId)}/undo`,
+      { method: 'POST' }
     );
-    return typeof res?.appliedCents === 'number' ? res.appliedCents : undefined;
+    return {
+      appliedCents: typeof res?.appliedCents === 'number' ? res.appliedCents : 0,
+    };
   },
 
   async deleteGoal(id: string): Promise<void> {

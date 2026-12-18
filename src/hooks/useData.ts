@@ -1016,59 +1016,65 @@ export function useData({
   const contributeGoal = async (
     goalId: string,
     amountCents: number,
-    undoable: boolean
+    undoable: boolean,
+    accountId?: string
   ): Promise<boolean> => {
     if (guardTempItem(goalId) || !beginInFlight(`goal:${goalId}`)) return false;
-    // Delta previsto localmente: aporte acima do que falta é limitado
-    // ao restante. O servidor devolve o delta realmente aplicado e é
-    // ele que o toast mostra e o "Desfazer" reverte — nunca o valor
-    // digitado (senão desfazer tiraria mais do que entrou).
     const goalBefore = state.goals.find((g) => g.id === goalId);
-    const predictedAppliedCents = goalBefore
-      ? applyGoalContribution(goalBefore, amountCents).appliedCents
-      : amountCents;
-    applyLocal((prev) => ({
-      ...prev,
-      goals: prev.goals.map((g) =>
-        g.id === goalId
-          ? {
-              ...g,
-              currentCents: applyGoalContribution(g, amountCents)
-                .nextCurrentCents,
-            }
-          : g
-      ),
-    }));
+    // Otimista só quando o progresso sobe em currentCents (só
+    // registro ou despesa sem conta vinculada). Transferência para
+    // a vinculada sobe pela variação do saldo: resincroniza.
+    const incrementsManual =
+      amountCents > 0 && (!accountId || !goalBefore?.linkedAccountId);
+    if (incrementsManual || amountCents < 0) {
+      applyLocal((prev) => ({
+        ...prev,
+        goals: prev.goals.map((g) =>
+          g.id === goalId
+            ? {
+                ...g,
+                currentCents: applyGoalContribution(g, amountCents)
+                  .nextCurrentCents,
+              }
+            : g
+        ),
+      }));
+    }
     try {
-      const serverAppliedCents = await lumenApi.contributeGoal(
+      const result = await lumenApi.contributeGoal(
         goalId,
-        amountCents
+        amountCents,
+        accountId
       );
-      const appliedCents =
-        typeof serverAppliedCents === 'number'
-          ? serverAppliedCents
-          : predictedAppliedCents;
-      if (appliedCents !== predictedAppliedCents) {
-        // Estado local divergia do servidor (ex.: outro aparelho):
-        // resincroniza em vez de exibir um saldo otimista errado.
-        void refreshData(true);
-      }
+      const appliedCents = result.appliedCents;
+      // Lançamento/histórico novos: resincroniza para a tela mostrar
+      // saldo, transação e ritmo reais.
+      void refreshData(true);
       if (undoable && amountCents > 0) {
         if (appliedCents <= 0) {
           showToast('Meta já atingida — nenhum aporte registrado');
         } else {
+          const suffix = result.recordOnly
+            ? ' (só registro, sem movimentar conta)'
+            : '';
           const message =
             appliedCents < amountCents
-              ? `Só faltavam ${formatBRL(appliedCents)} — aporte de ${formatBRL(appliedCents)} registrado`
-              : `Aporte de ${formatBRL(appliedCents)} registrado`;
+              ? `Só faltavam ${formatBRL(appliedCents)} — aporte de ${formatBRL(appliedCents)} registrado${suffix}`
+              : `Aporte de ${formatBRL(appliedCents)} registrado${suffix}`;
           showToast(message, 'success', {
             label: 'Desfazer',
             onClick: () => {
-              void contributeGoal(goalId, -appliedCents, false).then(
-                (ok) => {
-                  if (ok) showToast('Aporte desfeito');
-                }
-              );
+              const undo = result.contributionId
+                ? lumenApi
+                    .undoGoalContribution(goalId, result.contributionId)
+                    .then(() => {
+                      void refreshData(true);
+                      return true;
+                    })
+                : contributeGoal(goalId, -appliedCents, false);
+              void undo.then((ok) => {
+                if (ok) showToast('Aporte desfeito');
+              });
             },
           });
         }
@@ -1083,8 +1089,29 @@ export function useData({
     }
   };
 
-  const handleContributeGoal = async (goalId: string, amountCents: number) => {
-    await contributeGoal(goalId, amountCents, true);
+  const handleContributeGoal = async (
+    goalId: string,
+    amountCents: number,
+    accountId?: string
+  ) => {
+    await contributeGoal(goalId, amountCents, true, accountId);
+  };
+
+  const handleCopyBudgetsFromPreviousMonth = async (month: string) => {
+    try {
+      const result = await lumenApi.copyBudgetsFromPreviousMonth(month);
+      await refreshData(true);
+      showToast(
+        result.created.length > 0
+          ? `${result.created.length} orçamento(s) copiado(s) do mês anterior`
+          : 'Nada para copiar: este mês já tem os orçamentos do anterior'
+      );
+    } catch (err) {
+      showToast(
+        saveErrorMessage(err, 'Não foi possível copiar os orçamentos.'),
+        'error'
+      );
+    }
   };
 
   /* ---------------- CUSTOM CATEGORIES CRUD ---------------- */
@@ -1279,6 +1306,7 @@ export function useData({
     handleSaveGoal,
     handleDeleteGoal,
     handleContributeGoal,
+    handleCopyBudgetsFromPreviousMonth,
     handleSaveCategory,
     handleDeleteCategory,
     confirmDeleteCategory,

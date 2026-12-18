@@ -210,27 +210,32 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
 
             for (const bud of d.budgets) {
               await client.query(
-                `INSERT INTO public.lumen_budgets (id, user_id, category, limit_cents, updated_at)
-                 VALUES ($1, $2, $3, $4, NOW())
+                `INSERT INTO public.lumen_budgets (id, user_id, category, limit_cents, month, rollover, kind, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    category = EXCLUDED.category,
                    limit_cents = EXCLUDED.limit_cents,
+                   month = EXCLUDED.month,
+                   rollover = EXCLUDED.rollover,
+                   kind = EXCLUDED.kind,
                    updated_at = NOW()`,
-                [bud.id, uid, bud.category, bud.limitCents]
+                [bud.id, uid, bud.category, bud.limitCents, bud.month ?? null, Boolean(bud.rollover), bud.kind ?? 'category']
               );
               syncedRecords += 1;
             }
 
             for (const goal of d.goals) {
               await client.query(
-                `INSERT INTO public.lumen_goals (id, user_id, title, target_cents, current_cents, monthly_target_cents, target_date, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+                `INSERT INTO public.lumen_goals (id, user_id, title, target_cents, current_cents, monthly_target_cents, target_date, linked_account_id, linked_baseline_cents, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    title = EXCLUDED.title,
                    target_cents = EXCLUDED.target_cents,
                    current_cents = EXCLUDED.current_cents,
                    monthly_target_cents = EXCLUDED.monthly_target_cents,
                    target_date = EXCLUDED.target_date,
+                   linked_account_id = EXCLUDED.linked_account_id,
+                   linked_baseline_cents = EXCLUDED.linked_baseline_cents,
                    updated_at = NOW()`,
                 [
                   goal.id,
@@ -240,6 +245,36 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                   goal.currentCents,
                   goal.monthlyTargetCents,
                   goal.targetDate,
+                  goal.linkedAccountId ?? null,
+                  goal.linkedBaselineCents ?? null,
+                ]
+              );
+              syncedRecords += 1;
+            }
+
+            for (const contribution of d.goalContributions ?? []) {
+              await client.query(
+                `INSERT INTO public.lumen_goal_contributions (id, user_id, goal_id, amount_cents, date, account_id, transaction_id, record_only, reversed_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+                 ON CONFLICT (id) DO UPDATE SET
+                   goal_id = EXCLUDED.goal_id,
+                   amount_cents = EXCLUDED.amount_cents,
+                   date = EXCLUDED.date,
+                   account_id = EXCLUDED.account_id,
+                   transaction_id = EXCLUDED.transaction_id,
+                   record_only = EXCLUDED.record_only,
+                   reversed_at = EXCLUDED.reversed_at,
+                   updated_at = NOW()`,
+                [
+                  contribution.id,
+                  uid,
+                  contribution.goalId,
+                  contribution.amountCents,
+                  contribution.date,
+                  contribution.accountId ?? null,
+                  contribution.transactionId ?? null,
+                  contribution.recordOnly,
+                  contribution.reversedAt ?? null,
                 ]
               );
               syncedRecords += 1;

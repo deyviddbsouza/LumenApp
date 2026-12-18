@@ -326,6 +326,7 @@ describe('preferências e ordem', () => {
       'card-due': false,
       'overdue-pending': true,
       'budget-limit': true,
+      'goal-overdue': true,
     });
   });
 });

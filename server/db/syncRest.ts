@@ -133,6 +133,9 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             user_id: user.id,
             category: b.category,
             limit_cents: b.limitCents,
+            month: b.month ?? null,
+            rollover: Boolean(b.rollover),
+            kind: b.kind ?? 'category',
             updated_at: nowIso,
           }))
         );
@@ -168,11 +171,41 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             current_cents: g.currentCents,
             monthly_target_cents: g.monthlyTargetCents,
             target_date: g.targetDate,
+            linked_account_id: g.linkedAccountId ?? null,
+            linked_baseline_cents: g.linkedBaselineCents ?? null,
             updated_at: nowIso,
           }))
         );
         throwIfRestError(syncErr_lumen_goals, 'Erro ao sincronizar lumen_goals');
         synced += data.goals.length;
+      }
+
+      if ((data.goalContributions ?? []).length > 0) {
+        const { error: syncErr_contrib } = await client
+          .from('lumen_goal_contributions')
+          .upsert(
+            data.goalContributions.map((c) => ({
+              id: c.id,
+              user_id: user.id,
+              goal_id: c.goalId,
+              amount_cents: c.amountCents,
+              date: c.date,
+              account_id: c.accountId ?? null,
+              transaction_id: c.transactionId ?? null,
+              record_only: c.recordOnly,
+              reversed_at: c.reversedAt ?? null,
+              updated_at: nowIso,
+            }))
+          );
+        // Migração 014 pendente: histórico não sincroniza ainda.
+        if (
+          syncErr_contrib &&
+          syncErr_contrib.code !== 'PGRST205' &&
+          syncErr_contrib.code !== '42P01'
+        ) {
+          throwIfRestError(syncErr_contrib, 'Erro ao sincronizar aportes');
+        }
+        synced += data.goalContributions.length;
       }
 
       return synced;

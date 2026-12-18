@@ -108,6 +108,6 @@ describe('Planejamento (interface)', () => {
     expect(document.body.textContent).toContain('o aporte será ajustado');
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(handlers.onContributeGoal).toHaveBeenCalledWith('goal-1', 50000);
+    expect(handlers.onContributeGoal).toHaveBeenCalledWith('goal-1', 50000, undefined);
   });
 });

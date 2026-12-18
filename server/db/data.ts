@@ -14,7 +14,7 @@ import {
   selectRecurringRoots,
 } from '../../src/utils/recurringOccurrences.ts';
 import { serverTodayISO } from './recurringOccurrences.ts';
-import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_SPLIT, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory } from './shared.ts';
+import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_SPLIT, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory, mapRowToBudget, mapRowToGoal, mapRowToGoalContribution } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Leitura consolidada dos dados financeiros e limpeza total. */
@@ -85,6 +85,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
         const tables = [
           'lumen_accounts',
           'lumen_credit_cards',
+          'lumen_goal_contributions',
           'lumen_transactions',
           'lumen_subscriptions',
           'lumen_budgets',
@@ -174,7 +175,8 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
               // Categorias podem não existir (migração 002 pendente),
               // como no carregamento completo.
               if (
-                table === 'lumen_categories' &&
+                (table === 'lumen_categories' ||
+                  table === 'lumen_goal_contributions') &&
                 (error.code === 'PGRST205' || error.code === '42P01')
               ) {
                 return `${table}=missing`;
@@ -295,7 +297,17 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
     ): Promise<UserFinancialData> {
       await this.purgeExpiredDeletedTransactions(userId);
       if (this.isPostgresActive() && this.pool) {
-        const [accRes, cardRes, txRes, subRes, budRes, goalRes, catRes] = await Promise.all([
+        const queryWithFallback = async (sql: string, legacySql: string) => {
+          try {
+            return await this.pool!.query(sql, [userId]);
+          } catch (err) {
+            if (!isMissingColumnError(err) && (err as { code?: string })?.code !== '42P01') throw err;
+            return legacySql
+              ? this.pool!.query(legacySql, [userId])
+              : { rows: [] as Array<Record<string, unknown>> };
+          }
+        };
+        const [accRes, cardRes, txRes, subRes, budRes, goalRes, contribRes, catRes] = await Promise.all([
           this.pool.query(
             `SELECT id, name, institution, kind, initial_balance_cents, yield_label
              FROM public.lumen_accounts WHERE user_id = $1 ORDER BY created_at ASC`,
@@ -318,15 +330,22 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
              FROM public.lumen_subscriptions WHERE user_id = $1 ORDER BY created_at ASC`,
             [userId]
           ),
-          this.pool.query(
-            `SELECT id, category, limit_cents
+          queryWithFallback(
+            `SELECT id, category, limit_cents, month, rollover, kind
              FROM public.lumen_budgets WHERE user_id = $1 ORDER BY created_at ASC`,
-            [userId]
+            `SELECT id, category, limit_cents
+             FROM public.lumen_budgets WHERE user_id = $1 ORDER BY created_at ASC`
           ),
-          this.pool.query(
-            `SELECT id, title, target_cents, current_cents, monthly_target_cents, target_date
+          queryWithFallback(
+            `SELECT id, title, target_cents, current_cents, monthly_target_cents, target_date, linked_account_id, linked_baseline_cents
              FROM public.lumen_goals WHERE user_id = $1 ORDER BY created_at ASC`,
-            [userId]
+            `SELECT id, title, target_cents, current_cents, monthly_target_cents, target_date
+             FROM public.lumen_goals WHERE user_id = $1 ORDER BY created_at ASC`
+          ),
+          queryWithFallback(
+            `SELECT id, goal_id, amount_cents, date, account_id, transaction_id, record_only, reversed_at
+             FROM public.lumen_goal_contributions WHERE user_id = $1 ORDER BY date DESC, created_at DESC`,
+            ''
           ),
           this.pool.query(
             `SELECT id, name, kind, icon, created_at
@@ -367,19 +386,9 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             accountId: r.account_id ? String(r.account_id) : undefined,
             status: r.status,
           })),
-          budgets: budRes.rows.map((r) => ({
-            id: String(r.id),
-            category: String(r.category),
-            limitCents: Number(r.limit_cents),
-          })),
-          goals: goalRes.rows.map((r) => ({
-            id: String(r.id),
-            title: String(r.title),
-            targetCents: Number(r.target_cents),
-            currentCents: Number(r.current_cents),
-            monthlyTargetCents: Number(r.monthly_target_cents),
-            targetDate: String(r.target_date),
-          })),
+          budgets: budRes.rows.map(mapRowToBudget),
+          goals: goalRes.rows.map(mapRowToGoal),
+          goalContributions: contribRes.rows.map(mapRowToGoalContribution),
           categories: catRes.rows.map(mapRowToCategory),
         };
       }
@@ -515,7 +524,26 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
           }
         };
 
-        const [accRows, cardRows, txRows, subRows, budRows, goalRows, catRows] =
+        const fetchWithFallback = async (
+          table: string,
+          columns: string,
+          legacyColumns: string
+        ): Promise<Array<Record<string, unknown>>> => {
+          try {
+            return await fetchAll(table, columns, 'created_at', true);
+          } catch (err) {
+            if (
+              err instanceof DbHttpError &&
+              (err.code === 'PGRST205' || err.code === '42P01') &&
+              !legacyColumns
+            ) {
+              return [];
+            }
+            if (!isMissingColumnError(err) || !legacyColumns) throw err;
+            return fetchAll(table, legacyColumns, 'created_at', true);
+          }
+        };
+        const [accRows, cardRows, txRows, subRows, budRows, goalRows, contribRows, catRows] =
           await Promise.all([
             fetchAll(
               'lumen_accounts',
@@ -531,17 +559,20 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             ),
             fetchTransactions(),
             fetchSubscriptions(),
-            fetchAll(
+            fetchWithFallback(
               'lumen_budgets',
-              'id, category, limit_cents',
-              'created_at',
-              true
+              'id, category, limit_cents, month, rollover, kind',
+              'id, category, limit_cents'
             ),
-            fetchAll(
+            fetchWithFallback(
               'lumen_goals',
-              'id, title, target_cents, current_cents, monthly_target_cents, target_date',
-              'created_at',
-              true
+              'id, title, target_cents, current_cents, monthly_target_cents, target_date, linked_account_id, linked_baseline_cents',
+              'id, title, target_cents, current_cents, monthly_target_cents, target_date'
+            ),
+            fetchWithFallback(
+              'lumen_goal_contributions',
+              'id, goal_id, amount_cents, date, account_id, transaction_id, record_only, reversed_at',
+              ''
             ),
             fetchCategories(),
           ]);
@@ -578,19 +609,9 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             accountId: r.account_id ? String(r.account_id) : undefined,
             status: r.status as Subscription['status'],
           })),
-          budgets: budRows.map((r) => ({
-            id: String(r.id),
-            category: String(r.category),
-            limitCents: Number(r.limit_cents),
-          })),
-          goals: goalRows.map((r) => ({
-            id: String(r.id),
-            title: String(r.title),
-            targetCents: Number(r.target_cents),
-            currentCents: Number(r.current_cents),
-            monthlyTargetCents: Number(r.monthly_target_cents),
-            targetDate: String(r.target_date),
-          })),
+          budgets: budRows.map(mapRowToBudget),
+          goals: goalRows.map(mapRowToGoal),
+          goalContributions: contribRows.map(mapRowToGoalContribution),
           categories: catRows.map(mapRowToCategory),
         };
       }
@@ -609,6 +630,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
           await client.query('BEGIN');
           await client.query(`DELETE FROM public.lumen_transactions WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
+          await client.query(`DELETE FROM public.lumen_goal_contributions WHERE user_id = $1`, [userId]).catch(() => {});
           await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_categories WHERE user_id = $1`, [userId]);
@@ -626,6 +648,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
         for (const table of [
+          'lumen_goal_contributions',
           'lumen_transactions',
           'lumen_subscriptions',
           'lumen_budgets',
@@ -638,6 +661,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             .from(table)
             .delete()
             .eq('user_id', userId);
+          if (table === 'lumen_goal_contributions' && error) continue;
           throwIfRestError(error, `Erro ao limpar ${table}`);
         }
         return;

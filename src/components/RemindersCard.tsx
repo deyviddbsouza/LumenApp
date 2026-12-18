@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, ChevronRight, Clock, CreditCard, Gauge } from 'lucide-react';
+import { Bell, ChevronRight, Clock, CreditCard, Gauge, Target } from 'lucide-react';
 import type { Reminder } from '../utils/reminders';
 import { Button } from './ui/Button';
 import { formatBRL, formatDateBR } from '../utils/formatters';
@@ -17,6 +17,7 @@ const KIND_ICON = {
   'card-due': CreditCard,
   'overdue-pending': Clock,
   'budget-limit': Gauge,
+  'goal-overdue': Target,
 } as const;
 
 /** Central de avisos da tela principal; some quando não há avisos. */
@@ -43,6 +44,9 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
       return r.count === 1
         ? `Lançamento vencido · ${r.singleTitle}`
         : `${r.count} lançamentos vencidos`;
+    }
+    if (r.kind === 'goal-overdue') {
+      return `Meta em atraso · ${r.goalTitle}`;
     }
     return (r.percent ?? 0) >= 100
       ? `Orçamento estourado · ${r.category}`
@@ -78,6 +82,23 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
               {' '}
               · desde{' '}
               <span className="font-numbers">{formatDateBR(r.oldestDate)}</span>
+            </>
+          )}
+        </>
+      );
+    }
+    if (r.kind === 'goal-overdue') {
+      return (
+        <>
+          faltam{' '}
+          <span className="font-numbers font-semibold text-expense-text">
+            {money(r.amountCents)}
+          </span>
+          {r.targetDate && (
+            <>
+              {' '}· alvo era{' '}
+              <span className="font-numbers">{formatDateBR(r.targetDate)}</span>
+              {r.daysOverdue ? ` (${r.daysOverdue}d atrás)` : ''}
             </>
           )}
         </>

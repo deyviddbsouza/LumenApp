@@ -26,6 +26,20 @@ function parseGoalInput(b: Record<string, unknown>, id: string): Goal | string {
   if (!isNonNegativeCents(currentCents) || !isNonNegativeCents(monthlyTargetCents)) {
     return 'Valores da meta inválidos.';
   }
+  if (
+    b.linkedAccountId !== undefined &&
+    b.linkedAccountId !== null &&
+    !isNonEmptyString(b.linkedAccountId)
+  ) {
+    return 'Conta vinculada inválida.';
+  }
+  if (
+    b.linkedBaselineCents !== undefined &&
+    b.linkedBaselineCents !== null &&
+    !isBoundedCents(b.linkedBaselineCents)
+  ) {
+    return 'Saldo base da conta vinculada inválido.';
+  }
   return {
     id,
     title: b.title.trim().slice(0, 80),
@@ -33,6 +47,13 @@ function parseGoalInput(b: Record<string, unknown>, id: string): Goal | string {
     currentCents,
     monthlyTargetCents,
     targetDate: b.targetDate,
+    linkedAccountId: isNonEmptyString(b.linkedAccountId)
+      ? b.linkedAccountId
+      : undefined,
+    linkedBaselineCents:
+      typeof b.linkedBaselineCents === 'number'
+        ? b.linkedBaselineCents
+        : undefined,
   };
 }
 
@@ -68,7 +89,19 @@ app.post(
   '/api/goals/:id/contribute',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
-    const { amountCents } = req.body ?? {};
+    const { amountCents, accountId, date } = req.body ?? {};
+    if (
+      accountId !== undefined &&
+      accountId !== null &&
+      !isNonEmptyString(accountId)
+    ) {
+      res.status(400).json({ error: 'Conta do aporte inválida.' });
+      return;
+    }
+    if (date !== undefined && !isValidISODate(date)) {
+      res.status(400).json({ error: 'Data do aporte inválida.' });
+      return;
+    }
     // Negativo é o "Desfazer" de um aporte; o saldo da meta é
     // clampado entre 0 e o alvo na camada de dados, que devolve o
     // delta realmente aplicado para o Desfazer reverter exatamente
@@ -77,12 +110,29 @@ app.post(
       res.status(400).json({ error: 'Valor de aporte inválido.' });
       return;
     }
-    const appliedCents = await lumenDb.contributeGoal(
+    const result = await lumenDb.contributeGoal(
       req.userId!,
       req.params.id,
-      amountCents
+      amountCents,
+      {
+        accountId: isNonEmptyString(accountId) ? accountId : undefined,
+        date: typeof date === 'string' ? date : undefined,
+      }
     );
-    res.json({ ok: true, appliedCents });
+    res.json({ ok: true, ...result });
+  })
+);
+
+app.post(
+  '/api/goals/:id/contributions/:contributionId/undo',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string; contributionId: string }>, res: Response) => {
+    const result = await lumenDb.undoGoalContribution(
+      req.userId!,
+      req.params.id,
+      req.params.contributionId
+    );
+    res.json({ ok: true, ...result });
   })
 );
 

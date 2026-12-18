@@ -76,8 +76,14 @@ const APP_TABLES = [
   'lumen_budgets',
   'lumen_goals',
   'lumen_categories',
+  'lumen_goal_contributions',
 ];
-const INTERNAL_TABLES = ['lumen_rate_limits', 'lumen_supabase_sessions'];
+const INTERNAL_TABLES = [
+  'lumen_rate_limits',
+  'lumen_supabase_sessions',
+  // Backup dos duplicados removidos pela migração 014: RLS sem policy.
+  'lumen_budgets_duplicates_backup',
+];
 
 interface Policy {
   name: string;
@@ -193,7 +199,7 @@ function rlsEnabledTables(sql: string): Set<string> {
 }
 
 describe('[estático] RLS — inventário de tabelas', () => {
-  test('tabelas lumen_* criadas são exatamente as 8 do app + 2 internas', () => {
+  test('tabelas lumen_* criadas são exatamente as 9 do app + 3 internas', () => {
     const created = new Set<string>();
     for (const [, sql] of allSources) {
       for (const t of createdTables(sql)) created.add(t);
@@ -255,14 +261,14 @@ describe('[estático] RLS — estado final pretendido (server/schema.ts, bootstr
   const policies = parsePolicies(schemaTs);
   const privileges = parsePrivileges(schemaTs);
 
-  test('RLS ligado nas 8 tabelas do app', () => {
+  test('RLS ligado nas 9 tabelas do app', () => {
     const enabled = rlsEnabledTables(schemaTs);
     for (const table of APP_TABLES) {
       expect(enabled.has(table), `${table} sem RLS no schema.ts`).toBe(true);
     }
   });
 
-  test('exatamente 8 policies, todas FOR SELECT só do dono, sem WITH CHECK', () => {
+  test('exatamente 9 policies, todas FOR SELECT só do dono, sem WITH CHECK', () => {
     expect(policies).toHaveLength(APP_TABLES.length);
     expect(policies.map((p) => p.table).sort()).toEqual([...APP_TABLES].sort());
     for (const policy of policies) {
@@ -280,7 +286,7 @@ describe('[estático] RLS — estado final pretendido (server/schema.ts, bootstr
     );
   });
 
-  test('REVOKE ALL de anon e de authenticated nas 8 tabelas', () => {
+  test('REVOKE ALL de anon e de authenticated nas 9 tabelas', () => {
     for (const role of ['anon', 'authenticated']) {
       const covered = tablesCoveredBy(privileges, 'REVOKE', role);
       for (const table of APP_TABLES) {
@@ -289,7 +295,7 @@ describe('[estático] RLS — estado final pretendido (server/schema.ts, bootstr
     }
   });
 
-  test('GRANT SELECT só para authenticated nas 7 tabelas de dados', () => {
+  test('GRANT SELECT só para authenticated nas 8 tabelas de dados', () => {
     const covered = tablesCoveredBy(privileges, 'GRANT', 'authenticated', 'SELECT');
     for (const table of APP_TABLES.filter((t) => t !== 'lumen_users')) {
       expect(covered.has(table), `${table} sem GRANT SELECT`).toBe(true);
@@ -439,7 +445,9 @@ describe('[estático] RLS — tabelas internas e RPCs (migrações 004/005)', ()
 describe('[estático] RLS — migração 001 (estado antigo, fechado pela 009)', () => {
   const sql001 = req(migrations.get('001_lumen_schema.sql'), 'migração 001');
   const policies001 = parsePolicies(sql001);
-  const appTables001 = APP_TABLES.filter((t) => t !== 'lumen_categories');
+  const appTables001 = APP_TABLES.filter(
+    (t) => t !== 'lumen_categories' && t !== 'lumen_goal_contributions'
+  );
 
   test('001 ainda cria policies FOR ALL nas 7 tabelas originais, sem REVOKE/GRANT', () => {
     // Histórico: a 001 sozinha NÃO basta — quem fecha é a 009 (teste
@@ -494,6 +502,10 @@ describe('[estático] RLS — migração 001 (estado antigo, fechado pela 009)',
 });
 
 describe('[estático] RLS — endurecimento (migração 009 fecha a divergência da 001)', () => {
+  // Na época da 009 eram 8 tabelas; lumen_goal_contributions veio na 014.
+  const APP_TABLES_009 = APP_TABLES.filter(
+    (t) => t !== 'lumen_goal_contributions'
+  );
   const sql = req(
     migrations.get('009_lumen_rls_hardening.sql'),
     'migração 009'
@@ -503,14 +515,14 @@ describe('[estático] RLS — endurecimento (migração 009 fecha a divergência
 
   test('RLS ligado nas 8 tabelas do app', () => {
     const enabled = rlsEnabledTables(sql);
-    for (const table of APP_TABLES) {
+    for (const table of APP_TABLES_009) {
       expect(enabled.has(table), `${table} sem RLS na 009`).toBe(true);
     }
   });
 
   test('exatamente 8 policies, todas FOR SELECT só do dono, sem WITH CHECK', () => {
-    expect(policies).toHaveLength(APP_TABLES.length);
-    expect(policies.map((p) => p.table).sort()).toEqual([...APP_TABLES].sort());
+    expect(policies).toHaveLength(APP_TABLES_009.length);
+    expect(policies.map((p) => p.table).sort()).toEqual([...APP_TABLES_009].sort());
     for (const policy of policies) {
       expect(policy.command, policy.name).toBe('SELECT');
       expect(policy.rest, policy.name).not.toMatch(/WITH CHECK/i);
@@ -547,7 +559,7 @@ describe('[estático] RLS — endurecimento (migração 009 fecha a divergência
   test('REVOKE ALL de anon e de authenticated nas 8 tabelas', () => {
     for (const role of ['anon', 'authenticated']) {
       const covered = tablesCoveredBy(privileges, 'REVOKE', role);
-      for (const table of APP_TABLES) {
+      for (const table of APP_TABLES_009) {
         expect(covered.has(table), `${table} sem REVOKE de ${role} na 009`).toBe(true);
       }
     }
@@ -555,7 +567,7 @@ describe('[estático] RLS — endurecimento (migração 009 fecha a divergência
 
   test('GRANT SELECT só para authenticated; lumen_users por coluna sem segredos', () => {
     const covered = tablesCoveredBy(privileges, 'GRANT', 'authenticated', 'SELECT');
-    for (const table of APP_TABLES) {
+    for (const table of APP_TABLES_009) {
       expect(covered.has(table), `${table} sem GRANT SELECT na 009`).toBe(true);
     }
     expect(tablesCoveredBy(privileges, 'GRANT', 'anon').size).toBe(0);

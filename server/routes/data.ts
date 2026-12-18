@@ -80,6 +80,7 @@ app.get('/api/data/export', requireAuth, async (req: AuthenticatedRequest, res: 
       transactions: data.transactions,
       budgets: data.budgets,
       goals: data.goals,
+      goalContributions: data.goalContributions ?? [],
       subscriptions: data.subscriptions,
       categories: data.categories,
     };

@@ -65,6 +65,7 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
             await client.query(`UPDATE public.lumen_subscriptions SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
             await client.query(`UPDATE public.lumen_budgets SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
             await client.query(`UPDATE public.lumen_goals SET user_id = $1 WHERE user_id = $2`, [newId, oldId]);
+            await client.query(`UPDATE public.lumen_goal_contributions SET user_id = $1 WHERE user_id = $2`, [newId, oldId]).catch(() => {});
             await client.query(`DELETE FROM public.lumen_users WHERE id = $1`, [oldId]);
           }
           await client.query('COMMIT');

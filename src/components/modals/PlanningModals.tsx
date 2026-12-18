@@ -18,11 +18,14 @@ import {
   parseBRLInputToCents,
 } from '../../utils/formatters';
 import { categoryNamesForKind } from '../../utils/categories';
+import { TOTAL_BUDGET_CATEGORY } from '../../utils/planningInsights';
 
 /* ---------------- BUDGET MODAL ---------------- */
 interface BudgetModalProps {
   open: boolean;
   editingBudget?: Budget | null;
+  /** Mês exibido: a vigência gravada ao salvar. */
+  month?: string;
   existingCategories: string[];
   customCategories?: CustomCategory[];
   onClose: () => void;
@@ -32,6 +35,7 @@ interface BudgetModalProps {
 export const BudgetModal: React.FC<BudgetModalProps> = ({
   open,
   editingBudget,
+  month,
   existingCategories,
   customCategories,
   onClose,
@@ -39,6 +43,8 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
 }) => {
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0] ?? '');
   const [limitInput, setLimitInput] = useState('');
+  const [rollover, setRollover] = useState(false);
+  const [isTotal, setIsTotal] = useState(false);
   const [error, setError] = useState('');
 
   // Snapshot como abriu: fechar sujo pede confirmação de descarte;
@@ -47,7 +53,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
   const dirty =
     open &&
     initialSnapshotRef.current !== null &&
-    initialSnapshotRef.current !== JSON.stringify([category, limitInput]);
+    initialSnapshotRef.current !== JSON.stringify([category, limitInput, rollover, isTotal]);
   const guard = useDiscardGuard({ active: open, dirty, onClose });
   const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
@@ -68,8 +74,13 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
     initializedForRef.current = initKey;
     const initial = editingBudget
       ? {
-          category: editingBudget.category,
+          category:
+            editingBudget.kind === 'total'
+              ? (EXPENSE_CATEGORIES[0] ?? '')
+              : editingBudget.category,
           limitInput: formatCentsToInput(editingBudget.limitCents),
+          rollover: Boolean(editingBudget.rollover),
+          isTotal: editingBudget.kind === 'total',
         }
       : {
           category:
@@ -79,9 +90,13 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
             EXPENSE_CATEGORIES[0] ??
             '',
           limitInput: '',
+          rollover: false,
+          isTotal: false,
         };
     setCategory(initial.category);
     setLimitInput(initial.limitInput);
+    setRollover(initial.rollover);
+    setIsTotal(initial.isTotal);
     initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingBudget, existingCategories, customCategories]);
@@ -97,14 +112,24 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
       return;
     }
     if (
+      !isTotal &&
       existingCategories.includes(category) &&
       editingBudget?.category !== category
     ) {
-      setError('Já existe um orçamento para esta categoria.');
+      setError('Já existe um orçamento para esta categoria neste mês.');
       return;
     }
     submittedRef.current = true;
-    onSave({ category, limitCents }, editingBudget?.id);
+    onSave(
+      {
+        category: isTotal ? TOTAL_BUDGET_CATEGORY : category,
+        limitCents,
+        month: month ?? editingBudget?.month,
+        rollover: rollover ? true : undefined,
+        kind: isTotal ? 'total' : undefined,
+      },
+      editingBudget?.id || undefined
+    );
     onClose();
   };
 
@@ -149,6 +174,7 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
             </label>
             <select
               id="bud-cat"
+              disabled={isTotal}
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
@@ -204,6 +230,39 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
             </div>
           </div>
 
+          <label className="flex min-h-[44px] items-center gap-3 text-sm text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isTotal}
+              onChange={(e) => setIsTotal(e.target.checked)}
+              className="h-5 w-5 shrink-0 accent-accent"
+            />
+            <span>
+              Teto geral do mês
+              <span className="block text-xs text-ink-muted">
+                Limite para todas as despesas, independente das categorias.
+              </span>
+            </span>
+          </label>
+          <label className="flex min-h-[44px] items-center gap-3 text-sm text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={rollover}
+              onChange={(e) => setRollover(e.target.checked)}
+              className="h-5 w-5 shrink-0 accent-accent"
+            />
+            <span>
+              Aproveitar a sobra do mês anterior
+              <span className="block text-xs text-ink-muted">
+                O que não gastar soma ao limite do mês seguinte.
+              </span>
+            </span>
+          </label>
+          <p className="text-xs text-ink-muted">
+            Vale a partir do mês exibido; meses passados mantêm o limite
+            que valia neles.
+          </p>
+
           {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 
           </div>
@@ -243,6 +302,9 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({
 interface GoalModalProps {
   open: boolean;
   editingGoal?: Goal | null;
+  accounts?: Account[];
+  /** Saldo atual por conta, para a base do vínculo novo. */
+  accountBalances?: Map<string, number>;
   onClose: () => void;
   onSave: (goal: Omit<Goal, 'id'>, existingId?: string) => void;
 }
@@ -250,6 +312,8 @@ interface GoalModalProps {
 export const GoalModal: React.FC<GoalModalProps> = ({
   open,
   editingGoal,
+  accounts = [],
+  accountBalances,
   onClose,
   onSave,
 }) => {
@@ -258,6 +322,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
   const [currentInput, setCurrentInput] = useState('0,00');
   const [monthlyInput, setMonthlyInput] = useState('');
   const [targetDate, setTargetDate] = useState(getTodayISO());
+  const [linkedAccountId, setLinkedAccountId] = useState('');
   const [error, setError] = useState('');
 
   // Snapshot como abriu: fechar sujo pede confirmação de descarte;
@@ -266,7 +331,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
   const dirty =
     open &&
     initialSnapshotRef.current !== null &&
-    initialSnapshotRef.current !== JSON.stringify([title, targetInput, currentInput, monthlyInput, targetDate]);
+    initialSnapshotRef.current !== JSON.stringify([title, targetInput, currentInput, monthlyInput, targetDate, linkedAccountId]);
   const guard = useDiscardGuard({ active: open, dirty, onClose });
   const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
   const submittedRef = useRef(false);
@@ -292,6 +357,7 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           currentInput: formatCentsToInput(editingGoal.currentCents),
           monthlyInput: formatCentsToInput(editingGoal.monthlyTargetCents),
           targetDate: editingGoal.targetDate,
+          linkedAccountId: editingGoal.linkedAccountId ?? '',
         }
       : {
           title: '',
@@ -299,12 +365,14 @@ export const GoalModal: React.FC<GoalModalProps> = ({
           currentInput: '0,00',
           monthlyInput: '',
           targetDate: getTodayISO(),
+          linkedAccountId: '',
         };
     setTitle(initial.title);
     setTargetInput(initial.targetInput);
     setCurrentInput(initial.currentInput);
     setMonthlyInput(initial.monthlyInput);
     setTargetDate(initial.targetDate);
+    setLinkedAccountId(initial.linkedAccountId);
     initialSnapshotRef.current = JSON.stringify(Object.values(initial));
     setError('');
   }, [open, editingGoal]);
@@ -332,6 +400,13 @@ export const GoalModal: React.FC<GoalModalProps> = ({
     }
 
     submittedRef.current = true;
+    // Vínculo novo/trocado: a base é o saldo de agora, para o saldo
+    // que já existia não virar progresso da meta de uma vez.
+    const linkedBaselineCents = !linkedAccountId
+      ? undefined
+      : editingGoal?.linkedAccountId === linkedAccountId
+        ? editingGoal.linkedBaselineCents
+        : (accountBalances?.get(linkedAccountId) ?? 0);
     onSave(
       {
         title: title.trim(),
@@ -339,6 +414,8 @@ export const GoalModal: React.FC<GoalModalProps> = ({
         currentCents: Math.max(0, currentCents),
         monthlyTargetCents: Math.max(0, monthlyTargetCents),
         targetDate,
+        linkedAccountId: linkedAccountId || undefined,
+        linkedBaselineCents,
       },
       editingGoal?.id
     );
@@ -501,6 +578,35 @@ export const GoalModal: React.FC<GoalModalProps> = ({
               />
             </div>
           </div>
+
+          {accounts.length > 0 && (
+            <div>
+              <label
+                htmlFor="goal-linked-account"
+                className="block text-[13px] font-semibold text-ink-secondary mb-2"
+              >
+                Conta vinculada (opcional)
+              </label>
+              <select
+                id="goal-linked-account"
+                value={linkedAccountId}
+                onChange={(e) => setLinkedAccountId(e.target.value)}
+                className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+              >
+                <option value="">Sem vínculo</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.institution} {a.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                O que entrar nessa conta a partir do vínculo (aportes e
+                rendimento) alimenta a meta automaticamente, sem contar
+                duas vezes.
+              </p>
+            </div>
+          )}
 
           {error && <p role="alert" className="text-xs font-medium text-danger-text">{error}</p>}
 

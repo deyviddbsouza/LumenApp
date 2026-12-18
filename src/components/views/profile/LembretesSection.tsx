@@ -27,6 +27,11 @@ const REMINDER_TOGGLES: Array<{
     label: 'Orçamento no limite',
     subtitle: 'Ao atingir 80% e 100% do planejado',
   },
+  {
+    kind: 'goal-overdue',
+    label: 'Meta em atraso',
+    subtitle: 'Meta que passou da data-alvo sem atingir o valor',
+  },
 ];
 
 interface LembretesSectionProps {

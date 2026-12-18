@@ -125,7 +125,8 @@ const api = {
   restoreTransaction: mock(async (id: string) => ({
     transaction: makeState().transactions.find((t) => t.id === id),
   })),
-  contributeGoal: mock(async () => 0),
+  contributeGoal: mock(async () => ({ appliedCents: 0, recordOnly: true })),
+  undoGoalContribution: mock(async () => ({ appliedCents: 0 })),
   deleteBudget: mock(async () => {}),
   saveBudget: mock(async (input: { category: string; limitCents: number }) => ({
     id: 'bud-novo',
@@ -156,6 +157,7 @@ const api = {
 
 mock.module('../../src/data/apiClient', () => ({
   lumenApi: api,
+  clearDataETag: () => {},
 }));
 
 type UseData = typeof import('../../src/hooks/useData').useData;
@@ -252,9 +254,13 @@ describe('Desfazer no toast (interface)', () => {
     api.loadData.mockImplementation(async () => goalState);
     // Servidor limita ao restante: digitou 500, aplicou 100.
     const appliedQueue = [10000, -10000];
-    api.contributeGoal.mockImplementation(
-      async () => appliedQueue.shift() ?? 0
-    );
+    api.contributeGoal.mockImplementation(async () => {
+      const appliedCents = appliedQueue.shift() ?? 0;
+      // O servidor gravou: o próximo loadData já traz o novo valor.
+      const g = goalState.goals[0];
+      if (g) g.currentCents += appliedCents;
+      return { appliedCents, recordOnly: true };
+    });
 
     const { hook, toasts } = await renderData();
 
@@ -276,7 +282,7 @@ describe('Desfazer no toast (interface)', () => {
 
     // Desfez R$ 100 (o aplicado), não os R$ 500 digitados:
     // a meta volta exatamente aos R$ 900 de antes.
-    expect(api.contributeGoal).toHaveBeenCalledWith('goal-1', -10000);
+    expect(api.contributeGoal).toHaveBeenCalledWith('goal-1', -10000, undefined);
     expect(must(hook.result.current.state.goals[0]).currentCents).toBe(90000);
   });
 

@@ -234,6 +234,7 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
           await client.query('BEGIN');
           await client.query(`DELETE FROM public.lumen_transactions WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
+          await client.query(`DELETE FROM public.lumen_goal_contributions WHERE user_id = $1`, [userId]).catch(() => {});
           await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_categories WHERE user_id = $1`, [userId]);
@@ -254,6 +255,7 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
         for (const table of [
+          'lumen_goal_contributions',
           'lumen_transactions',
           'lumen_subscriptions',
           'lumen_budgets',
@@ -266,6 +268,7 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
             .from(table)
             .delete()
             .eq('user_id', userId);
+          if (table === 'lumen_goal_contributions' && error) continue;
           throwIfRestError(error, `Erro ao excluir dados de ${table}`);
         }
         const { error: userDeleteErr } = await this.supabaseAdmin

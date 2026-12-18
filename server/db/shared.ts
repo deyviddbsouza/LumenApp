@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import path from 'path';
 import { logError } from '../logError.ts';
-import type { Account, Budget, CreditCard, CustomCategory, Goal, ProfileCustomField, Subscription, Transaction } from '../../src/types/lumen.ts';
+import type { Account, Budget, CreditCard, CustomCategory, Goal, GoalContributionRecord, ProfileCustomField, Subscription, Transaction } from '../../src/types/lumen.ts';
 import { sanitizeAvatarColor } from '../../src/utils/avatarColors.ts';
 import { PROFILE_FIELD_LIMITS } from '../../src/utils/profileValidation.ts';
 import {
@@ -52,6 +52,7 @@ export interface UserFinancialData {
   subscriptions: Subscription[];
   budgets: Budget[];
   goals: Goal[];
+  goalContributions: GoalContributionRecord[];
   categories: CustomCategory[];
   /**
    * Transitório (não persiste): ocorrências de assinatura/recorrente
@@ -272,6 +273,7 @@ export function createEmptyUserData(): UserFinancialData {
     subscriptions: [],
     budgets: [],
     goals: [],
+    goalContributions: [],
     categories: [],
   };
 }
@@ -343,6 +345,50 @@ export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
     splitGroupId: r.split_group_id ? String(r.split_group_id) : undefined,
     notes: r.notes ? String(r.notes) : undefined,
     externalId: r.external_id ? String(r.external_id) : undefined,
+  };
+}
+
+export function mapRowToBudget(r: Record<string, unknown>): Budget {
+  return {
+    id: String(r.id),
+    category: String(r.category),
+    limitCents: Number(r.limit_cents),
+    month: r.month ? String(r.month) : undefined,
+    rollover: r.rollover ? true : undefined,
+    kind: r.kind === 'total' ? 'total' : undefined,
+  };
+}
+
+export function mapRowToGoal(r: Record<string, unknown>): Goal {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    targetCents: Number(r.target_cents),
+    currentCents: Number(r.current_cents),
+    monthlyTargetCents: Number(r.monthly_target_cents),
+    targetDate: String(r.target_date),
+    linkedAccountId: r.linked_account_id ? String(r.linked_account_id) : undefined,
+    linkedBaselineCents:
+      r.linked_baseline_cents !== null && r.linked_baseline_cents !== undefined
+        ? Number(r.linked_baseline_cents)
+        : undefined,
+  };
+}
+
+export function mapRowToGoalContribution(
+  r: Record<string, unknown>
+): GoalContributionRecord {
+  return {
+    id: String(r.id),
+    goalId: String(r.goal_id),
+    amountCents: Number(r.amount_cents),
+    date: String(r.date),
+    accountId: r.account_id ? String(r.account_id) : undefined,
+    transactionId: r.transaction_id ? String(r.transaction_id) : undefined,
+    recordOnly: r.record_only === undefined ? true : Boolean(r.record_only),
+    reversedAt: r.reversed_at
+      ? new Date(String(r.reversed_at)).toISOString()
+      : undefined,
   };
 }
 

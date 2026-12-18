@@ -1,5 +1,6 @@
 import type { Account, Budget, Transaction } from '../types/lumen';
 import { formatBRL, shiftMonthKey } from './formatters';
+import { budgetsForMonth } from './planningInsights';
 
 const MONTH_NAMES_PT = [
   'janeiro',
@@ -339,16 +340,26 @@ export function buildDashboardInsights(
 
   if (isCurrentMonth) {
     const daysRemaining = lastDayOfMonth(selectedMonth) - todayDay + 1;
-    if (budgets.length > 0) {
-      const totalLimit = budgets.reduce((s, b) => s + b.limitCents, 0);
-      const totalSpent = transactions
-        .filter(
-          (tx) =>
-            tx.type === 'expense' &&
-            tx.date.startsWith(selectedMonth) &&
-            budgets.some((b) => b.category === tx.category)
-        )
-        .reduce((s, tx) => s + tx.amountCents, 0);
+    const effectiveBudgets = budgetsForMonth(
+      budgets,
+      selectedMonth,
+      transactions
+    );
+    if (effectiveBudgets.length > 0) {
+      // Teto geral manda no total; sem ele, soma das categorias.
+      // Nunca os dois juntos (dupla contagem).
+      const totalBudget = effectiveBudgets.find(
+        (e) => e.budget.kind === 'total'
+      );
+      const categoryBudgets = effectiveBudgets.filter(
+        (e) => e.budget.kind !== 'total'
+      );
+      const totalLimit = totalBudget
+        ? totalBudget.effectiveLimitCents
+        : categoryBudgets.reduce((sum, e) => sum + e.effectiveLimitCents, 0);
+      const totalSpent = totalBudget
+        ? totalBudget.spentCents
+        : categoryBudgets.reduce((sum, e) => sum + e.spentCents, 0);
       const remainingCents = totalLimit - totalSpent;
       if (remainingCents > 0 && daysRemaining > 0) {
         insights.push({

@@ -5,6 +5,7 @@ import type {
   CreditCard,
   CustomCategory,
   Goal,
+  GoalContributionRecord,
   Subscription,
   Transaction,
 } from '../types/lumen';
@@ -25,6 +26,7 @@ export interface LumenState {
   subscriptions: Subscription[];
   budgets: Budget[];
   goals: Goal[];
+  goalContributions: GoalContributionRecord[];
   categories: CustomCategory[];
   /** Transitório: ocorrências geradas neste carregamento (aviso). */
   generatedOccurrences?: { count: number; capped: boolean; skippedBacklog?: number };
@@ -38,6 +40,7 @@ export function createEmptyState(): LumenState {
     subscriptions: [],
     budgets: [],
     goals: [],
+    goalContributions: [],
     categories: [],
   };
 }

@@ -2,7 +2,7 @@ import { Button, IconButton } from '../ui/Button';
 import React, { useState } from 'react';
 import { AlertTriangle, Pencil, Plus, Target, Trash2, X } from 'lucide-react';
 import {
-  getBudgetSpentCents,
+  getAccountBalanceCents,
   type LumenState,
 } from '../../data/lumenRepository';
 import type { Budget, Goal } from '../../types/lumen';
@@ -15,7 +15,12 @@ import {
 } from '../../utils/formatters';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
 import {
+  addMonthsToKey,
+  budgetLabel,
   budgetPace,
+  budgetsForMonth,
+  copyBudgetsFromPreviousMonth,
+  goalEffectiveCurrentCents,
   goalProjection,
   sortBudgetsByRisk,
   suggestedContributions,
@@ -33,7 +38,12 @@ interface BudgetsAndGoalsViewProps {
   onAddGoal: () => void;
   onEditGoal: (goal: Goal) => void;
   onDeleteGoal: (id: string) => void;
-  onContributeGoal: (goalId: string, amountCents: number) => void;
+  onContributeGoal: (
+    goalId: string,
+    amountCents: number,
+    accountId?: string
+  ) => void;
+  onCopyBudgetsFromPreviousMonth?: (month: string) => void;
 }
 
 export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
@@ -47,16 +57,40 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   onEditGoal,
   onDeleteGoal,
   onContributeGoal,
+  onCopyBudgetsFromPreviousMonth,
 }) => {
   const [contributingGoalId, setContributingGoalId] = useState<string | null>(null);
   const [aporteInput, setAporteInput] = useState('');
+  const [aporteAccountId, setAporteAccountId] = useState('');
   const [aporteError, setAporteError] = useState<string | null>(null);
 
-  const totalLimit = state.budgets.reduce((s, b) => s + b.limitCents, 0);
-  const totalSpent = state.budgets.reduce(
-    (s, b) => s + getBudgetSpentCents(b.category, selectedMonth, state.transactions),
+  // Vigentes no mês exibido: limite efetivo (com rollover), teto
+  // geral separado das categorias para não contar duas vezes.
+  const effectiveBudgets = budgetsForMonth(
+    state.budgets,
+    selectedMonth,
+    state.transactions
+  );
+  const totalBudget = effectiveBudgets.find((e) => e.budget.kind === 'total');
+  const categoryBudgets = effectiveBudgets.filter(
+    (e) => e.budget.kind !== 'total'
+  );
+  const categoriesLimit = categoryBudgets.reduce(
+    (sum, e) => sum + e.effectiveLimitCents,
     0
   );
+  const categoriesSpent = categoryBudgets.reduce(
+    (sum, e) => sum + e.spentCents,
+    0
+  );
+  const totalLimit = totalBudget
+    ? totalBudget.effectiveLimitCents
+    : categoriesLimit;
+  const totalSpent = totalBudget ? totalBudget.spentCents : categoriesSpent;
+  const copyableCount = copyBudgetsFromPreviousMonth(
+    state.budgets,
+    selectedMonth
+  ).length;
   const totalPct =
     totalLimit > 0 ? Math.round((totalSpent / totalLimit) * 100) : 0;
   const totalOver = totalSpent > totalLimit && totalLimit > 0;
@@ -65,26 +99,25 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
   const todayISO = getTodayISO();
   const sortedBudgets = sortBudgetsByRisk(
-    state.budgets.map((budget) => {
-      const spentCents = getBudgetSpentCents(
-        budget.category,
-        selectedMonth,
-        state.transactions
-      );
-      return {
-        budget,
-        spentCents,
-        pct:
-          budget.limitCents > 0
-            ? Math.round((spentCents / budget.limitCents) * 100)
-            : 0,
-        isOver: spentCents > budget.limitCents,
-      };
-    })
+    effectiveBudgets.map((effective) => ({
+      budget: {
+        ...effective.budget,
+        limitCents: effective.effectiveLimitCents,
+      },
+      effective,
+      spentCents: effective.spentCents,
+      pct:
+        effective.effectiveLimitCents > 0
+          ? Math.round(
+              (effective.spentCents / effective.effectiveLimitCents) * 100
+            )
+          : 0,
+      isOver: effective.spentCents > effective.effectiveLimitCents,
+    }))
   );
   const unbudgeted = unbudgetedSpending(
     state.transactions,
-    state.budgets,
+    categoryBudgets.map((e) => e.budget),
     selectedMonth
   );
 
@@ -99,9 +132,18 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               Orçamento de {formatMonthLabel(selectedMonth)}
             </p>
           </div>
+          {copyableCount > 0 && onCopyBudgetsFromPreviousMonth && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onCopyBudgetsFromPreviousMonth(selectedMonth)}
+            >
+              Copiar do mês anterior
+            </Button>
+          )}
         </div>
 
-        {state.budgets.length === 0 ? (
+        {effectiveBudgets.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-sm font-semibold text-ink-strong">
               Nenhum teto de gastos definido
@@ -189,12 +231,25 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                 </>
               )}
             </p>
+            {totalBudget && categoryBudgets.length > 0 && (
+              <p className="text-xs text-ink-muted">
+                Teto geral de{' '}
+                <span className="font-numbers font-semibold">
+                  {mask(formatBRL(totalBudget.effectiveLimitCents))}
+                </span>{' '}
+                para todas as despesas · categorias somam{' '}
+                <span className="font-numbers font-semibold">
+                  {mask(formatBRL(categoriesLimit))}
+                </span>{' '}
+                (não somam com o teto).
+              </p>
+            )}
           </>
         )}
       </section>
 
       {/* Orçamentos por categoria */}
-      {state.budgets.length > 0 && (
+      {effectiveBudgets.length > 0 && (
         <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-[15px] font-bold text-ink-secondary">
@@ -235,7 +290,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
             </button>
           )}
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
-            {sortedBudgets.map(({ budget: bud, spentCents, pct, isOver }) => {
+            {sortedBudgets.map(({ budget: bud, effective, spentCents, pct, isOver }) => {
               const pace = budgetPace(
                 spentCents,
                 bud.limitCents,
@@ -244,7 +299,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               );
               const isNear = pace.status === 'near';
               const remaining = bud.limitCents - spentCents;
-              const CategoryIcon = categoryIcon(bud.category, state.categories);
+              const CategoryIcon = categoryIcon(budgetLabel(bud), state.categories);
 
               return (
                 <div key={bud.id} className="group space-y-2">
@@ -256,13 +311,41 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         <CategoryIcon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <p className="min-w-0 flex-1 font-semibold text-ink break-words">
-                        {bud.category}
+                        {budgetLabel(bud)}
+                        {effective.rolloverCents > 0 && (
+                          <span className="block text-xs font-medium text-ink-muted">
+                            inclui{' '}
+                            <span className="font-numbers">
+                              {mask(formatBRL(effective.rolloverCents))}
+                            </span>{' '}
+                            de sobra do mês anterior
+                          </span>
+                        )}
+                        {!effective.isExactMonth && (
+                          <span className="block text-xs font-medium text-ink-faint">
+                            vigente desde{' '}
+                            {formatMonthLabel(
+                              effective.budget.month ??
+                                addMonthsToKey(selectedMonth, 0)
+                            )}
+                          </span>
+                        )}
                       </p>
                       <span className="inline-flex items-center shrink-0">
                         <IconButton shape="rounded"
                           type="button"
-                          onClick={() => onEditBudget(bud)}
-                          aria-label={`Editar orçamento ${bud.category}`}
+                          onClick={() =>
+                            onEditBudget({
+                              ...effective.budget,
+                              // Herdado de mês anterior: salvar cria a
+                              // vigência deste mês, sem mexer no passado.
+                              id: effective.isExactMonth
+                                ? effective.budget.id
+                                : '',
+                              month: selectedMonth,
+                            })
+                          }
+                          aria-label={`Editar orçamento ${budgetLabel(bud)}`}
                           className="text-ink-faint hover:text-ink-hover"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -270,7 +353,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                         <IconButton shape="rounded"
                           type="button"
                           onClick={() => onDeleteBudget(bud.id)}
-                          aria-label={`Excluir orçamento ${bud.category}`}
+                          aria-label={`Excluir orçamento ${budgetLabel(bud)}`}
                           className="text-ink-faint hover:text-danger-text-hover"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -324,11 +407,11 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                     <div
                       className="h-2.5 w-full rounded-full bg-surface-strong overflow-hidden"
                       role="progressbar"
-                      aria-label={`Orçamento de ${bud.category} usado`}
+                      aria-label={`Orçamento de ${budgetLabel(bud)} usado`}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={Math.min(100, pct)}
-                      aria-valuetext={`${pct}% do orçamento de ${bud.category} usado${
+                      aria-valuetext={`${pct}% do orçamento de ${budgetLabel(bud)} usado${
                         pace.expectedPct !== null
                           ? `; esperado até hoje: ${pace.expectedPct}%`
                           : ''
@@ -419,11 +502,23 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
         ) : (
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
             {state.goals.map((goal) => {
+              const linkedAccount = goal.linkedAccountId
+                ? state.accounts.find((a) => a.id === goal.linkedAccountId)
+                : undefined;
+              const effectiveCurrentCents = goalEffectiveCurrentCents(
+                goal,
+                linkedAccount
+                  ? getAccountBalanceCents(linkedAccount, state.transactions)
+                  : null
+              );
+              const goalContributions = (state.goalContributions ?? []).filter(
+                (c) => c.goalId === goal.id
+              );
               const pct = Math.min(
                 100,
-                Math.round((goal.currentCents / Math.max(1, goal.targetCents)) * 100)
+                Math.round((effectiveCurrentCents / Math.max(1, goal.targetCents)) * 100)
               );
-              const remainingCents = Math.max(0, goal.targetCents - goal.currentCents);
+              const remainingCents = Math.max(0, goal.targetCents - effectiveCurrentCents);
               const aporteCents =
                 contributingGoalId === goal.id
                   ? parseBRLInputToCents(aporteInput)
@@ -449,7 +544,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-ink-faint">
                         <span className="whitespace-nowrap">
                           <span className="font-numbers">
-                            {mask(formatBRL(goal.currentCents))}
+                            {mask(formatBRL(effectiveCurrentCents))}
                           </span>{' '}
                           de{' '}
                           <span className="font-numbers">
@@ -477,6 +572,13 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           </span>
                         )}
                       </p>
+                      {linkedAccount && (
+                        <p className="mt-0.5 text-xs text-ink-faint">
+                          Vinculada a {linkedAccount.institution}{' '}
+                          {linkedAccount.name} · o que entrar nela alimenta
+                          a meta
+                        </p>
+                      )}
                     </div>
                     <span className="inline-flex items-center shrink-0">
                       <IconButton shape="rounded"
@@ -528,7 +630,10 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                       )}
                     </p>
                     {(() => {
-                      const projection = goalProjection(goal, todayISO);
+                      const projection = goalProjection(goal, todayISO, {
+                        contributions: goalContributions,
+                        effectiveCurrentCents,
+                      });
                       if (projection.status === 'achieved') return null;
                       return (
                         <p
@@ -540,6 +645,9 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           }`}
                         >
                           {projection.label}
+                          {projection.paceSource === 'history' && (
+                            <> Ritmo calculado dos seus aportes recentes.</>
+                          )}
                           {projection.requiredMonthlyCents !== null &&
                             projection.status !== 'overdue' && (
                               <>
@@ -566,7 +674,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                             setAporteError('Informe um valor maior que zero.');
                             return;
                           }
-                          onContributeGoal(goal.id, cents);
+                          onContributeGoal(goal.id, cents, aporteAccountId || undefined);
                           setContributingGoalId(null);
                           setAporteInput('');
                           setAporteError(null);
@@ -623,6 +731,29 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                           <X className="h-4 w-4" aria-hidden="true" />
                         </IconButton>
                       </form>
+                      <label className="mt-2 block text-xs font-semibold text-ink-secondary">
+                        Debitar de
+                        <select
+                          aria-label="Conta do aporte"
+                          value={aporteAccountId}
+                          onChange={(e) => setAporteAccountId(e.target.value)}
+                          className="mt-1 w-full rounded-card border border-border bg-card px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent-border"
+                        >
+                          <option value="">
+                            Só registro (sem movimentar conta)
+                          </option>
+                          {state.accounts
+                            .filter((a) => a.id !== goal.linkedAccountId)
+                            .map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.institution} {a.name}
+                                {goal.linkedAccountId
+                                  ? ' → transfere para a vinculada'
+                                  : ''}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
                       {aporteError ? (
                         <p
                           id={`aporte-erro-${goal.id}`}
@@ -647,7 +778,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                     ) : (
                       <div className="space-y-2">
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(72px,1fr))] gap-1.5">
-                          {suggestedContributions(goal).map((cents) => (
+                          {suggestedContributions(goal, effectiveCurrentCents).map((cents) => (
                             <Button variant="secondary"
                               key={cents}
                               type="button"
@@ -659,6 +790,10 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
                             </Button>
                           ))}
                         </div>
+                        <p className="text-xs text-ink-faint">
+                          Valores rápidos são só registro; em Adicionar
+                          valor você pode debitar de uma conta.
+                        </p>
                         <div className="flex flex-wrap items-center gap-2">
                           <Button variant="muted"
                             type="button"

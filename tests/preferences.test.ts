@@ -56,6 +56,7 @@ describe('preferências: validação e leitura', () => {
         'card-due': true,
         'overdue-pending': true,
         'budget-limit': true,
+        'goal-overdue': true,
       },
     });
     expect(
@@ -69,6 +70,7 @@ describe('preferências: validação e leitura', () => {
         'card-due': true,
         'overdue-pending': true,
         'budget-limit': false,
+        'goal-overdue': true,
       },
     });
   });
@@ -85,6 +87,7 @@ describe('preferências: validação e leitura', () => {
         'card-due': true,
         'overdue-pending': false,
         'budget-limit': true,
+        'goal-overdue': true,
       },
     });
   });
@@ -205,6 +208,7 @@ describe('preferências na conta (servidor)', () => {
         'card-due': true,
         'overdue-pending': true,
         'budget-limit': true,
+        'goal-overdue': true,
       },
     });
 

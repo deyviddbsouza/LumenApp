@@ -129,15 +129,59 @@ export interface Budget {
   id: string;
   category: string;
   limitCents: number;
+  /**
+   * Mês de vigência (YYYY-MM): vale deste mês em diante até uma
+   * vigência mais nova da mesma categoria. Editar o limite no mês
+   * exibido cria/atualiza a linha DAQUELE mês — meses passados
+   * continuam avaliados pelo limite que valia neles. Ausente =
+   * registro anterior à vigência (vale desde sempre, até a
+   * migração 014 preencher com o mês de criação).
+   */
+  month?: string;
+  /** Sobra do mês anterior soma ao limite deste mês (opcional). */
+  rollover?: boolean;
+  /**
+   * 'total' = teto geral do mês, independente das categorias
+   * (category guarda o sentinela TOTAL_BUDGET_CATEGORY). Ausente =
+   * orçamento de categoria.
+   */
+  kind?: 'category' | 'total';
 }
 
 export interface Goal {
   id: string;
   title: string;
   targetCents: number;
+  /** Aportes só-registro acumulados (sem movimentar conta). */
   currentCents: number;
   monthlyTargetCents: number;
   targetDate: string;
+  /**
+   * Conta vinculada (opcional): o progresso soma, além dos aportes
+   * só-registro, a variação do saldo da conta desde o vínculo
+   * (linkedBaselineCents). Aporte debitando outra conta vira
+   * transferência para a vinculada e NÃO soma em currentCents —
+   * senão contaria duas vezes. Rendimento que entra no saldo
+   * alimenta a meta automaticamente.
+   */
+  linkedAccountId?: string;
+  linkedBaselineCents?: number;
+}
+
+/** Aporte registrado numa meta (histórico para ritmo real). */
+export interface GoalContributionRecord {
+  id: string;
+  goalId: string;
+  /** Delta aplicado (positivo; reversão marca reversedAt). */
+  amountCents: number;
+  date: string; // YYYY-MM-DD
+  /** Conta debitada, quando o aporte movimentou dinheiro. */
+  accountId?: string;
+  /** Lançamento criado pelo aporte (despesa ou transferência). */
+  transactionId?: string;
+  /** true = só registro, sem movimentar conta. */
+  recordOnly: boolean;
+  reversedAt?: string;
 }
 
 export interface CashflowPoint {
