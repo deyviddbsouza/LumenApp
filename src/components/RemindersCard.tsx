@@ -1,12 +1,15 @@
 import React from 'react';
 import { Bell, ChevronRight, Clock, CreditCard, Gauge } from 'lucide-react';
 import type { Reminder } from '../utils/reminders';
+import { Button } from './ui/Button';
 import { formatBRL, formatDateBR } from '../utils/formatters';
 
 interface RemindersCardProps {
   reminders: Reminder[];
   privacyHidden: boolean;
   onAction: (reminder: Reminder) => void;
+  /** Atalho direto do aviso de fatura para pagar aquele cartão. */
+  onPayCardInvoice?: (cardId: string) => void;
   className?: string;
 }
 
@@ -21,6 +24,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
   reminders,
   privacyHidden,
   onAction,
+  onPayCardInvoice,
   className,
 }) => {
   if (reminders.length === 0) return null;
@@ -105,11 +109,14 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
             const Icon = KIND_ICON[reminder.kind];
             const danger = reminder.severity === 'danger';
             return (
-              <button
+              <div
                 key={reminder.id}
+                className="flex items-start gap-2 rounded-card px-2 py-3 hover:bg-surface-subtle-hover transition-colors"
+              >
+              <button
                 type="button"
                 onClick={() => onAction(reminder)}
-                className="lumen-press w-full flex items-start gap-3 rounded-card px-2 py-3 text-left hover:bg-surface-subtle-hover transition-colors cursor-pointer"
+                className="lumen-press flex-1 min-w-0 flex items-start gap-3 text-left cursor-pointer"
               >
                 <span
                   className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${
@@ -133,6 +140,20 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
                   aria-hidden="true"
                 />
               </button>
+              {reminder.kind === 'card-due' &&
+                reminder.cardId &&
+                onPayCardInvoice && (
+                  <Button
+                    type="button"
+                    variant="dark"
+                    onClick={() => onPayCardInvoice(reminder.cardId!)}
+                    aria-label={`Pagar fatura · ${reminder.cardLabel}`}
+                    className="shrink-0 self-center"
+                  >
+                    Pagar fatura
+                  </Button>
+                )}
+              </div>
             );
           })}
         </div>

@@ -36,6 +36,8 @@ export interface Reminder {
   /** Valor principal em centavos (fatura, total vencido, gasto). */
   amountCents: number;
   // card-due
+  /** Cartão da fatura: o atalho "Pagar fatura" abre o fluxo dele. */
+  cardId?: string;
   cardLabel?: string;
   /** Dias até o vencimento: 0 = hoje, negativo = vencida há X dias. */
   daysUntilDue?: number;
@@ -111,6 +113,7 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
         severity: daysUntilDue <= 0 ? 'danger' : 'warning',
         target: 'accounts',
         amountCents: summary.openCents,
+        cardId: card.id,
         cardLabel,
         daysUntilDue,
         dueDate: summary.cycle.dueDate,
@@ -146,6 +149,7 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
       severity: daysUntilDue <= 0 ? 'danger' : 'warning',
       target: 'accounts',
       amountCents: summary.openCents,
+      cardId: card.id,
       cardLabel,
       daysUntilDue,
       dueDate,

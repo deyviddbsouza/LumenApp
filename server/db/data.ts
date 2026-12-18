@@ -1,5 +1,17 @@
-import type { Account, CreditCard, Subscription } from '../../src/types/lumen.ts';
+import crypto from 'node:crypto';
+import type {
+  Account,
+  CreditCard,
+  Subscription,
+  Transaction,
+} from '../../src/types/lumen.ts';
 import { visibleTransactions } from '../../src/utils/softDelete.ts';
+import {
+  collectExistingOccurrences,
+  planRecurringTransactionOccurrences,
+  planSubscriptionOccurrences,
+} from '../../src/utils/recurringOccurrences.ts';
+import { serverTodayISO } from './recurringOccurrences.ts';
 import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
@@ -32,6 +44,223 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
         };
       }
       return fresh;
+    }
+
+
+    /* ---------------- VERSÃO BARATA PARA SYNC (ETag) ---------------- */
+    /**
+     * Versão dos dados do usuário sem baixar o histórico: por tabela,
+     * contagem de linhas + `updated_at` máximo (toda escrita do app
+     * mantém `updated_at`; exclusão dura muda a contagem; soft delete
+     * e restauração atualizam `updated_at` e a contagem inclui os
+     * excluídos). O sync de 10s manda `If-None-Match` e recebe 304
+     * sem corpo quando nada mudou — economia de transferência e de
+     * leitura completa no Supabase (restam sondas pequenas por
+     * tabela). Correção acima de economia: qualquer dúvida (erro,
+     * coluna/tabela ausente) devolve null e a rota carrega tudo.
+     *
+     * `generationDue`: há ocorrência de assinatura/recorrente vencida
+     * para gerar no carregamento — nesse caso 304 é proibido, porque
+     * gerar é efeito do GET /api/data. A sonda olha só assinaturas e
+     * o subconjunto recorrente das transações, com os mesmos
+     * planejadores da geração.
+     *
+     * Ressalva conhecida: o purge de soft-deleted >30 dias é
+     * oportunista no carregamento completo; com 304 ele espera a
+     * próxima mudança (o excluído já está invisível; nada muda na
+     * tela).
+     */
+    async getUserDataVersion(
+      userId: string
+    ): Promise<{ version: string; generationDue: boolean } | null> {
+      try {
+        const today = serverTodayISO();
+        const tables = [
+          'lumen_accounts',
+          'lumen_credit_cards',
+          'lumen_transactions',
+          'lumen_subscriptions',
+          'lumen_budgets',
+          'lumen_goals',
+          'lumen_categories',
+        ] as const;
+        let parts: string[] = [];
+        let subscriptions: Subscription[] = [];
+        let recurringSubset: Transaction[] = [];
+
+        if (this.isPostgresActive() && this.pool) {
+          const union = tables
+            .map(
+              (t) =>
+                `SELECT '${t}' AS t, COUNT(*)::bigint AS c, MAX(updated_at) AS m FROM public.${t} WHERE user_id = $1`
+            )
+            .join(' UNION ALL ');
+          const [aggRes, subRes, recRes] = await Promise.all([
+            this.pool.query(union, [userId]),
+            this.pool.query(
+              `SELECT id, status, next_billing_date, billing_day, billing_cycle
+               FROM public.lumen_subscriptions WHERE user_id = $1`,
+              [userId]
+            ),
+            this.pool.query(
+              `SELECT id, date, is_recurring, installment_total,
+                      recurrence_source_id, recurrence_occurrence_date
+               FROM public.lumen_transactions
+               WHERE user_id = $1
+                 AND (is_recurring = TRUE OR recurrence_source_id IS NOT NULL)`,
+              [userId]
+            ),
+          ]);
+          const byTable = new Map(
+            aggRes.rows.map((r) => [
+              String(r.t),
+              `${Number(r.c)}:${r.m ? new Date(r.m).toISOString() : '-'}`,
+            ])
+          );
+          parts = tables.map((t) => `${t}=${byTable.get(t) ?? '?'}`);
+          subscriptions = subRes.rows.map(
+            (r) =>
+              ({
+                id: String(r.id),
+                status: r.status,
+                nextBillingDate: String(r.next_billing_date),
+                billingDay: r.billing_day ? Number(r.billing_day) : undefined,
+                billingCycle: r.billing_cycle,
+              }) as Subscription
+          );
+          recurringSubset = recRes.rows.map(
+            (r) =>
+              ({
+                id: String(r.id),
+                date: String(r.date),
+                isRecurring: Boolean(r.is_recurring),
+                installmentTotal: r.installment_total
+                  ? Number(r.installment_total)
+                  : undefined,
+                recurrenceSourceId: r.recurrence_source_id
+                  ? String(r.recurrence_source_id)
+                  : undefined,
+                recurrenceOccurrenceDate: r.recurrence_occurrence_date
+                  ? String(r.recurrence_occurrence_date)
+                  : undefined,
+              }) as Transaction
+          );
+        } else if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+          const admin = this.supabaseAdmin;
+          const probeTable = async (table: string): Promise<string> => {
+            const { data, error, count } = await admin
+              .from(table)
+              .select('updated_at', { count: 'exact' })
+              .eq('user_id', userId)
+              .order('updated_at', { ascending: false })
+              .limit(1);
+            if (error) {
+              // Categorias podem não existir (migração 002 pendente),
+              // como no carregamento completo.
+              if (
+                table === 'lumen_categories' &&
+                (error.code === 'PGRST205' || error.code === '42P01')
+              ) {
+                return `${table}=missing`;
+              }
+              throw error;
+            }
+            const max = (data?.[0] as { updated_at?: string } | undefined)
+              ?.updated_at;
+            return `${table}=${count ?? 0}:${max ?? '-'}`;
+          };
+          const [tableParts, subRes, recRes] = await Promise.all([
+            Promise.all(tables.map(probeTable)),
+            admin
+              .from('lumen_subscriptions')
+              .select('id, status, next_billing_date, billing_day, billing_cycle')
+              .eq('user_id', userId),
+            admin
+              .from('lumen_transactions')
+              .select(
+                'id, date, is_recurring, installment_total, recurrence_source_id, recurrence_occurrence_date'
+              )
+              .eq('user_id', userId)
+              .or('is_recurring.eq.true,recurrence_source_id.not.is.null'),
+          ]);
+          throwIfRestError(subRes.error, 'Erro na sonda de assinaturas');
+          throwIfRestError(recRes.error, 'Erro na sonda de recorrentes');
+          parts = tableParts;
+          subscriptions = (
+            (subRes.data ?? []) as Array<Record<string, unknown>>
+          ).map(
+            (r) =>
+              ({
+                id: String(r.id),
+                status: r.status,
+                nextBillingDate: String(r.next_billing_date),
+                billingDay: r.billing_day ? Number(r.billing_day) : undefined,
+                billingCycle: r.billing_cycle,
+              }) as Subscription
+          );
+          recurringSubset = (
+            (recRes.data ?? []) as Array<Record<string, unknown>>
+          ).map(
+            (r) =>
+              ({
+                id: String(r.id),
+                date: String(r.date),
+                isRecurring: Boolean(r.is_recurring),
+                installmentTotal: r.installment_total
+                  ? Number(r.installment_total)
+                  : undefined,
+                recurrenceSourceId: r.recurrence_source_id
+                  ? String(r.recurrence_source_id)
+                  : undefined,
+                recurrenceOccurrenceDate: r.recurrence_occurrence_date
+                  ? String(r.recurrence_occurrence_date)
+                  : undefined,
+              }) as Transaction
+          );
+        } else {
+          // Local: hash do armazenamento cru (inclui soft-deleted).
+          const raw = this.getLocalData(userId);
+          parts = [
+            crypto
+              .createHash('sha256')
+              .update(JSON.stringify(raw))
+              .digest('hex'),
+          ];
+          subscriptions = raw.subscriptions;
+          recurringSubset = raw.transactions;
+        }
+
+        const cycleBySource = new Map(
+          subscriptions.map((s) => [s.id, s.billingCycle])
+        );
+        const existing = collectExistingOccurrences(
+          recurringSubset,
+          cycleBySource
+        );
+        const generationDue =
+          subscriptions.some((sub) => {
+            const plan = planSubscriptionOccurrences(sub, today, existing);
+            return (
+              plan.occurrenceDates.length > 0 ||
+              plan.nextBillingDate !== sub.nextBillingDate
+            );
+          }) ||
+          recurringSubset.some(
+            (tx) =>
+              planRecurringTransactionOccurrences(tx, today, existing)
+                .occurrenceDates.length > 0
+          );
+
+        const version = crypto
+          .createHash('sha256')
+          .update(`${userId}|${parts.join('|')}`)
+          .digest('hex')
+          .slice(0, 32);
+        return { version, generationDue };
+      } catch {
+        // Sonda é otimização: falhou, carrega tudo (nunca 304 errado).
+        return null;
+      }
     }
 
     private async loadUserDataRaw(

@@ -20,6 +20,26 @@ app.get('/api/health', (_req: Request, res: Response) => {
 /* ---------------- ISOLATED FINANCIAL DATA ---------------- */
 app.get('/api/data', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
+    // Sync incremental: o cliente manda o ETag da última carga e,
+    // se a versão barata (contagem + updated_at por tabela) não
+    // mudou e não há ocorrência vencida para gerar, responde 304
+    // sem baixar o histórico de novo a cada 10s. O ETag devolvido
+    // é o da sonda ANTES da carga: se algo mudar durante a carga, a
+    // próxima sonda difere e o cliente recarrega — nunca fica preso
+    // num 304 de um estado que ele não viu.
+    const probe = await lumenDb.getUserDataVersion(req.userId!);
+    res.setHeader('Cache-Control', 'private, no-cache');
+    if (probe) {
+      res.setHeader('ETag', `"${probe.version}"`);
+      const clientTag = (req.headers['if-none-match'] ?? '')
+        .replace(/^W\//, '')
+        .replace(/"/g, '')
+        .trim();
+      if (!probe.generationDue && clientTag === probe.version) {
+        res.status(304).end();
+        return;
+      }
+    }
     const data = await lumenDb.getUserData(req.userId!);
     res.json(data);
   } catch (err) {

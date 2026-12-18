@@ -89,6 +89,14 @@ const AUTH_PATHS = [
   '/api/auth/reset-password',
 ];
 
+/** ETag da última carga de /api/data (sync incremental). */
+let dataETag: string | null = null;
+
+/** Logout/troca de conta: o próximo usuário nunca herda o ETag. */
+export function clearDataETag(): void {
+  dataETag = null;
+}
+
 export class ApiError extends Error {
   status: number;
   /**
@@ -342,8 +350,63 @@ export const lumenApi = {
     };
   },
 
-  async loadData(): Promise<LumenState> {
-    const data = await apiRequest<LumenState>('/api/data');
+  /**
+   * Carga completa ou 304: guarda o ETag da última carga e manda
+   * If-None-Match no sync de 10s. Retorna null quando o servidor
+   * confirma que nada mudou (o estado atual continua valendo, sem
+   * baixar o histórico nem re-renderizar). Exportação não passa
+   * por aqui — sempre baixa tudo.
+   */
+  async loadData(): Promise<LumenState | null> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let res: Response;
+    try {
+      res = await fetch('/api/data', {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Lumen-Client': '1',
+          ...(dataETag ? { 'If-None-Match': `"${dataETag}"` } : {}),
+        },
+        credentials: 'same-origin',
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new ApiError(
+          'A requisição demorou demais. Verifique sua conexão e tente de novo.',
+          0
+        );
+      }
+      notifyNetworkUnreachable();
+      throw new ApiError(
+        'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
+        0,
+        true
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    notifyNetworkReachable();
+    if (res.status === 304) return null;
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401) {
+        dataETag = null;
+        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+      }
+      throw new ApiError(
+        typeof body?.error === 'string'
+          ? body.error
+          : res.status >= 500
+            ? 'O servidor teve um problema agora. Tente de novo em instantes.'
+            : 'Não foi possível concluir. Tente de novo.',
+        res.status
+      );
+    }
+    const etag = res.headers.get('ETag');
+    dataETag = etag ? etag.replace(/^W\//, '').replace(/"/g, '').trim() : null;
+    const data = body as LumenState;
     // Servidor anterior às categorias personalizadas não manda o campo.
     return { ...data, categories: data.categories ?? [] };
   },

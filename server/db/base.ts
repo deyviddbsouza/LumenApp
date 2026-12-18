@@ -74,6 +74,9 @@ export interface DbBase {
   ): Promise<{ user: UserProfile; sessionVersion: number } | null>;
   getSessionVersion(userId: string): Promise<number>;
   getUserData(userId: string): Promise<UserFinancialData>;
+  getUserDataVersion(
+    userId: string
+  ): Promise<{ version: string; generationDue: boolean } | null>;
   purgeExpiredDeletedTransactions(userId: string): Promise<number>;
   listCategories(userId: string): Promise<CustomCategory[]>;
   // transactionsCrud/Bulk/Delete (chamadas do grupo de parcelas)

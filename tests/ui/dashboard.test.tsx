@@ -202,3 +202,231 @@ describe('Dashboard — ordem de leitura 1→7', () => {
     expect(byOrder(8)?.textContent).toContain('Despesas');
   });
 });
+
+describe('Dashboard — insights, rótulo, risco e atalho de fatura', () => {
+  const userProp = {
+    id: 'user-1',
+    name: 'Deyvid',
+    email: 'deyvid@example.com',
+    avatarColor: '#F59E0B',
+    customFields: [],
+    createdAt: '2026-12-01T00:00:00.000Z',
+  };
+
+  test('resultado rotula cartão/pendentes e mostra bloco Para agir', () => {
+    const state = makeState();
+    state.cards = [
+      {
+        id: 'card-1',
+        name: 'Roxinho',
+        issuer: 'Nubank',
+        lastFour: '4821',
+        limitCents: 900_000,
+        closingDay: 28,
+        dueDay: 5,
+        network: 'Mastercard',
+      },
+    ];
+    state.transactions = [
+      ...state.transactions,
+      {
+        id: 'tx-cartao',
+        title: 'Notebook',
+        amountCents: 30_000,
+        type: 'expense',
+        category: 'Eletrônicos',
+        accountId: '',
+        cardId: 'card-1',
+        date: '2026-12-10',
+        status: 'pending',
+      },
+    ];
+    const { container } = render(
+      <OverviewView
+        user={userProp}
+        state={state}
+        selectedMonth={SELECTED_MONTH}
+        privacyHidden={false}
+        onTogglePrivacy={() => {}}
+        onShiftMonth={() => {}}
+        onQuickCommit={() => {}}
+        onNavigate={() => {}}
+        reminders={[]}
+        onReminderAction={() => {}}
+        onFilterByCategory={() => {}}
+        onViewTransactionsByType={() => {}}
+        onOpenNewTransaction={() => {}}
+        onOpenNewAccount={() => {}}
+        onOpenNewCard={() => {}}
+      />
+    );
+    const text = (container.textContent ?? '').replace(/\u00a0/g, ' ');
+    expect(text).toContain('inclui R$ 300,00 no cartão');
+    // Pendentes do mês: aluguel 1.500 + cartão 300.
+    expect(text).toContain('R$ 1.800,00 ainda pendentes');
+    expect(text).toContain('Para agir');
+  });
+
+  test('planejamento mostra os 4 orçamentos mais críticos, não os primeiros criados', () => {
+    const state = makeState();
+    const cats = ['Moradia', 'Transporte', 'Lazer', 'Saúde', 'Alimentação'];
+    state.budgets = cats.map((category, i) => ({
+      id: `bud-${i}`,
+      category,
+      limitCents: 100_000,
+    }));
+    state.transactions = [
+      // Alimentação (último criado) estourou; Saúde em 90%.
+      {
+        id: 'tx-ali',
+        title: 'Mercado',
+        amountCents: 120_000,
+        type: 'expense',
+        category: 'Alimentação',
+        accountId: 'acc-1',
+        date: '2026-12-10',
+        status: 'paid',
+      },
+      {
+        id: 'tx-saude',
+        title: 'Farmácia',
+        amountCents: 90_000,
+        type: 'expense',
+        category: 'Saúde',
+        accountId: 'acc-1',
+        date: '2026-12-10',
+        status: 'paid',
+      },
+    ];
+    const { container } = render(
+      <OverviewView
+        user={userProp}
+        state={state}
+        selectedMonth={SELECTED_MONTH}
+        privacyHidden={false}
+        onTogglePrivacy={() => {}}
+        onShiftMonth={() => {}}
+        onQuickCommit={() => {}}
+        onNavigate={() => {}}
+        reminders={[]}
+        onReminderAction={() => {}}
+        onFilterByCategory={() => {}}
+        onViewTransactionsByType={() => {}}
+        onOpenNewTransaction={() => {}}
+        onOpenNewAccount={() => {}}
+        onOpenNewCard={() => {}}
+      />
+    );
+    const text = container.textContent ?? '';
+    const planning = text.slice(text.indexOf('Planejamento mensal'));
+    expect(planning.indexOf('Alimentação')).toBeGreaterThanOrEqual(0);
+    expect(planning.indexOf('Alimentação')).toBeLessThan(
+      planning.indexOf('Saúde')
+    );
+    // Só 4: um dos zerados fica fora do card (segue na tela completa).
+    const shown = cats.filter((c) =>
+      planning.slice(0, planning.indexOf('Definir novo planejamento')).includes(c)
+    );
+    expect(shown).toHaveLength(4);
+    expect(shown).toContain('Alimentação');
+    expect(shown).toContain('Saúde');
+  });
+
+  test('aviso de fatura tem atalho Pagar fatura do cartão certo', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onPayCardInvoiceRequest = mock((_cardId: string) => {});
+    render(
+      <OverviewView
+        user={userProp}
+        state={makeState()}
+        selectedMonth={SELECTED_MONTH}
+        privacyHidden={false}
+        onTogglePrivacy={() => {}}
+        onShiftMonth={() => {}}
+        onQuickCommit={() => {}}
+        onNavigate={() => {}}
+        reminders={[
+          {
+            id: 'card-due:card-9',
+            kind: 'card-due',
+            severity: 'danger',
+            target: 'accounts',
+            amountCents: 80_000,
+            cardId: 'card-9',
+            cardLabel: 'Nubank Roxinho',
+            daysUntilDue: 0,
+            dueDate: '2026-12-17',
+          },
+        ]}
+        onReminderAction={() => {}}
+        onPayCardInvoiceRequest={onPayCardInvoiceRequest}
+        onFilterByCategory={() => {}}
+        onViewTransactionsByType={() => {}}
+        onOpenNewTransaction={() => {}}
+        onOpenNewAccount={() => {}}
+        onOpenNewCard={() => {}}
+      />
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Pagar fatura · Nubank Roxinho' })
+    );
+    expect(onPayCardInvoiceRequest).toHaveBeenCalledWith('card-9');
+  });
+});
+
+describe('Contas — atalho abre o pagamento do cartão certo', () => {
+  test('payCardRequest abre seletor de conta pagadora daquele cartão', async () => {
+    const { AccountsAndCardsView } = await import(
+      '../../src/components/views/AccountsAndCardsView'
+    );
+    const state = makeState();
+    state.cards = [
+      {
+        id: 'card-9',
+        name: 'Roxinho',
+        issuer: 'Nubank',
+        lastFour: '4821',
+        limitCents: 900_000,
+        closingDay: 28,
+        dueDay: 5,
+        network: 'Mastercard',
+      },
+    ];
+    state.transactions = [
+      {
+        id: 'tx-fatura',
+        title: 'Compra',
+        amountCents: 80_000,
+        type: 'expense',
+        category: 'Compras',
+        accountId: '',
+        cardId: 'card-9',
+        date: '2026-12-10',
+        status: 'pending',
+      },
+    ];
+    render(
+      <AccountsAndCardsView
+        state={state}
+        privacyHidden={false}
+        payCardRequest={{ cardId: 'card-9', nonce: 1 }}
+        onAddAccount={() => {}}
+        onEditAccount={() => {}}
+        onDeleteAccount={() => {}}
+        onAdjustAccountBalance={async () => {}}
+        onAddCard={() => {}}
+        onEditCard={() => {}}
+        onDeleteCard={() => {}}
+        onPayCardInvoice={async () => {}}
+        onAddSubscription={() => {}}
+        onEditSubscription={() => {}}
+        onToggleSubscription={() => {}}
+        onDeleteSubscription={() => {}}
+      />
+    );
+    expect(
+      await screen.findByLabelText('Selecionar conta pagadora')
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeTruthy();
+  });
+});

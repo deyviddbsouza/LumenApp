@@ -4,7 +4,7 @@ import {
   UnsavedIndicator,
   useDiscardGuard,
 } from '../ui/UnsavedChanges';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CreditCard as CardIcon,
   Landmark,
@@ -43,6 +43,8 @@ interface AccountsAndCardsViewProps {
   onEditCard: (card: CreditCard) => void;
   onDeleteCard: (id: string) => void;
   onPayCardInvoice: (cardId: string, accountId: string) => Promise<void>;
+  /** Atalho do aviso de fatura: abre o pagamento deste cartão. */
+  payCardRequest?: { cardId: string; nonce: number } | null;
   onAddSubscription: () => void;
   onEditSubscription: (sub: Subscription) => void;
   onToggleSubscription: (subId: string) => void;
@@ -70,6 +72,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   onEditCard,
   onDeleteCard,
   onPayCardInvoice,
+  payCardRequest,
   onAddSubscription,
   onEditSubscription,
   onToggleSubscription,
@@ -121,6 +124,33 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
     }, 0);
 
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
+
+  // Atalho "Pagar fatura" do aviso: abre o fluxo do cartão certo e
+  // rola até ele. Sem conta pagadora, só navega — o botão do cartão
+  // já explica ("Crie uma conta para pagar").
+  const handledPayNonceRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!payCardRequest) return;
+    if (handledPayNonceRef.current === payCardRequest.nonce) return;
+    handledPayNonceRef.current = payCardRequest.nonce;
+    const card = state.cards.find((c) => c.id === payCardRequest.cardId);
+    if (!card) return;
+    if (state.accounts.length > 0) {
+      setPayAccountId(state.accounts[0]?.id ?? '');
+      setPayingCardId(card.id);
+    }
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    document
+      .getElementById(`lumen-card-${card.id}`)
+      ?.scrollIntoView?.({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
+    // Só o pedido dispara; state entra para achar cartão/conta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payCardRequest]);
 
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
@@ -313,7 +343,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               const isHighUse = !isNearLimit && utilization >= 75;
 
               return (
-                <div key={card.id} className="group space-y-3">
+                <div key={card.id} id={`lumen-card-${card.id}`} className="group space-y-3 scroll-mt-24">
                   <div className="flex items-start gap-3">
                     <span className="h-11 w-11 shrink-0 rounded-full bg-accent-tint text-accent-text-strong flex items-center justify-center">
                       <CardIcon className="h-5 w-5" aria-hidden="true" />

@@ -221,6 +221,12 @@ export default function App() {
     mode: 'pending' | 'income' | 'expense';
     nonce: number;
   } | null>(null);
+  // Pedido para abrir Contas já no pagamento da fatura daquele
+  // cartão (atalho do aviso de fatura na Principal).
+  const [payCardRequest, setPayCardRequest] = useState<{
+    cardId: string;
+    nonce: number;
+  } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileImportOpen, setProfileImportOpen] = useState(false);
   // Digitação não salva no Perfil: trocar de aba desmonta o Perfil e
@@ -587,6 +593,10 @@ export default function App() {
                   onNavigate={setActiveSection}
                   reminders={reminders}
                   onReminderAction={handleReminderAction}
+                  onPayCardInvoiceRequest={(cardId) => {
+                    setPayCardRequest({ cardId, nonce: Date.now() });
+                    setActiveSection('accounts');
+                  }}
                   onFilterByCategory={(cat) => {
                     setTxCategoryFilter(cat);
                     setActiveSection('transactions');
@@ -629,6 +639,7 @@ export default function App() {
                 <AccountsAndCardsView
                   state={state}
                   privacyHidden={privacyHidden}
+                  payCardRequest={payCardRequest}
                   onAddAccount={() => {
                     setEditingAccount(null);
                     setAccountModalOpen(true);

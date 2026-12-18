@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  buildDashboardInsights,
   buildMonthlyEvolution,
   cardLimitUsagePct,
   compareMonthTotals,
   computeAccountBalancesCents,
   monthComparisonLabel,
   monthNamePt,
+  monthResultComposition,
   monthResultVariation,
   pendingAccountTotalsCents,
   previousMonthKey,
@@ -185,5 +187,105 @@ describe('evolução mensal de 6 meses (histórico realizado)', () => {
     expect(dez.netCents).toBe(500000);
     expect(points[4]!.expenseCents).toBe(50000);
     expect(points[4]!.netCents).toBe(-50000);
+  });
+});
+
+
+describe('insights acionáveis do dashboard', () => {
+  const tx = (partial: Partial<Transaction>): Transaction =>
+    ({
+      id: Math.random().toString(36).slice(2),
+      title: 'x',
+      amountCents: 0,
+      type: 'expense',
+      category: 'Alimentação',
+      accountId: 'a1',
+      date: '2026-12-10',
+      status: 'paid',
+      ...partial,
+    }) as Transaction;
+  const base = {
+    budgets: [],
+    selectedMonth: '2026-12',
+    today: '2026-12-17',
+    totalBalanceCents: 0,
+  };
+
+  test('categoria variou vs mês anterior no mesmo período, com % de base sã', () => {
+    const insights = buildDashboardInsights({
+      ...base,
+      totalBalanceCents: 500_000,
+      transactions: [
+        tx({ amountCents: 132_000, date: '2026-12-10' }),
+        tx({ amountCents: 100_000, date: '2026-11-10' }),
+        // Depois do dia 17 em novembro não entra: mesmo período.
+        tx({ amountCents: 90_000, date: '2026-11-25' }),
+        tx({ type: 'income', category: 'Salário', amountCents: 500_000, date: '2026-12-05' }),
+      ],
+    });
+    const category = insights.find((i) => i.id === 'category-variation');
+    expect(category?.text).toContain('Alimentação');
+    expect(category?.text).toContain('a mais que em novembro até o dia 17');
+    expect(category?.text).toContain('+32%');
+  });
+
+  test('base insana não vira percentual: mês anterior pequeno fica fora', () => {
+    const insights = buildDashboardInsights({
+      ...base,
+      totalBalanceCents: 500_000,
+      transactions: [
+        tx({ amountCents: 50_000, date: '2026-12-10' }),
+        tx({ amountCents: 2_000, date: '2026-11-10' }),
+        tx({ type: 'income', category: 'Salário', amountCents: 500_000, date: '2026-12-05' }),
+      ],
+    });
+    expect(insights.some((i) => i.id === 'category-variation')).toBe(false);
+  });
+
+  test('pendências sem cobertura viram alerta com o que falta', () => {
+    const insights = buildDashboardInsights({
+      ...base,
+      totalBalanceCents: 100_000,
+      transactions: [
+        tx({ amountCents: 180_000, date: '2026-12-20', status: 'pending', category: 'Moradia' }),
+        tx({ type: 'income', category: 'Salário', amountCents: 30_000, date: '2026-12-22', status: 'pending' }),
+        // Cartão pendente é fatura, não pendência de conta.
+        tx({ amountCents: 999_000, date: '2026-12-20', status: 'pending', cardId: 'c1' }),
+      ],
+    });
+    const shortfall = insights.find((i) => i.id === 'pending-shortfall');
+    expect(shortfall?.tone).toBe('danger');
+    expect(shortfall?.text.replace(/\u00a0/g, ' ')).toContain('Faltam R$ 500,00');
+  });
+
+  test('sobra diária dos orçamentos e mês futuro sem chute', () => {
+    const insights = buildDashboardInsights({
+      ...base,
+      budgets: [{ id: 'b1', category: 'Alimentação', limitCents: 150_000 }],
+      transactions: [tx({ amountCents: 60_000, date: '2026-12-10' })],
+    });
+    const daily = insights.find((i) => i.id === 'daily-allowance');
+    // Restam 900 em 15 dias (17..31) = 60/dia.
+    expect(daily?.text.replace(/\u00a0/g, ' ')).toContain('R$ 900,00');
+    expect(daily?.text.replace(/\u00a0/g, ' ')).toContain('R$ 60,00/dia');
+
+    expect(
+      buildDashboardInsights({
+        ...base,
+        selectedMonth: '2027-01',
+        transactions: [tx({ amountCents: 60_000, date: '2027-01-10' })],
+      })
+    ).toEqual([]);
+  });
+
+  test('composição do resultado: cartão e pendentes separados', () => {
+    expect(
+      monthResultComposition([
+        tx({ amountCents: 10_000, cardId: 'c1', status: 'pending' }),
+        tx({ amountCents: 5_000, status: 'pending' }),
+        tx({ amountCents: 7_000 }),
+        tx({ type: 'income', amountCents: 99_000, status: 'pending' }),
+      ])
+    ).toEqual({ cardExpenseCents: 10_000, pendingExpenseCents: 15_000 });
   });
 });

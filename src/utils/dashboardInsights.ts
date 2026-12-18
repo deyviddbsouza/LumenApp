@@ -1,5 +1,5 @@
-import type { Account, Transaction } from '../types/lumen';
-import { shiftMonthKey } from './formatters';
+import type { Account, Budget, Transaction } from '../types/lumen';
+import { formatBRL, shiftMonthKey } from './formatters';
 
 const MONTH_NAMES_PT = [
   'janeiro',
@@ -210,4 +210,201 @@ export function computeAccountBalancesCents(
     }
   }
   return balances;
+}
+
+/* ------------------------------------------------------------------ */
+/* Insights acionáveis do dashboard                                    */
+/* ------------------------------------------------------------------ */
+
+export interface DashboardInsight {
+  id: 'pending-shortfall' | 'category-variation' | 'daily-allowance' | 'month-gap';
+  tone: 'danger' | 'warning' | 'neutral';
+  text: string;
+}
+
+export interface DashboardInsightsInput {
+  transactions: Transaction[];
+  budgets: Budget[];
+  /** Mês exibido no dashboard, "YYYY-MM". */
+  selectedMonth: string;
+  /** Dia de hoje no fuso local, "YYYY-MM-DD". */
+  today: string;
+  /** Saldo atual em contas (estoque), para a cobertura de pendências. */
+  totalBalanceCents: number;
+}
+
+function lastDayOfMonth(monthKey: string): number {
+  const [year = 0, month = 1] = monthKey.split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/**
+ * Frases prontas e verdadeiras a partir dos dados reais — no máximo
+ * 3, sem repetir os números que o hero já mostra:
+ *
+ * 1. Cobertura: pendências em conta até o fim do mês (vencidas
+ *    incluídas) contra saldo + recebimentos pendentes no mesmo
+ *    prazo. Só aparece quando falta dinheiro — é o acionável.
+ * 2. Categoria que mais variou vs mês anterior, comparando o MESMO
+ *    período (até o dia de hoje nos dois meses quando o mês exibido
+ *    é o corrente; mês passado compara inteiro). Base sã: mês
+ *    anterior ≥ R$ 100, variação ≥ R$ 50 e ≥ 15% — sem isso, nada
+ *    de percentual inventado sobre base minúscula.
+ * 3. Sobra diária: o que resta dos orçamentos dividido pelos dias
+ *    que faltam; sem orçamentos, o resultado conhecido do mês
+ *    (receitas − despesas, pendentes incluídos) por dia restante —
+ *    ou quanto falta para fechar o mês no zero.
+ *
+ * Mês futuro não tem insight (seria chute). Mês passado só tem a
+ * variação de categoria (cobertura/sobra diária são de agora).
+ * Lista vazia = nada fora do ritmo; quem exibe decide o estado vazio.
+ */
+export function buildDashboardInsights(
+  input: DashboardInsightsInput
+): DashboardInsight[] {
+  const { transactions, budgets, selectedMonth, today, totalBalanceCents } =
+    input;
+  const currentMonth = today.slice(0, 7);
+  if (selectedMonth > currentMonth) return [];
+  const isCurrentMonth = selectedMonth === currentMonth;
+  const todayDay = Number(today.slice(8, 10)) || 1;
+  const insights: DashboardInsight[] = [];
+
+  if (isCurrentMonth) {
+    const monthEnd = `${selectedMonth}-${String(
+      lastDayOfMonth(selectedMonth)
+    ).padStart(2, '0')}`;
+    let pendingExpenseCents = 0;
+    let pendingIncomeCents = 0;
+    for (const tx of transactions) {
+      if (tx.status !== 'pending' || tx.cardId || tx.date > monthEnd) continue;
+      if (tx.type === 'expense') pendingExpenseCents += tx.amountCents;
+      else if (tx.type === 'income') pendingIncomeCents += tx.amountCents;
+    }
+    const shortfallCents =
+      pendingExpenseCents - (totalBalanceCents + pendingIncomeCents);
+    if (pendingExpenseCents > 0 && shortfallCents > 0) {
+      insights.push({
+        id: 'pending-shortfall',
+        tone: 'danger',
+        text: `Faltam ${formatBRL(shortfallCents)} para cobrir as pendências até o fim do mês (${formatBRL(pendingExpenseCents)}) com saldo e recebimentos previstos.`,
+      });
+    }
+  }
+
+  // Variação de categoria vs mês anterior, mesmo período nos dois.
+  const prevMonth = previousMonthKey(selectedMonth);
+  const cutoffDay = isCurrentMonth ? todayDay : 31;
+  const byCategory = new Map<string, { current: number; previous: number }>();
+  for (const tx of transactions) {
+    if (tx.type !== 'expense') continue;
+    const month = tx.date.slice(0, 7);
+    if (month !== selectedMonth && month !== prevMonth) continue;
+    if (Number(tx.date.slice(8, 10)) > cutoffDay) continue;
+    const entry = byCategory.get(tx.category) ?? { current: 0, previous: 0 };
+    if (month === selectedMonth) entry.current += tx.amountCents;
+    else entry.previous += tx.amountCents;
+    byCategory.set(tx.category, entry);
+  }
+  let best: {
+    category: string;
+    deltaCents: number;
+    pct: number;
+  } | null = null;
+  for (const [category, { current, previous }] of byCategory) {
+    // Base sã: sem mês anterior relevante não há percentual honesto.
+    if (previous < 10_000) continue;
+    const deltaCents = current - previous;
+    if (Math.abs(deltaCents) < 5_000) continue;
+    const pct = Math.round((deltaCents / previous) * 100);
+    if (Math.abs(pct) < 15) continue;
+    if (!best || Math.abs(deltaCents) > Math.abs(best.deltaCents)) {
+      best = { category, deltaCents, pct };
+    }
+  }
+  if (best) {
+    const period = isCurrentMonth ? ` até o dia ${todayDay}` : '';
+    const pctText =
+      Math.abs(best.pct) <= 300
+        ? ` (${best.pct > 0 ? '+' : ''}${best.pct}%)`
+        : '';
+    insights.push({
+      id: 'category-variation',
+      tone: best.deltaCents > 0 ? 'warning' : 'neutral',
+      text: `${best.category}: ${formatBRL(Math.abs(best.deltaCents))} ${
+        best.deltaCents > 0 ? 'a mais' : 'a menos'
+      } que em ${monthNamePt(prevMonth)}${period}${pctText}.`,
+    });
+  }
+
+  if (isCurrentMonth) {
+    const daysRemaining = lastDayOfMonth(selectedMonth) - todayDay + 1;
+    if (budgets.length > 0) {
+      const totalLimit = budgets.reduce((s, b) => s + b.limitCents, 0);
+      const totalSpent = transactions
+        .filter(
+          (tx) =>
+            tx.type === 'expense' &&
+            tx.date.startsWith(selectedMonth) &&
+            budgets.some((b) => b.category === tx.category)
+        )
+        .reduce((s, tx) => s + tx.amountCents, 0);
+      const remainingCents = totalLimit - totalSpent;
+      if (remainingCents > 0 && daysRemaining > 0) {
+        insights.push({
+          id: 'daily-allowance',
+          tone: 'neutral',
+          text: `Restam ${formatBRL(remainingCents)} nos orçamentos — cerca de ${formatBRL(Math.floor(remainingCents / daysRemaining))}/dia até o fim do mês sem estourar.`,
+        });
+      }
+    } else {
+      let monthNetCents = 0;
+      for (const tx of transactions) {
+        if (!tx.date.startsWith(selectedMonth)) continue;
+        if (tx.type === 'income') monthNetCents += tx.amountCents;
+        else if (tx.type === 'expense') monthNetCents -= tx.amountCents;
+      }
+      if (monthNetCents > 0 && daysRemaining > 1) {
+        insights.push({
+          id: 'daily-allowance',
+          tone: 'neutral',
+          text: `Pelo que já está lançado, sobram ${formatBRL(monthNetCents)} no mês — cerca de ${formatBRL(Math.floor(monthNetCents / daysRemaining))}/dia até o fim do mês.`,
+        });
+      } else if (monthNetCents < 0) {
+        insights.push({
+          id: 'month-gap',
+          tone: 'warning',
+          text: `Faltam ${formatBRL(-monthNetCents)} para fechar o mês no zero.`,
+        });
+      }
+    }
+  }
+
+  return insights.slice(0, 3);
+}
+
+export interface MonthResultComposition {
+  /** Despesas do mês no cartão: entram no resultado, não no saldo. */
+  cardExpenseCents: number;
+  /** Despesas do mês ainda pendentes (conta ou cartão). */
+  pendingExpenseCents: number;
+}
+
+/**
+ * Do que o resultado do mês é feito, para o rótulo sob o número:
+ * competência inclui cartão e pendentes, mas o saldo em contas só
+ * muda quando paga — sem o rótulo, o resultado parece dinheiro em
+ * conta.
+ */
+export function monthResultComposition(
+  monthTransactions: Transaction[]
+): MonthResultComposition {
+  let cardExpenseCents = 0;
+  let pendingExpenseCents = 0;
+  for (const tx of monthTransactions) {
+    if (tx.type !== 'expense') continue;
+    if (tx.cardId) cardExpenseCents += tx.amountCents;
+    if (tx.status === 'pending') pendingExpenseCents += tx.amountCents;
+  }
+  return { cardExpenseCents, pendingExpenseCents };
 }

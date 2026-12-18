@@ -31,18 +31,22 @@ import {
   type LumenState,
 } from '../../data/lumenRepository';
 import {
+  buildDashboardInsights,
   cardLimitUsagePct,
   computeAccountBalancesCents,
   monthComparisonLabel,
   monthNamePt,
+  monthResultComposition,
   monthResultVariation,
   pendingAccountTotalsCents,
   previousMonthKey,
 } from '../../utils/dashboardInsights';
+import { sortBudgetsByRisk } from '../../utils/planningInsights';
 import {
   formatBRL,
   formatDateBR,
   formatMonthLabel,
+  getTodayISO,
 } from '../../utils/formatters';
 import { QuickEntryBar } from '../QuickEntryBar';
 import { RemindersCard } from '../RemindersCard';
@@ -63,6 +67,8 @@ interface OverviewViewProps {
   onNavigate: (section: SectionId) => void;
   reminders: Reminder[];
   onReminderAction: (reminder: Reminder) => void;
+  /** Atalho do aviso de fatura: abre o pagamento daquele cartão. */
+  onPayCardInvoiceRequest?: (cardId: string) => void;
   onFilterByCategory: (category: string) => void;
   onViewTransactionsByType: (type: 'income' | 'expense') => void;
   onOpenNewTransaction: (mode?: 'expense' | 'income' | 'card' | 'transfer') => void;
@@ -81,6 +87,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
   reminders,
   onReminderAction,
+  onPayCardInvoiceRequest,
   onFilterByCategory,
   onViewTransactionsByType,
   onOpenNewTransaction,
@@ -147,6 +154,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     () => pendingAccountTotalsCents(state.transactions),
     [state.transactions]
   );
+
+  // Composição do resultado (cartão/pendentes) para o rótulo sob o
+  // número: competência não é dinheiro em conta.
+  const resultComposition = useMemo(
+    () => monthResultComposition(monthTransactions),
+    [monthTransactions]
+  );
+
+  const insights = useMemo(
+    () =>
+      buildDashboardInsights({
+        transactions: state.transactions,
+        budgets: state.budgets,
+        selectedMonth,
+        today: getTodayISO(),
+        totalBalanceCents,
+      }),
+    [state.transactions, state.budgets, selectedMonth, totalBalanceCents]
+  );
+  const hasMonthMovement = monthIncomeCents > 0 || monthExpenseCents > 0;
 
   const cardInvoices = useMemo(
     () =>
@@ -366,6 +393,32 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </p>
             )}
 
+            {(resultComposition.cardExpenseCents > 0 ||
+              resultComposition.pendingExpenseCents > 0) && (
+              <p className="mt-1.5 text-xs text-ink-muted">
+                {resultComposition.cardExpenseCents > 0 && (
+                  <>
+                    inclui{' '}
+                    <span className="font-numbers font-semibold text-ink whitespace-nowrap">
+                      {mask(formatBRL(resultComposition.cardExpenseCents))}
+                    </span>{' '}
+                    no cartão
+                  </>
+                )}
+                {resultComposition.cardExpenseCents > 0 &&
+                  resultComposition.pendingExpenseCents > 0 &&
+                  ' · '}
+                {resultComposition.pendingExpenseCents > 0 && (
+                  <>
+                    <span className="font-numbers font-semibold text-ink whitespace-nowrap">
+                      {mask(formatBRL(resultComposition.pendingExpenseCents))}
+                    </span>{' '}
+                    ainda pendentes
+                  </>
+                )}
+              </p>
+            )}
+
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button
                 type="button"
@@ -399,6 +452,36 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             </div>
           </div>
+
+          {!privacyHidden && hasMonthMovement && (
+            <div className="mt-5 rounded-card bg-surface-muted px-3.5 py-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                Para agir
+              </p>
+              {insights.length > 0 ? (
+                <ul className="mt-1.5 space-y-1.5">
+                  {insights.map((insight) => (
+                    <li
+                      key={insight.id}
+                      className={`text-sm break-words ${
+                        insight.tone === 'danger'
+                          ? 'font-semibold text-danger-text'
+                          : insight.tone === 'warning'
+                            ? 'text-ink'
+                            : 'text-ink-secondary'
+                      }`}
+                    >
+                      {insight.text}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1.5 text-sm text-ink-secondary">
+                  Nada fora do ritmo neste mês.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="mt-6 flex flex-wrap gap-2">
             <Button
@@ -507,7 +590,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
             ) : (
               <div className="space-y-4">
-                {state.budgets.slice(0, 4).map((budget) => {
+                {sortBudgetsByRisk(
+                  state.budgets.map((budget) => {
+                    const spentCents = budgetSpent.get(budget.id) ?? 0;
+                    return {
+                      budget,
+                      spentCents,
+                      pct:
+                        budget.limitCents > 0
+                          ? Math.round((spentCents / budget.limitCents) * 100)
+                          : 0,
+                      isOver: spentCents > budget.limitCents,
+                    };
+                  })
+                )
+                  .slice(0, 4)
+                  .map(({ budget }) => {
                   const spent = budgetSpent.get(budget.id) ?? 0;
                   const ratio =
                     budget.limitCents > 0
@@ -619,6 +717,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           reminders={reminders}
           privacyHidden={privacyHidden}
           onAction={onReminderAction}
+          onPayCardInvoice={onPayCardInvoiceRequest}
           className="order-4 md:col-span-2"
         />
         {/* Despesas por categoria */}

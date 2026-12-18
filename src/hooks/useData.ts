@@ -4,7 +4,11 @@ import {
   getAccountBalanceCents,
   type LumenState,
 } from '../data/lumenRepository';
-import { lumenApi, type SaveTransactionInput } from '../data/apiClient';
+import {
+  clearDataETag,
+  lumenApi,
+  type SaveTransactionInput,
+} from '../data/apiClient';
 import {
   expandInstallments,
   installmentScopeTargets,
@@ -101,6 +105,13 @@ export function useData({
       for (let attempt = 0; attempt < 3; attempt++) {
         const versionAtStart = mutationVersionRef.current;
         const data = await lumenApi.loadData();
+        if (data === null) {
+          // 304: nada mudou no servidor — estado atual continua,
+          // sem substituir (nem re-renderizar) à toa.
+          setSyncError(false);
+          setHasLoadedData(true);
+          return;
+        }
         if (mutationVersionRef.current === versionAtStart) {
           setState(data);
           setSyncError(false);
@@ -142,6 +153,7 @@ export function useData({
 
   /** Invalida refresh em andamento e zera os dados (logout/expiração). */
   const resetData = useCallback(() => {
+    clearDataETag();
     mutationVersionRef.current += 1;
     setState(createEmptyState());
     setSyncError(false);
