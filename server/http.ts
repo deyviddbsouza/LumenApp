@@ -523,6 +523,39 @@ export function getTodayISO(): string {
   ).padStart(2, '0')}`;
 }
 
+/**
+ * "Hoje" do cliente, limitado a ±1 dia do hoje do servidor.
+ *
+ * As telas calculam a fatura com o dia civil do aparelho; o servidor
+ * (UTC na Vercel) pode estar um dia à frente na virada da noite e
+ * cobrar um conjunto diferente do exibido (ex.: parcela datada de
+ * amanhã no aparelho já "ocorrida" para o servidor). Aceitar o dia
+ * do cliente dentro de ±1 dia alinha exibido == cobrado sem abrir
+ * brecha para datar o pagamento longe do presente: fora da janela
+ * ou formato inválido, vale o hoje do servidor.
+ */
+export function resolveClientTodayISO(
+  clientToday: unknown,
+  serverToday: string = getTodayISO()
+): string {
+  if (typeof clientToday !== 'string') return serverToday;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clientToday);
+  if (!match) return serverToday;
+  const [sy = 0, sm = 1, sd = 1] = serverToday.split('-').map(Number);
+  const clientMs = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  // Data inexistente (2026-02-30) rola no Date.UTC: confere a volta.
+  const roundTrip = new Date(clientMs);
+  if (
+    roundTrip.getUTCFullYear() !== Number(match[1]) ||
+    roundTrip.getUTCMonth() + 1 !== Number(match[2]) ||
+    roundTrip.getUTCDate() !== Number(match[3])
+  ) {
+    return serverToday;
+  }
+  const diffDays = Math.round((clientMs - Date.UTC(sy, sm - 1, sd)) / 86_400_000);
+  return Math.abs(diffDays) <= 1 ? clientToday : serverToday;
+}
+
 let dbInitPromise: Promise<void> | null = null;
 
 export async function ensureDbInitialized(): Promise<void> {

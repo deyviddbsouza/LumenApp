@@ -29,6 +29,7 @@ import type {
   UserPreferences,
   UserPreferencesPatch,
 } from '../utils/preferences';
+import { getTodayISO } from '../utils/formatters';
 import {
   notifyNetworkReachable,
   notifyNetworkUnreachable,
@@ -392,7 +393,9 @@ export const lumenApi = {
   async payCardInvoice(cardId: string, accountId: string): Promise<void> {
     await apiRequest(`/api/cards/${encodeURIComponent(cardId)}/pay`, {
       method: 'POST',
-      body: JSON.stringify({ accountId }),
+      // Dia civil do aparelho: o servidor cobra o mesmo conjunto
+      // que a tela exibiu (limitado a ±1 dia lá).
+      body: JSON.stringify({ accountId, today: getTodayISO() }),
     });
   },
 

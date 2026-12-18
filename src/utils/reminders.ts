@@ -4,10 +4,7 @@ import type {
   SectionId,
   Transaction,
 } from '../types/lumen';
-import {
-  getCardInvoiceSummary,
-  hasValidCardCycleDays,
-} from './cardInvoiceCycle.ts';
+import { getCardInvoiceSummary } from './cardInvoiceCycle.ts';
 
 /**
  * Lembretes (central de avisos) — lógica pura, calculada dos dados
@@ -82,32 +79,14 @@ export function dueDateInMonth(year: number, month: number, dueDay: number): str
 }
 
 /**
- * Valor da fatura de um cartão com corte numa data: despesas pendentes
- * menos créditos pendentes lançados até o corte. Espelha a regra da
- * fatura aberta (getCardOpenInvoiceCents) com corte explícito, para uma
- * compra feita DEPOIS do vencimento não parecer fatura vencida.
+ * Aviso de fatura vencendo. O VALOR é sempre o `openCents` de
+ * getCardInvoiceSummary com o mesmo `today` das telas e do pagamento
+ * — fonte única, sem corte próprio (antes o fallback somava até o
+ * fim do mês e o aviso mostrava R$ 1.300 onde o card mostrava
+ * R$ 800, e ainda contava lançamento excluído). Só a DATA do aviso
+ * muda no fallback sem dias de ciclo válidos: usa o dueDay (se
+ * válido) para saber quando avisar, nunca para somar outro valor.
  */
-export function cardInvoiceCentsUntil(
-  cardId: string,
-  transactions: Transaction[],
-  cutoffDate: string
-): number {
-  const total = transactions
-    .filter(
-      (tx) =>
-        tx.cardId === cardId &&
-        tx.status === 'pending' &&
-        tx.date <= cutoffDate &&
-        (tx.type === 'expense' || tx.type === 'income')
-    )
-    .reduce(
-      (sum, tx) =>
-        sum + (tx.type === 'expense' ? tx.amountCents : -tx.amountCents),
-      0
-    );
-  return Math.max(0, total);
-}
-
 function cardDueReminders(input: ReminderInput): Reminder[] {
   const { cards, transactions, today } = input;
   const [year, month] = today.split('-').map(Number);
@@ -118,12 +97,12 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
 
   for (const card of cards) {
     const cardLabel = `${card.issuer} ${card.name}`.trim();
+    const summary = getCardInvoiceSummary(card, transactions, today);
+    if (summary.openCents <= 0) continue;
 
-    if (hasValidCardCycleDays(card)) {
+    if (summary.cycle) {
       // Vencimento do ciclo da fatura atual: compra depois do
       // fechamento é da próxima fatura e não infla nem antecipa o aviso.
-      const summary = getCardInvoiceSummary(card, transactions, today);
-      if (!summary.cycle || summary.openCents <= 0) continue;
       const daysUntilDue = diffDaysISO(today, summary.cycle.dueDate);
       if (daysUntilDue > 3) continue;
       reminders.push({
@@ -139,55 +118,37 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
       continue;
     }
 
-    // Fallback sem fechamento/vencimento válidos: regra antiga por dueDay.
+    // Fallback sem fechamento/vencimento válidos (cartão legado):
+    // sem dueDay válido não há quando avisar; com dueDay, avisa na
+    // janela de 3 dias ou vencida — sempre com o openCents exibido.
+    if (!Number.isInteger(card.dueDay) || card.dueDay < 1 || card.dueDay > 31) {
+      continue;
+    }
     const dueThisMonth = dueDateInMonth(year, month, card.dueDay);
     const daysThisMonth = diffDaysISO(today, dueThisMonth);
-
-    if (daysThisMonth < 0) {
-      const overdueCents = cardInvoiceCentsUntil(
-        card.id,
-        transactions,
-        dueThisMonth
-      );
-      if (overdueCents > 0) {
-        reminders.push({
-          id: `card-due:${card.id}`,
-          kind: 'card-due',
-          severity: 'danger',
-          target: 'accounts',
-          amountCents: overdueCents,
-          cardLabel,
-          daysUntilDue: daysThisMonth,
-          dueDate: dueThisMonth,
-        });
-        continue;
-      }
-    }
-
-    const nextDue =
-      daysThisMonth >= 0
-        ? dueThisMonth
-        : dueDateInMonth(
-            month === 12 ? year + 1 : year,
-            month === 12 ? 1 : month + 1,
-            card.dueDay
-          );
-    const daysUntilDue = diffDaysISO(today, nextDue);
+    // Perto da virada, o vencimento relevante já é o do mês seguinte;
+    // fora isso, vencida avisa sem limite de idade e a vencer só na
+    // janela de 3 dias. O valor é o openCents nos dois casos.
+    const nextDue = dueDateInMonth(
+      month === 12 ? year + 1 : year,
+      month === 12 ? 1 : month + 1,
+      card.dueDay
+    );
+    const dueDate =
+      daysThisMonth < 0 && diffDaysISO(today, nextDue) <= 3
+        ? nextDue
+        : dueThisMonth;
+    const daysUntilDue = diffDaysISO(today, dueDate);
     if (daysUntilDue > 3) continue;
-
-    const endOfMonth = dueDateInMonth(year, month, 31);
-    const invoiceCents = cardInvoiceCentsUntil(card.id, transactions, endOfMonth);
-    if (invoiceCents <= 0) continue;
-
     reminders.push({
       id: `card-due:${card.id}`,
       kind: 'card-due',
-      severity: daysUntilDue === 0 ? 'danger' : 'warning',
+      severity: daysUntilDue <= 0 ? 'danger' : 'warning',
       target: 'accounts',
-      amountCents: invoiceCents,
+      amountCents: summary.openCents,
       cardLabel,
       daysUntilDue,
-      dueDate: nextDue,
+      dueDate,
     });
   }
   return reminders;

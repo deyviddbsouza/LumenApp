@@ -10,6 +10,7 @@ import type {
 } from '../types/lumen';
 import { addDaysISO, formatDateBR, getTodayISO } from '../utils/formatters';
 import { getCardInvoiceSummary } from '../utils/cardInvoiceCycle';
+import { dueDateInMonth } from '../utils/reminders';
 
 export { getCardInvoiceSummary } from '../utils/cardInvoiceCycle';
 export type {
@@ -145,6 +146,26 @@ export function buildCashflowProjection(
     }
   }
 
+  // Fatura atual de cada cartão pela fonte única de ciclo, com o
+  // mesmo `today` da projeção: desconta o openCents exibido no
+  // vencimento do ciclo (antes: qualquer dia igual ao dueDay, com
+  // clamp inexistente e até desconto em dobro no horizonte).
+  // Vencida ou sem ciclo: sai no dia seguinte (imediato), uma vez só.
+  const cardInvoices = state.cards.flatMap((card) => {
+    const summary = getCardInvoiceSummary(card, state.transactions, today);
+    if (summary.openCents <= 0) return [];
+    let dueDate = summary.cycle?.dueDate;
+    if (!dueDate && Number.isInteger(card.dueDay) && card.dueDay >= 1 && card.dueDay <= 31) {
+      const [y = 0, m = 1] = today.split('-').map(Number);
+      dueDate = dueDateInMonth(y, m, card.dueDay);
+      if (dueDate < today) {
+        dueDate = dueDateInMonth(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, card.dueDay);
+      }
+    }
+    if (!dueDate || dueDate <= today) dueDate = addDaysISO(today, 1);
+    return [{ card, openCents: summary.openCents, dueDate }];
+  });
+
   let runningBalance = totalAccountsCents;
   const points: CashflowPoint[] = [];
 
@@ -187,13 +208,12 @@ export function buildCashflowProjection(
         }
       }
 
-      for (const card of state.cards) {
-        if (card.dueDay === dayOfMonth && dayOffset <= 31) {
-          const invoice = getCardOpenInvoiceCents(card, state.transactions);
-          if (invoice > 0) {
-            runningBalance -= invoice;
-            dayEvents.push(`Venc. ${card.issuer} ${card.name}`);
-          }
+      for (const cardInvoice of cardInvoices) {
+        if (cardInvoice.dueDate === isoDate) {
+          runningBalance -= cardInvoice.openCents;
+          dayEvents.push(
+            `Venc. ${cardInvoice.card.issuer} ${cardInvoice.card.name}`
+          );
         }
       }
     }

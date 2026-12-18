@@ -5,7 +5,7 @@ import { lumenDb } from '../db.ts';
 import type { CreditCard } from '../../src/types/lumen.ts';
 import {
   asyncHandler,
-  getTodayISO,
+  resolveClientTodayISO,
   isNonEmptyString,
   isPositiveCents,
   isValidCents,
@@ -86,7 +86,7 @@ app.post(
   '/api/cards/:id/pay',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
-    const { accountId } = req.body ?? {};
+    const { accountId, today } = req.body ?? {};
     if (!isNonEmptyString(accountId)) {
       res.status(400).json({ error: 'Informe a conta pagadora.' });
       return;
@@ -95,7 +95,9 @@ app.post(
       req.userId!,
       req.params.id,
       accountId,
-      getTodayISO()
+      // Mesmo "hoje" civil que a tela usou para exibir a fatura
+      // (limitado a ±1 dia do servidor): exibido == cobrado.
+      resolveClientTodayISO(today)
     );
     res.json({ ok: true, paymentTx });
   })

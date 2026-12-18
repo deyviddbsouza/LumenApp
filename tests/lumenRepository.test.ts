@@ -196,10 +196,13 @@ describe('buildCashflowProjection', () => {
   test('começa no saldo atual e desconta pendências, assinatura e fatura', () => {
     const tomorrow = addDaysISO(getTodayISO(), 1);
     const tomorrowDay = Number(tomorrow.split('-')[2]);
+    const todayDay = Number(getTodayISO().split('-')[2]);
     const state: LumenState = {
       ...createEmptyState(),
       accounts: [account],
-      cards: [{ ...card, dueDay: tomorrowDay }],
+      // Ciclo coerente: compra de hoje fecha hoje e vence amanhã
+      // (inclusive na virada de mês: fecha 31, vence 1º do seguinte).
+      cards: [{ ...card, closingDay: todayDay, dueDay: tomorrowDay }],
       transactions: [
         tx({
           title: 'Internet',
