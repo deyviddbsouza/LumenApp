@@ -7,7 +7,7 @@ import type {
 import {
   getCardInvoiceSummary,
   hasValidCardCycleDays,
-} from './cardInvoiceCycle';
+} from './cardInvoiceCycle.ts';
 
 /**
  * Lembretes (central de avisos) — lógica pura, calculada dos dados

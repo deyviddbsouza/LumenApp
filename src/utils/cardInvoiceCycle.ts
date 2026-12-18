@@ -1,4 +1,4 @@
-import type { CreditCard, Transaction } from '../types/lumen';
+import type { CreditCard, Transaction } from '../types/lumen.ts';
 
 /**
  * Ciclo de fatura do cartão (fechamento → vencimento).
