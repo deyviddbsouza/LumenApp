@@ -8,6 +8,11 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterEach } from 'bun:test';
 import { HAS_ENTERED_KEY } from '../../src/utils/returningUser';
+import {
+  INSTALL_INVITE_DISMISSED_KEY,
+  INSTALL_INVITE_INSTALLED_KEY,
+} from '../../src/utils/installInvite';
+import { resetPWAInstallStateForTests } from '../../src/hooks/usePWAInstall';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
 
@@ -43,4 +48,9 @@ afterEach(() => {
   // limpar, um teste que entra mudaria o passo inicial (carrossel
   // -> login direto) dos testes seguintes que renderizam AuthScreen.
   window.localStorage.removeItem(HAS_ENTERED_KEY);
+  // Convite de instalação: recusa/instalado e o prompt nativo
+  // capturado (estado global do hook) não vazam entre testes.
+  window.localStorage.removeItem(INSTALL_INVITE_DISMISSED_KEY);
+  window.localStorage.removeItem(INSTALL_INVITE_INSTALLED_KEY);
+  resetPWAInstallStateForTests();
 });

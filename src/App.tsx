@@ -24,6 +24,7 @@ import {
   shiftMonthKey,
 } from './utils/formatters';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { InstallInvite } from './components/InstallInvite';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { SyncErrorBanner } from './components/SyncErrorBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -850,6 +851,27 @@ export default function App() {
       />
 
       {toastElement}
+
+      {/* Convite forte de instalação (celular/tablet, primeira
+          visita): só aqui dentro — depois de entrar, na Principal,
+          sem modal aberto. Nunca no carrossel/login, recuperação
+          ou confirmação de e-mail, que retornam antes deste ponto. */}
+      <InstallInvite
+        enabled={
+          activeSection === 'overview' &&
+          !loadingData &&
+          !mobileMenuOpen &&
+          !profileImportOpen &&
+          !confirmRequest &&
+          !pendingProfileLeave &&
+          !txModalOpen &&
+          !accountModalOpen &&
+          !cardModalOpen &&
+          !budgetModalOpen &&
+          !goalModalOpen &&
+          !subModalOpen
+        }
+      />
 
       <OfflineIndicator />
     </div>

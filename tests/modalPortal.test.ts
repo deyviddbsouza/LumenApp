@@ -21,6 +21,7 @@ const MODAL_FILES = [
   'src/components/modals/PlanningModals.tsx',
   'src/components/views/AccountsAndCardsView.tsx',
   'src/components/PWAInstallButton.tsx',
+  'src/components/InstallInvite.tsx',
   'src/components/ErrorBoundary.tsx',
 ];
 
