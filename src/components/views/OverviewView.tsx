@@ -185,17 +185,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   });
 
   return (
-    // Mobile: coluna única na ordem de sempre (wrappers em
+    // Ordem de leitura pedida: 1 saldo e resumo, 2 ações rápidas
+    // (lançamento rápido; Novo lançamento/Transferir já estão no
+    // hero), 3 alertas (avisos), 4 planejamento, 5 despesas por
+    // categoria, 6 evolução (com o balanço como detalhe logo depois,
+    // sem repetir o resultado que já está no hero), 7 contas e
+    // cartões. O banner de primeiros passos (order-2, só sem nenhum
+    // registro) fica entre o saldo e as ações: para quem já usa, a
+    // sequência é exatamente 1→7.
+    // Mobile: coluna única nessa ordem (wrappers em
     // display:contents + order-* nos cards). Tablet (md): grade de
-    // 2 colunas na mesma ordem (saldo/avisos/lançamento rápido em
-    // largura cheia; planejamento+categorias, balanço+evolução e
-    // contas+cartões em pares) — sem card esticado de ponta a ponta.
-    // A partir de lg: duas
-    // colunas rebalanceadas para terminarem parecidas (a lateral era
-    // bem mais longa e sobrava um vazio sob a principal): principal
-    // com saldo, lançamento rápido, planejamento e evolução (gráfico
-    // largo); lateral com avisos, categorias, balanço, contas e
-    // cartões. Sem mudar cor/raio/fonte.
+    // 2 colunas lida por linha na mesma ordem (saldo, ações rápidas
+    // e alertas em largura cheia; planejamento+categorias,
+    // evolução+balanço e contas+cartões em pares).
+    // A partir de lg: duas colunas rebalanceadas — principal com
+    // saldo, ações rápidas, planejamento e evolução (gráfico largo);
+    // lateral com alertas no topo (visíveis sem rolar), categorias,
+    // balanço, contas e cartões. Sem mudar cor/raio/fonte.
     <div className="flex flex-col gap-4 sm:gap-6 md:grid md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
       <div className="contents lg:flex lg:flex-col lg:gap-6 lg:min-w-0 lumen-stagger">
         {/* Balance hero, Mobills-inspired: month, big balance, income/expense */}
@@ -457,7 +463,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           cards={state.cards}
           onCommit={onQuickCommit}
           onRequireAccount={onOpenNewAccount}
-          className="order-4 md:col-span-2"
+          className="order-3 md:col-span-2"
         />
         {/* Planejamento mensal */}
         <section className="order-5">
@@ -588,7 +594,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
         </section>
         {/* Evolução histórica de 6 meses (realizado, sem projeção) */}
-        <section className="order-8 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
+        <section className="order-7 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
           <ErrorBoundary
             variant="compact"
             label="gráfico de evolução mensal"
@@ -609,7 +615,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           reminders={reminders}
           privacyHidden={privacyHidden}
           onAction={onReminderAction}
-          className="order-3 md:col-span-2"
+          className="order-4 md:col-span-2"
         />
         {/* Despesas por categoria */}
         <section className="order-6 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
@@ -628,8 +634,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             />
           </ErrorBoundary>
         </section>
-        {/* Balanço mensal */}
-        <section className="order-7">
+        {/* Balanço mensal: detalhe da evolução (item 6). Sem repetir
+            o resultado do hero; ficam barras e comparação mensal. */}
+        <section className="order-8">
           <div className="flex items-center justify-between px-1 mb-2.5">
             <h2 className="text-[15px] font-bold text-ink-secondary">
               Balanço mensal
@@ -722,18 +729,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </div>
                   );
                 })}
-                <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                  <span className="text-sm font-semibold text-ink">
-                    Resultado do mês
-                  </span>
-                  <span
-                    className={`font-numbers text-xl font-bold whitespace-nowrap shrink-0 ${
-                      monthNetCents >= 0 ? 'text-income-text' : 'text-expense-text'
-                    }`}
-                  >
-                    {mask(formatBRL(monthNetCents, true))}
-                  </span>
-                </div>
               </div>
             )}
           </div>

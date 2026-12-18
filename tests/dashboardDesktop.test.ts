@@ -1,7 +1,9 @@
 /**
  * Dashboard desktop em duas colunas (lg:) sem mudar o mobile:
- * wrappers em display:contents + order-* preservam a ordem visual
- * de sempre no celular; no lg viram coluna principal e lateral.
+ * wrappers em display:contents + order-* dão a ordem de leitura
+ * 1→7 no celular (saldo, ações rápidas, alertas, planejamento,
+ * categorias, evolução+balanço, contas e cartões); no lg viram
+ * coluna principal e lateral.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -23,25 +25,25 @@ describe('Dashboard desktop (duas colunas)', () => {
     ).toBe(2);
   });
 
-  test('ordem mobile preservada pelos order-* (1 a 10, sem repetir)', () => {
+  test('ordem mobile 1→7 pelos order-* (1 a 10, sem repetir)', () => {
     const orders = [...overview.matchAll(/[\" ]order-(10|[1-9])[\" ]/g)].map((m) =>
       Number(m[1])
     );
     expect([...orders].sort((a, b) => a - b)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
     ]);
-    // Cada card mantém seu lugar de sempre na sequência do celular:
-    // saldo, onboarding, avisos, lançamento rápido, planejamento,
-    // gráfico, balanço, evolução, contas, cartões.
+    // Sequência do celular: saldo/resumo, onboarding (só sem
+    // registros), ações rápidas, alertas, planejamento, categorias,
+    // evolução, balanço (detalhe da evolução), contas, cartões.
     const byMarker: Array<[string, number]> = [
       ['Saldo atual em contas', 1],
       ['Comece cadastrando', 2],
-      ['<RemindersCard', 3],
-      ['<QuickEntryBar', 4],
+      ['<RemindersCard', 4],
+      ['<QuickEntryBar', 3],
       ['Planejamento mensal', 5],
       ['Despesas por categoria', 6],
-      ['Balanço mensal', 7],
-      ['MonthlyEvolutionChart', 8],
+      ['Balanço mensal', 8],
+      ['MonthlyEvolutionChart', 7],
       ['>Contas</h2>', 9],
       ['Cartões de crédito', 10],
     ];
@@ -127,7 +129,9 @@ describe('Coluna lateral estreita (320–400px) sem sobreposição', () => {
   });
 
   test('balanço e evolução: valor nunca quebra nem sobrepõe o rótulo', () => {
-    expect(overview).toContain('flex flex-wrap items-center justify-between gap-x-3 gap-y-1');
+    // Linhas Receitas/Despesas do balanço (a linha de resultado saiu:
+    // ela já vive no hero).
+    expect(overview).toContain('flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5');
     expect(evolution.match(/whitespace-nowrap shrink-0/g)?.length).toBe(3);
   });
 
