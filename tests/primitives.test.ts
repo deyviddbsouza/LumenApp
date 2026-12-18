@@ -47,7 +47,7 @@ describe('primitivos de botão', () => {
 
   test('seletor de mês usa IconButton (44px), não botão de 36px', () => {
     for (const rel of [
-      'components/views/OverviewView.tsx',
+      'components/views/overview/BalanceHero.tsx',
       'components/TopBar.tsx',
       'App.tsx',
     ]) {

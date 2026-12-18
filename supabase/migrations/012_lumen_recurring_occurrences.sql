@@ -1,8 +1,8 @@
 -- Lumen: ocorrências geradas de assinaturas e recorrentes
 -- Idempotente: pode rodar mais de uma vez sem efeito colateral.
 --
--- NÃO APLICADA ainda — preparada localmente em 2026-12-17, aguardando
--- aprovação do Deyvid. ORDEM SEGURA: aplicar esta migração ANTES do
+-- Aplicada em produção em 2026-12-17 com aprovação do Deyvid.
+-- ORDEM SEGURA: aplicar esta migração ANTES do
 -- deploy do código de geração. O código tolera as colunas ausentes
 -- (leitura/escrita caem para o formato antigo e o id determinístico
 -- do lançamento gerado segura a idempotência entre sessões), mas sem

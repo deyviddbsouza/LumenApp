@@ -1,8 +1,8 @@
 -- Lumen: soft delete de contas/cartões + reconciliação + ajuste de saldo
 -- Idempotente: pode rodar mais de uma vez sem efeito colateral.
 --
--- NÃO APLICADA ainda — preparada localmente em 2026-12-17, aguardando
--- aprovação do Deyvid. ORDEM SEGURA: aplicar esta migração ANTES do
+-- Aplicada em produção em 2026-12-18 com aprovação do Deyvid.
+-- ORDEM SEGURA: aplicar esta migração ANTES do
 -- deploy do código deste lote. O código tolera as colunas ausentes
 -- (leitura/escrita caem para o formato antigo), mas sem elas excluir
 -- conta/cartão não tem Desfazer persistente e o "conferido" não

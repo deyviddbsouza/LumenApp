@@ -1,8 +1,8 @@
 -- Lumen: grupo de divisão em categorias em lumen_transactions
 -- Idempotente: pode rodar mais de uma vez sem efeito colateral.
 --
--- NÃO APLICADA ainda — preparada localmente em 2026-12-17, aguardando
--- aprovação do Deyvid. ORDEM SEGURA: aplicar esta migração ANTES do
+-- Aplicada em produção em 2026-12-17 com aprovação do Deyvid.
+-- ORDEM SEGURA: aplicar esta migração ANTES do
 -- deploy do código de split. O código tolera a coluna ausente
 -- (leitura/escrita caem para o formato antigo), mas sem a coluna o
 -- vínculo entre as partes não persiste e editar/excluir o grupo

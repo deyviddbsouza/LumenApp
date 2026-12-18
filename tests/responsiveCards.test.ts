@@ -11,7 +11,13 @@ import { readFileSync } from 'node:fs';
 const read = (rel: string) =>
   readFileSync(new URL(rel, import.meta.url), 'utf8');
 const app = read('../src/App.tsx');
-const overview = read('../src/components/views/OverviewView.tsx');
+const overview = [
+  '../src/components/views/OverviewView.tsx',
+  '../src/components/views/overview/BalanceHero.tsx',
+  '../src/components/views/overview/OverviewSections.tsx',
+]
+  .map(read)
+  .join('\n');
 const accounts = read('../src/components/views/AccountsAndCardsView.tsx');
 const budgets = read('../src/components/views/BudgetsAndGoalsView.tsx');
 const profile = read('../src/components/views/ProfileView.tsx');

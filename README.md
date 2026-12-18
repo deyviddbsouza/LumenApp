@@ -1,8 +1,12 @@
 # Lumen
 
-Gerenciamento de despesas em um só lugar: contas, cartões, transações,
-planejamento mensal, metas, assinaturas e importação de extrato
-(OFX/CSV/PDF) com conferência de saldo antes de importar.
+Gerenciamento de despesas em um só lugar: contas, cartões com ciclo
+de fatura fechamento → vencimento, transações (parcelas futuras,
+divisão em categorias, ações em lote), planejamento mensal com
+orçamento por vigência, metas com aportes que movimentam dinheiro,
+assinaturas/recorrentes que geram os lançamentos pendentes e
+importação de extrato (OFX/CSV/PDF) com conferência de saldo antes
+de importar e marcação de conferido com o extrato.
 
 Produção: https://lumen-app-pied.vercel.app
 
@@ -20,9 +24,14 @@ Produção: https://lumen-app-pied.vercel.app
 
 ## Arquitetura
 
-- `src/` — app React: telas em `components/views`, modais, hooks
-  (`useAuth`, `useData`, `useModals`) e utilitários puros em `utils/`
-  (parsers de extrato, cálculos, lembretes).
+- `src/` — app React: telas em `components/views` (a Principal é
+  `OverviewView` + seções em `views/overview/`), modais, hooks
+  (`useAuth`, `useData` com handlers de transações em
+  `useTransactionHandlers` e padrões otimistas em `optimistic.ts`,
+  `useModals`) e utilitários puros em `utils/` (parsers de extrato e
+  de lançamento rápido, ciclo de fatura, parcelas, lembretes;
+  `formatters.ts` é fachada de `moneyFormat`/`dateFormat`/
+  `textFormat`/`categoryCatalog`/`quickEntryParser`).
 - `server.ts` — bootstrap fino do Express (middleware, registro de
   rotas, arquivos estáticos em dev).
 - `server/routes/` — rotas por domínio: `auth`, `accounts`, `cards`,
@@ -105,8 +114,9 @@ em vez de derivar um fraco.
 Tabelas principais (prefixo `lumen_`): `lumen_users`,
 `lumen_accounts`, `lumen_credit_cards`, `lumen_transactions`,
 `lumen_budgets`, `lumen_goals`, `lumen_subscriptions`,
-`lumen_categories`, além de `lumen_rate_limits` e
-`lumen_supabase_sessions` (infraestrutura, sem acesso direto).
+`lumen_categories`, `lumen_goal_contributions` (histórico de
+aportes), além de `lumen_rate_limits` e `lumen_supabase_sessions`
+(infraestrutura, sem acesso direto).
 
 Migrações em `supabase/migrations/`, idempotentes, aplicadas **em
 ordem** e antes do deploy do código que depende delas:
@@ -127,6 +137,27 @@ ordem** e antes do deploy do código que depende delas:
 8. `008_lumen_users_preferences.sql` — `preferences` (jsonb) em
    `lumen_users`: tema e lembretes guardados na conta, com o
    localStorage só como cache anti-flash/offline.
+9. `009_lumen_rls_hardening.sql` — declara nas migrações o estado
+   endurecido de RLS/privilégios já vigente (SELECT do dono, escrita
+   direta revogada); banco novo nasce endurecido.
+10. `010_lumen_users_terms_acceptance.sql` — `terms_accepted_at` +
+    `terms_version` em `lumen_users` (prova do aceite no cadastro).
+11. `011_lumen_transactions_installment_group.sql` —
+    `installment_group_id`: compra parcelada cria uma linha por
+    parcela (da atual em diante), ligadas pelo grupo.
+12. `012_lumen_recurring_occurrences.sql` — vínculo
+    fonte+ocorrência das assinaturas/recorrentes gerados (índice
+    único de idempotência) e `billing_day` âncora da cobrança.
+13. `013_lumen_transactions_split_group.sql` — `split_group_id`:
+    lançamento dividido em categorias (uma linha por parte).
+14. `014_lumen_planning_budgets_goals.sql` — orçamento por
+    vigência (`month`, rollover, teto geral, UNIQUE
+    usuário+categoria+mês com backup de duplicados), meta
+    vinculada a conta e tabela `lumen_goal_contributions`.
+15. `015_lumen_soft_delete_accounts_cards_reconciled.sql` —
+    `deleted_at` em contas/cartões (excluir com Desfazer),
+    `reconciled_at` (conferido com o extrato) e
+    `is_balance_adjustment` (ajuste de saldo como lançamento).
 
 RLS ligado em tudo: `authenticated` só lê os próprios registros
 (SELECT), `anon` não acessa nada e **toda escrita passa pelo
@@ -142,9 +173,15 @@ bun test       # lógica + interface
 
 A suíte (`tests/`, com Testing Library + happy-dom em `tests/ui/`)
 cobre parsers de extrato e conferência de saldo, cálculos
-financeiros, contraste WCAG, truncamento em telas estreitas, modais,
-soft delete/Desfazer, rate limit, sessões, segurança cross-site e
-fluxos de interface. Dois escopos merecem leitura cuidadosa:
+financeiros, ciclo de fatura (`cardInvoiceCycle.test.ts`), parcelas
+futuras (`installments.test.ts`), fonte única do valor da fatura
+entre telas/aviso/cobrança (`invoiceSingleSource.test.ts`),
+assinaturas/recorrentes gerados, planejamento por vigência,
+contraste WCAG, truncamento em telas estreitas, modais, soft
+delete/Desfazer, rate limit, sessões, segurança cross-site e fluxos
+de interface. A sincronização de 10s usa ETag (304 sem corpo quando
+nada mudou; geração vencida de assinatura/recorrente força carga
+completa). Dois escopos merecem leitura cuidadosa:
 `tests/priority/rls.test.ts` é **estático** (lê os `.sql` e o
 bootstrap, não consulta o banco) e
 `tests/priority/concurrency.test.ts` roda **em memória/local** (não

@@ -74,6 +74,8 @@ describe('tokens de design', () => {
     // usam success/danger (mesmos valores, papel separado).
     const financial = new Set([
       'components/views/OverviewView.tsx',
+      'components/views/overview/BalanceHero.tsx',
+      'components/views/overview/OverviewSections.tsx',
       'components/views/TransactionsView.tsx',
       'components/views/AccountsAndCardsView.tsx',
       'components/views/BudgetsAndGoalsView.tsx',

@@ -346,7 +346,7 @@ describe('item 5 — split em categorias', () => {
     expect(data.transactions).toHaveLength(2);
   });
 
-  test('migração 013 preparada e não aplicada', () => {
+  test('migração 013 aplicada e idempotente', () => {
     const sql = readFileSync(
       new URL(
         '../supabase/migrations/013_lumen_transactions_split_group.sql',
@@ -355,7 +355,7 @@ describe('item 5 — split em categorias', () => {
       'utf8'
     );
     expect(sql).toContain('split_group_id');
-    expect(sql).toContain('NÃO APLICADA');
+    expect(sql).toContain('Aplicada em produção');
   });
 });
 

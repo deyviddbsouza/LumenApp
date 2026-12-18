@@ -2,8 +2,8 @@
 -- meta vinculada a conta e histórico de aportes.
 -- Idempotente: pode rodar mais de uma vez sem efeito colateral.
 --
--- NÃO APLICADA ainda — preparada localmente em 2026-12-17, aguardando
--- aprovação do Deyvid. ORDEM SEGURA: aplicar esta migração ANTES do
+-- Aplicada em produção em 2026-12-17 com aprovação do Deyvid.
+-- ORDEM SEGURA: aplicar esta migração ANTES do
 -- deploy do código de planejamento. O código tolera as colunas
 -- ausentes (leitura/escrita caem para o formato antigo), mas sem a
 -- migração vigência/rollover/vínculo/histórico não persistem e o

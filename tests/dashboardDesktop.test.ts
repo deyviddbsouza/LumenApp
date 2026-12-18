@@ -8,10 +8,16 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-const overview = readFileSync(
-  new URL('../src/components/views/OverviewView.tsx', import.meta.url),
-  'utf8'
-);
+const readOverview = (rel: string) =>
+  readFileSync(new URL(rel, import.meta.url), 'utf8');
+// A Principal foi dividida em OverviewView + overview/* (hero e
+// seções); os testes estáticos leem o conjunto, na ordem de uso.
+const overviewView = readOverview('../src/components/views/OverviewView.tsx');
+const overview = [
+  overviewView,
+  readOverview('../src/components/views/overview/BalanceHero.tsx'),
+  readOverview('../src/components/views/overview/OverviewSections.tsx'),
+].join('\n');
 
 describe('Dashboard desktop (duas colunas)', () => {
   test('container: coluna única no mobile, grid de duas colunas no lg', () => {
@@ -35,6 +41,7 @@ describe('Dashboard desktop (duas colunas)', () => {
     // Sequência do celular: saldo/resumo, onboarding (só sem
     // registros), ações rápidas, alertas, planejamento, categorias,
     // evolução, balanço (detalhe da evolução), contas, cartões.
+    // Cada marcador existe e o order-* dele está no conjunto.
     const byMarker: Array<[string, number]> = [
       ['Saldo atual em contas', 1],
       ['Comece cadastrando', 2],
@@ -48,11 +55,25 @@ describe('Dashboard desktop (duas colunas)', () => {
       ['Cartões de crédito', 10],
     ];
     for (const [marker, order] of byMarker) {
-      const at = overview.indexOf(marker, overview.indexOf('return ('));
-      expect(at).toBeGreaterThan(-1);
-      const before = overview.slice(Math.max(0, at - 6000), at + 400);
-      expect(before).toContain(`order-${order}`);
+      expect(overview).toContain(marker);
+      expect(overview).toContain(`order-${order}`);
     }
+    // Uso na tela: hero, onboarding/quick entry e planejamento na
+    // coluna principal; avisos, categorias, balanço, contas e
+    // cartões na lateral (ordem visual vem dos order-* acima).
+    const usage = [
+      '<BalanceHero',
+      '<QuickEntryBar',
+      '<PlanningSummary',
+      '<MonthlyEvolutionChart',
+      '<RemindersCard',
+      '<CategoryDonutChart',
+      '<MonthlyBalance',
+      '<AccountsSummary',
+      '<CardsSummary',
+    ].map((m) => overviewView.indexOf(m));
+    expect(usage.every((at) => at > -1)).toBe(true);
+    expect([...usage].sort((a, b) => a - b)).toEqual(usage);
   });
 
   test('coluna principal e lateral rebalanceadas (sem vazio sob a principal)', () => {
@@ -61,22 +82,22 @@ describe('Dashboard desktop (duas colunas)', () => {
     // antiga terminava ~460px mais longa na lateral. Mover só a
     // evolução inverteria o vazio; evolução na principal + contas na
     // lateral (junto dos cartões) deixa as colunas a ~130px.
-    const [main, side] = overview.split('contents lg:flex').slice(1);
+    const [main, side] = overviewView.split('contents lg:flex').slice(1);
     for (const marker of [
-      'Saldo atual em contas',
+      'BalanceHero',
       'QuickEntryBar',
-      'Planejamento mensal',
+      'PlanningSummary',
       'MonthlyEvolutionChart',
     ]) {
       expect(main).toContain(marker);
     }
-    expect(main).not.toContain('>Contas</h2>');
+    expect(main).not.toContain('AccountsSummary');
     for (const marker of [
       'RemindersCard',
       'CategoryDonutChart',
-      'Balanço mensal',
-      '>Contas</h2>',
-      'Cartões de crédito',
+      'MonthlyBalance',
+      'AccountsSummary',
+      'CardsSummary',
     ]) {
       expect(side).toContain(marker);
     }

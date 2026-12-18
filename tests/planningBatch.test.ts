@@ -365,7 +365,7 @@ describe('servidor local: duplicado, aporte e undo', () => {
     ).toBe(0);
   });
 
-  test('migração 014 preparada com unique, backup e ordem documentada', () => {
+  test('migração 014 aplicada com unique, backup e ordem documentada', () => {
     const sql = readFileSync(
       'supabase/migrations/014_lumen_planning_budgets_goals.sql',
       'utf8'
@@ -373,7 +373,7 @@ describe('servidor local: duplicado, aporte e undo', () => {
     expect(sql).toContain('idx_lumen_budgets_user_category_month');
     expect(sql).toContain('lumen_budgets_duplicates_backup');
     expect(sql).toContain('lumen_goal_contributions');
-    expect(sql).toContain('NÃO APLICADA');
+    expect(sql).toContain('Aplicada em produção');
     expect(sql).toContain('ANTES do');
   });
 });

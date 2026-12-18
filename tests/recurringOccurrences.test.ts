@@ -405,7 +405,7 @@ describe('ocorrências — geração no servidor (local)', () => {
     expect(data.generatedOccurrences?.count ?? 0).toBe(0);
   });
 
-  test('migração 012 preparada com chave única e billing_day', () => {
+  test('migração 012 aplicada com chave única e billing_day', () => {
     const sql = readFileSync(
       new URL(
         '../supabase/migrations/012_lumen_recurring_occurrences.sql',
@@ -416,6 +416,6 @@ describe('ocorrências — geração no servidor (local)', () => {
     expect(sql).toContain('recurrence_source_id');
     expect(sql).toContain('CREATE UNIQUE INDEX');
     expect(sql).toContain('billing_day');
-    expect(sql).toContain('NÃO APLICADA');
+    expect(sql).toContain('Aplicada em produção');
   });
 });

@@ -75,7 +75,9 @@ describe('estados de acabamento', () => {
 
   test('excluir sem cascata tem Desfazer; com cascata pede confirmação', () => {
     const data = read('src/hooks/useData.ts');
-    expect(data).toContain('deleteItemWithUndo');
+    // Helper genérico em optimistic.ts, usado pelas 3 entidades.
+    expect(data).toContain('deleteFromListWithUndo');
+    expect(read('src/hooks/optimistic.ts')).toContain('makeDeleteItemWithUndo');
     for (const message of [
       'Assinatura excluída',
       'Planejamento excluído',
