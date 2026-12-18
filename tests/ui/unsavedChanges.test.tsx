@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { ProfileView } from '../../src/components/views/ProfileView';
 import { TransactionModal } from '../../src/components/TransactionModal';
 import { AccountModal } from '../../src/components/modals/AccountModal';
+import { AccountsAndCardsView } from '../../src/components/views/AccountsAndCardsView';
 import type { AuthUser } from '../../src/data/apiClient';
 import { DEFAULT_REMINDER_PREFS } from '../../src/utils/reminders';
 import { makeState } from './fixtures';
@@ -212,5 +213,60 @@ describe('Modais de formulário: fechar com alteração digitada', () => {
 
     await user.click(screen.getByRole('button', { name: 'Descartar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Ajustar saldo: guarda de alterações não salvas', () => {
+  function renderAccounts() {
+    render(
+      <AccountsAndCardsView
+        state={makeState()}
+        privacyHidden={false}
+        onAddAccount={() => {}}
+        onEditAccount={() => {}}
+        onDeleteAccount={() => {}}
+        onAdjustAccountBalance={async () => {}}
+        onAddCard={() => {}}
+        onEditCard={() => {}}
+        onDeleteCard={() => {}}
+        onPayCardInvoice={async () => {}}
+        onAddSubscription={() => {}}
+        onEditSubscription={() => {}}
+        onToggleSubscription={() => {}}
+        onDeleteSubscription={() => {}}
+      />
+    );
+  }
+
+  test('abrir sem digitar não está sujo e Cancelar fecha direto', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderAccounts();
+
+    await user.click(screen.getByRole('button', { name: /Ajustar saldo/ }));
+    expect(screen.getByRole('dialog', { name: /Ajustar saldo/ })).toBeTruthy();
+    // O campo nasce preenchido com o saldo atual: isso não é digitação.
+    expect(screen.queryByText('Alterações não salvas')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /Ajustar saldo/ })).toBeNull();
+  });
+
+  test('digitar outro valor está sujo e Cancelar pede confirmação', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderAccounts();
+
+    await user.click(screen.getByRole('button', { name: /Ajustar saldo/ }));
+    const input = screen.getByLabelText(/Saldo real/);
+    await user.clear(input);
+    await user.type(input, '9.999,99');
+    expect(screen.getByText('Alterações não salvas')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: 'Continuar editando' })
+    );
+    expect(screen.getByRole('dialog', { name: /Ajustar saldo/ })).toBeTruthy();
   });
 });

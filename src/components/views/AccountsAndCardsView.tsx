@@ -82,6 +82,9 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   const [payingCardId, setPayingCardId] = useState<string | null>(null);
   const [adjustingAccount, setAdjustingAccount] = useState<Account | null>(null);
   const [targetBalanceInput, setTargetBalanceInput] = useState('');
+  // Valor com que o diálogo abriu (saldo atual pré-preenchido): só
+  // é "não salvo" o que difere dele — abrir sem digitar está limpo.
+  const [adjustInitialInput, setAdjustInitialInput] = useState('');
   const [adjustError, setAdjustError] = useState<string | null>(null);
   const [adjustSaving, setAdjustSaving] = useState(false);
   const [payAccountId, setPayAccountId] = useState<string>('');
@@ -93,9 +96,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
   const adjustSavingRef = useRef(false);
   // Valor digitado e não ajustado: fechar pede confirmação de
   // descarte (durante o salvamento nem a confirmação abre).
+  const adjustDirty =
+    Boolean(adjustingAccount) && targetBalanceInput !== adjustInitialInput;
   const adjustGuard = useDiscardGuard({
     active: Boolean(adjustingAccount),
-    dirty: targetBalanceInput.trim() !== '' && !adjustSaving,
+    dirty: adjustDirty && !adjustSaving,
     onClose: closeAdjustDialog,
   });
   const adjustDialogRef = useModalA11y<HTMLDivElement>(
@@ -295,7 +300,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       type="button"
                       onClick={() => {
                         setAdjustingAccount(acc);
-                        setTargetBalanceInput(formatCentsToInput(balanceCents));
+                        const initialInput =
+                          formatCentsToInput(balanceCents);
+                        setTargetBalanceInput(initialInput);
+                        setAdjustInitialInput(initialInput);
                         setAdjustError(null);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted hover:bg-surface-strong-hover px-3 py-1.5 text-xs font-semibold text-ink-secondary cursor-pointer"
@@ -739,7 +747,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
             )}
             </div>
             <UnsavedIndicator
-              show={targetBalanceInput.trim() !== ''}
+              show={adjustDirty}
               className="mt-3"
             />
             <div className="lumen-modal-footer flex gap-2">
