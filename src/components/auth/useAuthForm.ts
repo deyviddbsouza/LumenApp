@@ -19,6 +19,10 @@ interface UseAuthFormOptions {
   /** Link de recuperação inválido/expirado detectado ao abrir o app. */
   recoveryError?: string | null;
   onPasswordReset?: () => void;
+  /** E-mail de quem estava logado (logout/expiração), só memória. */
+  initialEmail?: string;
+  /** Aviso persistente na tela (ex.: sessão expirada). */
+  sessionNotice?: string;
 }
 
 /**
@@ -32,15 +36,18 @@ export function useAuthForm({
   recoveryAccessToken = null,
   recoveryError = null,
   onPasswordReset,
+  initialEmail = '',
+  sessionNotice = '',
 }: UseAuthFormOptions) {
   const [mode, setMode] = useState<AuthMode>(
     recoveryAccessToken || recoveryError ? 'reset' : 'login'
   );
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [forgotSentMessage, setForgotSentMessage] = useState('');
+  const [notice, setNotice] = useState(sessionNotice);
   const [registerDoneMessage, setRegisterDoneMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   // "Manter conectado" marcado por padrão: app financeiro pessoal
@@ -131,12 +138,36 @@ export function useAuthForm({
     if (serverError) setServerError('');
   };
 
+  /**
+   * Editar o e-mail invalida mensagens sobre o e-mail anterior
+   * ("enviamos o link", cadastro concluído, sessão expirada):
+   * banner velho afirmando algo de outro endereço confunde.
+   */
+  const handleEmailChange = (value: string) => {
+    setEmail(value);
+    clearServerError();
+    if (forgotSentMessage) setForgotSentMessage('');
+    if (registerDoneMessage) setRegisterDoneMessage('');
+    if (notice) setNotice('');
+  };
+
+  /** Submit inválido: foco vai ao primeiro campo com erro. */
+  const focusFirstInvalid = (ids: string[]) => {
+    const id = ids.find((candidate) =>
+      document.getElementById(candidate)
+    );
+    if (id) document.getElementById(id)?.focus();
+  };
+
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
     setTouched((prev) => ({ ...prev, email: true }));
     setServerError('');
-    if (!emailValidation.valid) return;
+    if (!emailValidation.valid) {
+      focusFirstInvalid(['auth-email']);
+      return;
+    }
     setLoading(true);
     try {
       const res = await lumenApi.forgotPassword(emailValidation.normalized);
@@ -158,7 +189,14 @@ export function useAuthForm({
     setTouched((prev) => ({ ...prev, password: true }));
     setServerError('');
     if (!recoveryAccessToken) return;
-    if (!passwordValidation.valid || confirmPassword !== password) return;
+    if (!passwordValidation.valid || confirmPassword !== password) {
+      focusFirstInvalid(
+        !passwordValidation.valid
+          ? ['auth-password']
+          : ['auth-confirm-password']
+      );
+      return;
+    }
     setLoading(true);
     try {
       await lumenApi.resetPassword(recoveryAccessToken, password);
@@ -182,7 +220,12 @@ export function useAuthForm({
     setSubmitted(true);
     setTouched({ name: true, email: true, password: true });
     setServerError('');
-    if (!emailValidation.valid || !password) return;
+    if (!emailValidation.valid || !password) {
+      focusFirstInvalid(
+        !emailValidation.valid ? ['auth-email'] : ['auth-password']
+      );
+      return;
+    }
     setLoading(true);
     try {
       const res = await lumenApi.login(
@@ -216,6 +259,15 @@ export function useAuthForm({
       !passwordValidation.valid ||
       !acceptedTerms
     ) {
+      focusFirstInvalid(
+        !nameValidation.valid
+          ? ['auth-name']
+          : !emailValidation.valid
+            ? ['auth-email']
+            : !passwordValidation.valid
+              ? ['auth-password']
+              : ['auth-terms']
+      );
       return;
     }
     setLoading(true);
@@ -259,6 +311,8 @@ export function useAuthForm({
     setName,
     email,
     setEmail,
+    handleEmailChange,
+    notice,
     password,
     setPassword,
     confirmPassword,

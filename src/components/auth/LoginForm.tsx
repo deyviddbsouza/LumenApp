@@ -3,6 +3,7 @@ import {
   EmailField,
   ErrorBanner,
   PasswordField,
+  NoticeBanner,
   RememberMeRow,
   SubmitButton,
   SuccessBanner,
@@ -10,10 +11,12 @@ import {
 import type { AuthFormState } from './useAuthForm';
 
 export const LoginForm: React.FC<{ form: AuthFormState }> = ({ form }) => (
-  <form onSubmit={form.handleLoginSubmit} noValidate className="mt-6 space-y-4">
+  <form aria-busy={form.loading} onSubmit={form.handleLoginSubmit} noValidate className="mt-6 space-y-4">
     <EmailField form={form} autoComplete="username" />
     <PasswordField form={form} variant="current" />
     <RememberMeRow form={form} />
+
+    {form.notice && <NoticeBanner message={form.notice} />}
 
     {form.registerDoneMessage && (
       <SuccessBanner message={form.registerDoneMessage} />

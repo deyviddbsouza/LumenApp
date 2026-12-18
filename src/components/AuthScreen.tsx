@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import type { AuthUser } from '../data/apiClient';
 import { IconButton } from './ui/Button';
 import { PWAInstallButton } from './PWAInstallButton';
 import { WelcomeScreen } from './WelcomeScreen';
+import { LumenLogo } from './LumenLogo';
 import { AuthBackdrop } from './auth/AuthBackdrop';
 import { ForgotForm } from './auth/ForgotForm';
 import { LoginForm } from './auth/LoginForm';
@@ -19,6 +20,10 @@ interface AuthScreenProps {
   /** Link de recuperação inválido/expirado detectado ao abrir o app. */
   recoveryError?: string | null;
   onPasswordReset?: () => void;
+  /** E-mail pré-preenchido no retorno (logout/expiração). */
+  initialEmail?: string;
+  /** Aviso persistente (sessão expirada). */
+  sessionNotice?: string;
 }
 
 const MODE_HEADING: Record<AuthMode, { title: string; subtitle: string }> = {
@@ -50,12 +55,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   recoveryAccessToken = null,
   recoveryError = null,
   onPasswordReset,
+  initialEmail = '',
+  sessionNotice = '',
 }) => {
   const form = useAuthForm({
     onAuthenticated,
     recoveryAccessToken,
     recoveryError,
     onPasswordReset,
+    initialEmail,
+    sessionNotice,
   });
   const { mode, switchMode } = form;
   // Passo inicial decidido de forma síncrona na primeira renderização
@@ -70,8 +79,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   );
   const heading = MODE_HEADING[mode];
 
+  // Troca de modo/passo: o controle clicado desmonta e o foco
+  // cairia no body. Foca o título da tela nova (mesmo padrão da
+  // EmailConfirmedScreen), sem roubar foco na abertura inicial.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRenderRef = useRef(true);
+  useEffect(() => {
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false;
+      return;
+    }
+    if (step === 'form') headingRef.current?.focus();
+  }, [mode, step]);
+
   return (
-    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-surface px-4 pt-[calc(env(safe-area-inset-top)+2.5rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] text-ink-max">
+    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-surface pl-[calc(env(safe-area-inset-left)+1rem)] pr-[calc(env(safe-area-inset-right)+1rem)] pt-[calc(env(safe-area-inset-top)+2.5rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)] [@media(max-height:760px)]:pt-[calc(env(safe-area-inset-top)+1rem)] [@media(max-height:760px)]:pb-[calc(env(safe-area-inset-bottom)+1rem)] text-ink-max">
       <AuthBackdrop showFinanceScene={step === 'form'} />
 
       {step === 'welcome' ? (
@@ -98,6 +120,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {mode !== 'reset' && (
             <IconButton
               type="button"
+              disabled={form.loading}
               onClick={() => setStep('welcome')}
               aria-label="Voltar para as boas-vindas"
               className="absolute -top-2 left-0 flex border border-border-soft bg-card text-ink-secondary-soft shadow-sm hover:text-ink-max-hover"
@@ -106,24 +129,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </IconButton>
           )}
           <div className="mb-10 flex flex-col items-center text-center">
-            <svg
-              viewBox="0 0 28 28"
-              className="h-11 w-11 text-accent-text-bright"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle
-                cx="14"
-                cy="14"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeDasharray="47 16"
-                transform="rotate(-25 14 14)"
-              />
-              <circle cx="14" cy="14" r="4.5" fill="#0F172A" />
-            </svg>
+            <LumenLogo className="h-11 w-11" />
             <span className="font-display mt-4 text-2xl font-bold tracking-tight">
               Lumen
             </span>
@@ -133,7 +139,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </div>
 
           <div className="rounded-panel border border-border-soft-faded bg-card p-card-lg shadow-raised shadow-elevation/[0.06] sm:p-card-2xl">
-            <h1 className="font-display text-xl font-bold tracking-tight">
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="font-display text-xl font-bold tracking-tight outline-none"
+            >
               {heading.title}
             </h1>
             <p className="mt-1.5 text-sm text-ink-faint-soft">
@@ -141,12 +151,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </p>
 
             {(mode === 'login' || mode === 'register') && (
-              <div className="mt-7 grid grid-cols-2 rounded-control bg-surface-soft-muted p-1">
+              <div
+                role="tablist"
+                aria-label="Entrar ou criar conta"
+                className="mt-7 grid grid-cols-2 rounded-control bg-surface-soft-muted p-1"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  disabled={form.loading}
                   onClick={() => switchMode('login')}
-                  aria-pressed={mode === 'login'}
-                  className={`min-h-10 cursor-pointer rounded-chip px-3 py-2 text-sm font-semibold transition-colors ${
+                  className={`min-h-11 cursor-pointer rounded-chip px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                     mode === 'login'
                       ? 'bg-primary-max text-on-solid shadow-sm'
                       : 'text-ink-muted-soft hover:text-ink-max-hover'
@@ -156,9 +172,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
+                  disabled={form.loading}
                   onClick={() => switchMode('register')}
-                  aria-pressed={mode === 'register'}
-                  className={`min-h-10 cursor-pointer rounded-chip px-3 py-2 text-sm font-semibold transition-colors ${
+                  className={`min-h-11 cursor-pointer rounded-chip px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                     mode === 'register'
                       ? 'bg-primary-max text-on-solid shadow-sm'
                       : 'text-ink-muted-soft hover:text-ink-max-hover'
@@ -186,8 +204,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <p className="mt-2 text-center">
               <button
                 type="button"
+                disabled={form.loading}
                 onClick={() => setStep('welcome')}
-                className="inline-flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-semibold text-ink-muted-soft underline-offset-4 transition-colors hover:text-ink-max-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
+                className="inline-flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-semibold text-ink-muted-soft underline-offset-4 transition-colors hover:text-ink-max-hover hover:underline disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
               >
                 Ver apresentação do Lumen
               </button>

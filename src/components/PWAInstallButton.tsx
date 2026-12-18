@@ -35,6 +35,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     return null;
   }
 
+  // Na tela de login em desktop sem instalação possível, o botão
+  // "do celular" só confunde — some; celular/tablet mantém.
+  if (variant === 'auth' && !isInstallable && !isIOS && !isMobile) {
+    return null;
+  }
+
   const handleClick = async () => {
     if (isInstallable) {
       const accepted = await install();
@@ -86,8 +92,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
             {isInstallable
-              ? 'Instalar Lumen no celular'
-              : 'Adicionar à Tela de Início do celular'}
+              ? 'Instalar o Lumen'
+              : 'Adicionar à Tela de Início'}
           </span>
         </button>
       )}

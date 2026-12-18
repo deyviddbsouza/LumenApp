@@ -2,6 +2,8 @@ import { Button, IconButton } from './ui/Button';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownRight,
+  Pause,
+  Play,
   ArrowUpRight,
   Bell,
   Eye,
@@ -164,7 +166,7 @@ const MockupDetail: React.FC<{ slideId: string }> = ({ slideId }) => {
 /** Mockup do app (celular) desenhado em JSX/CSS, sem imagem externa. */
 const AppMockup: React.FC<{ slideId: string }> = ({ slideId }) => (
   <div
-    className="animate-float relative mx-auto w-full max-w-[300px] [--tilt:0deg]"
+    className="animate-float relative mx-auto w-full max-w-[300px] [@media(max-height:760px)]:max-w-[228px] [--tilt:0deg]"
     aria-hidden="true"
   >
     <div className="rounded-hero border border-border-soft bg-card p-4 shadow-sheet shadow-elevation/10">
@@ -205,7 +207,7 @@ const AppMockup: React.FC<{ slideId: string }> = ({ slideId }) => (
         </div>
       </div>
 
-      <div className="mt-4 min-h-[132px]">
+      <div className="mt-4 min-h-[132px] [@media(max-height:760px)]:mt-3 [@media(max-height:760px)]:min-h-[104px]">
         <MockupDetail slideId={slideId} />
       </div>
     </div>
@@ -218,6 +220,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 }) => {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  // Pausa manual (WCAG 2.2.2): diferente da pausa temporária de
+  // hover/foco/toque, esta só sai quando a pessoa manda retomar.
+  const [userPaused, setUserPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const goTo = useCallback((next: number) => {
@@ -227,21 +232,21 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   // Avanço automático suave; pausa em interação, aba oculta e
   // prefers-reduced-motion.
   useEffect(() => {
-    if (paused) return;
+    if (paused || userPaused) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       setIndex((prev) => (prev + 1) % SLIDES.length);
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, userPaused]);
 
   const slide = SLIDES[index] ?? SLIDES[0];
   if (!slide) return null;
 
   return (
     <section
-      className="relative mx-auto grid w-full max-w-5xl items-center gap-10 lg:grid-cols-2 lg:gap-16"
+      className="relative mx-auto grid w-full max-w-5xl items-center gap-6 sm:gap-10 [@media(max-height:760px)]:gap-4 lg:grid-cols-2 lg:gap-16"
       aria-roledescription="carrossel"
       aria-label="Benefícios do Lumen"
       onPointerEnter={() => setPaused(true)}
@@ -277,17 +282,20 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           </span>
         </div>
 
-        <div aria-live="polite">
-          <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-ink-max sm:text-4xl">
+        {/* Sem aria-live: conteúdo que gira sozinho não pode
+            interromper o leitor de tela; os dots nomeiam cada
+            benefício e o botão de pausa para o avanço. */}
+        <div>
+          <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-ink-max sm:text-4xl [@media(max-height:760px)]:text-2xl">
             {slide.title}
           </h1>
-          <p className="mx-auto mt-3 max-w-[38ch] text-base leading-relaxed text-ink-muted-soft lg:mx-0">
+          <p className="mx-auto mt-3 max-w-[38ch] text-base leading-relaxed text-ink-muted-soft [@media(max-height:760px)]:mt-2 [@media(max-height:760px)]:text-sm lg:mx-0">
             {slide.subtitle}
           </p>
         </div>
 
         <div
-          className="mt-7 flex items-center justify-center gap-2 lg:justify-start"
+          className="mt-7 flex items-center justify-center gap-2 [@media(max-height:760px)]:mt-3 lg:justify-start"
           role="group"
           aria-label="Escolher benefício"
         >
@@ -310,6 +318,24 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               />
             </IconButton>
           ))}
+          <IconButton
+            shape="rounded"
+            type="button"
+            onClick={() => setUserPaused((prev) => !prev)}
+            aria-label={
+              userPaused
+                ? 'Retomar avanço automático'
+                : 'Pausar avanço automático'
+            }
+            aria-pressed={userPaused}
+            className="flex text-ink-muted-soft hover:text-ink-max-hover"
+          >
+            {userPaused ? (
+              <Play className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Pause className="h-4 w-4" aria-hidden="true" />
+            )}
+          </IconButton>
         </div>
 
         <Button variant="dark" size="lg"

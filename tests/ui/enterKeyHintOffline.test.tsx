@@ -34,7 +34,7 @@ describe('enterKeyHint (interface)', () => {
       'go'
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Criar conta' }));
     expect(
       screen.getByLabelText('Nome completo').getAttribute('enterkeyhint')
     ).toBe('next');

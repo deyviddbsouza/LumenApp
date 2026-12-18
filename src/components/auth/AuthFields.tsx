@@ -23,6 +23,7 @@ import { ModalPortal } from '../ModalPortal';
 import { useModalA11y } from '../useModalA11y';
 import { SobreDocContent, type SobreDoc } from '../SobreDocContent';
 import type { AuthFormState } from './useAuthForm';
+import { AUTH_FIELD_LIMITS } from '../../utils/authValidation';
 
 /*
  * Peças visuais compartilhadas pelos quatro formulários de
@@ -80,6 +81,8 @@ export const NameField: React.FC<{ form: AuthFormState }> = ({ form }) => (
         enterKeyHint="next"
         type="text"
         autoComplete="name"
+        maxLength={AUTH_FIELD_LIMITS.name}
+        disabled={form.loading}
         value={form.name}
         onChange={(e) => {
           form.setName(e.target.value);
@@ -133,11 +136,10 @@ export const EmailField: React.FC<EmailFieldProps> = ({
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
+        maxLength={AUTH_FIELD_LIMITS.email}
+        disabled={form.loading}
         value={form.email}
-        onChange={(e) => {
-          form.setEmail(e.target.value);
-          form.clearServerError();
-        }}
+        onChange={(e) => form.handleEmailChange(e.target.value)}
         onBlur={form.handleEmailBlur}
         placeholder="voce@exemplo.com"
         aria-invalid={form.showEmailError ? true : undefined}
@@ -182,6 +184,10 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         enterKeyHint={enterKeyHint}
         type={form.showPassword ? 'text' : 'password'}
         autoComplete={variant === 'new' ? 'new-password' : 'current-password'}
+        maxLength={
+          variant === 'new' ? AUTH_FIELD_LIMITS.password : undefined
+        }
+        disabled={form.loading}
         value={form.password}
         onChange={(e) => {
           form.setPassword(e.target.value);
@@ -211,6 +217,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({
         shape="rounded"
         type="button"
         onClick={() => form.setShowPassword((prev) => !prev)}
+        disabled={form.loading}
         aria-label={form.showPassword ? 'Ocultar senha' : 'Mostrar senha'}
         className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-faint-soft hover:text-ink-secondary-hover"
       >
@@ -276,7 +283,7 @@ const PasswordRules: React.FC<{ form: AuthFormState }> = ({ form }) => (
  * recuperação. Alvos de toque ≥44px nos dois.
  */
 export const RememberMeRow: React.FC<{ form: AuthFormState }> = ({ form }) => (
-  <div className="-my-1 flex items-center justify-between gap-3">
+  <div className="-my-1 flex flex-col items-start gap-0 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between min-[420px]:gap-3">
     <label
       htmlFor="auth-remember-me"
       className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-ink-secondary-soft"
@@ -285,6 +292,7 @@ export const RememberMeRow: React.FC<{ form: AuthFormState }> = ({ form }) => (
         id="auth-remember-me"
         type="checkbox"
         checked={form.rememberMe}
+        disabled={form.loading}
         onChange={(e) => form.setRememberMe(e.target.checked)}
         className="h-5 w-5 shrink-0 rounded border-border accent-accent-border"
       />
@@ -293,7 +301,8 @@ export const RememberMeRow: React.FC<{ form: AuthFormState }> = ({ form }) => (
     <button
       type="button"
       onClick={() => form.switchMode('forgot')}
-      className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-ink-faint-soft transition-colors hover:text-accent-text-hover-soft"
+      disabled={form.loading}
+      className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-ink-faint-soft transition-colors hover:text-accent-text-hover-soft disabled:cursor-not-allowed disabled:opacity-60"
     >
       Esqueci minha senha
     </button>
@@ -304,6 +313,7 @@ export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({
   form,
 }) => {
   const caps = useCapsLockWarning('auth-confirm-password');
+  const [showConfirm, setShowConfirm] = useState(false);
   return (
   <div>
     <label
@@ -320,8 +330,10 @@ export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({
       <input
         id="auth-confirm-password"
         enterKeyHint="done"
-        type={form.showPassword ? 'text' : 'password'}
+        type={showConfirm ? 'text' : 'password'}
         autoComplete="new-password"
+        maxLength={AUTH_FIELD_LIMITS.password}
+        disabled={form.loading}
         value={form.confirmPassword}
         onChange={(e) => {
           form.setConfirmPassword(e.target.value);
@@ -338,8 +350,24 @@ export const ConfirmPasswordField: React.FC<{ form: AuthFormState }> = ({
             : null,
           caps.describedById
         )}
-        className={inputClassName(form.showConfirmPasswordError)}
+        className={`${inputClassName(form.showConfirmPasswordError)} pr-12`}
       />
+      <IconButton
+        shape="rounded"
+        type="button"
+        onClick={() => setShowConfirm((prev) => !prev)}
+        disabled={form.loading}
+        aria-label={
+          showConfirm ? 'Ocultar confirmação' : 'Mostrar confirmação'
+        }
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-faint-soft hover:text-ink-secondary-hover"
+      >
+        {showConfirm ? (
+          <EyeOff className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        )}
+      </IconButton>
     </div>
     <CapsLockWarning id={caps.warningId} active={caps.capsLockOn} />
     <FieldError
@@ -356,6 +384,18 @@ export const SuccessBanner: React.FC<{ message: string }> = ({ message }) => (
     className="flex items-start gap-2 rounded-control border border-success-border bg-success-tint px-4 py-3 text-xs font-medium text-success-text-strong"
   >
     <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+    <span>{message}</span>
+  </p>
+);
+
+export const NoticeBanner: React.FC<{ message: string }> = ({
+  message,
+}) => (
+  <p
+    role="status"
+    className="flex items-start gap-2 rounded-control border border-accent-border-soft bg-accent-tint px-4 py-3 text-xs font-medium text-accent-text-strong"
+  >
+    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
     <span>{message}</span>
   </p>
 );
@@ -384,7 +424,7 @@ export const SubmitButton: React.FC<{
     {form.loading ? (
       <>
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        Processando...
+        <span role="status">Processando...</span>
       </>
     ) : (
       label
@@ -400,7 +440,8 @@ export const BackToLoginLink: React.FC<{
   <button
     type="button"
     onClick={() => form.switchMode(target)}
-    className="flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs font-semibold text-ink-faint-soft transition-colors hover:text-ink-max-hover"
+    disabled={form.loading}
+    className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 text-xs font-semibold text-ink-faint-soft transition-colors hover:text-ink-max-hover disabled:cursor-not-allowed disabled:opacity-60"
   >
     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
     {label}
@@ -484,7 +525,7 @@ export const TermsAcceptanceField: React.FC<{ form: AuthFormState }> = ({
 }) => {
   const [openDoc, setOpenDoc] = useState<SobreDoc | null>(null);
   const linkClassName =
-    'cursor-pointer font-semibold text-accent-text-strong underline underline-offset-2 transition-colors hover:text-accent-text-deep-hover';
+    '-my-2.5 inline-block cursor-pointer px-1 py-2.5 font-semibold text-accent-text-strong underline underline-offset-2 transition-colors hover:text-accent-text-deep-hover disabled:cursor-not-allowed disabled:opacity-60';
   const openLink =
     (doc: SobreDoc) => (e: React.MouseEvent<HTMLButtonElement>) => {
       // Ler e aceitar são ações separadas: o clique no link abre a
@@ -504,6 +545,7 @@ export const TermsAcceptanceField: React.FC<{ form: AuthFormState }> = ({
             id="auth-terms"
             type="checkbox"
             checked={form.acceptedTerms}
+            disabled={form.loading}
             onChange={(e) => {
               form.setAcceptedTerms(e.target.checked);
               form.clearServerError();
@@ -517,23 +559,19 @@ export const TermsAcceptanceField: React.FC<{ form: AuthFormState }> = ({
           />
         </label>
         {/* Os links ficam fora do <label> de propósito: botão dentro
-            de label some da árvore de acessibilidade. Tocar no texto
-            alterna o aceite; tocar no link só abre a folha. */}
-        <p
-          className="-ml-2.5 cursor-pointer py-0.5 text-sm leading-relaxed text-ink-secondary-soft"
-          onClick={() => {
-            form.setAcceptedTerms(!form.acceptedTerms);
-            form.clearServerError();
-          }}
-        >
+            de label some da árvore de acessibilidade. O texto NÃO
+            alterna o aceite: errar o toque no link não pode marcar
+            o checkbox — aceitar é só no quadradinho (44px). */}
+        <p className="-ml-2.5 py-0.5 text-sm leading-relaxed text-ink-secondary-soft">
           Li e aceito os{' '}
-          <button type="button" onClick={openLink('termos')} className={linkClassName}>
+          <button type="button" onClick={openLink('termos')} disabled={form.loading} className={linkClassName}>
             Termos de Uso
           </button>{' '}
           e a{' '}
           <button
             type="button"
             onClick={openLink('privacidade')}
+            disabled={form.loading}
             className={linkClassName}
           >
             Política de Privacidade

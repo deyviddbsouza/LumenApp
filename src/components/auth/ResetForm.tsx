@@ -10,30 +10,35 @@ import type { AuthFormState } from './useAuthForm';
 
 /**
  * Redefinir senha a partir do link do e-mail. Sem token válido
- * (link expirado), mostra o erro e o caminho para pedir outro —
- * sem botão de envio, como antes.
+ * (link expirado), mostra só o erro e o caminho para pedir outro.
  */
 export const ResetForm: React.FC<{ form: AuthFormState }> = ({ form }) => {
   const hasToken = Boolean(form.recoveryAccessToken);
+  // Sem token (link expirado): nada de campo de senha ativo e
+  // inútil — só o erro e o caminho para pedir outro link.
+  if (!hasToken) {
+    return (
+      <div className="mt-6 space-y-4">
+        {form.recoveryError && (
+          <ErrorBanner message={form.recoveryError} />
+        )}
+        {form.serverError && <ErrorBanner message={form.serverError} />}
+        <BackToLoginLink
+          form={form}
+          label="Solicitar um novo link"
+          target="forgot"
+        />
+        <BackToLoginLink form={form} label="Voltar para entrar" target="login" />
+      </div>
+    );
+  }
   return (
-    <form onSubmit={form.handleResetSubmit} noValidate className="mt-6 space-y-4">
+    <form aria-busy={form.loading} onSubmit={form.handleResetSubmit} noValidate className="mt-6 space-y-4">
       <PasswordField form={form} variant="new" label="Nova senha" enterKeyHint="next" />
-
-      {hasToken && <ConfirmPasswordField form={form} />}
-
-      {!hasToken && form.recoveryError && (
-        <ErrorBanner message={form.recoveryError} />
-      )}
-
+      <ConfirmPasswordField form={form} />
       {form.serverError && <ErrorBanner message={form.serverError} />}
-
-      {hasToken && <SubmitButton form={form} label="Redefinir senha" />}
-
-      <BackToLoginLink
-        form={form}
-        label={hasToken ? 'Voltar para entrar' : 'Solicitar um novo link'}
-        target={hasToken ? 'login' : 'forgot'}
-      />
+      <SubmitButton form={form} label="Redefinir senha" />
+      <BackToLoginLink form={form} label="Voltar para entrar" target="login" />
     </form>
   );
 };

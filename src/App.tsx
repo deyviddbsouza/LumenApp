@@ -290,6 +290,8 @@ export default function App() {
     handleAuthenticated,
     handleLogout,
     handlePasswordReset,
+    loginPrefillEmail,
+    sessionNotice,
   } = useAuth({
     refreshData,
     showToast,
@@ -476,10 +478,12 @@ export default function App() {
             }
             recoveryError={recovery?.kind === 'error' ? recovery.message : null}
             onPasswordReset={handlePasswordReset}
+            initialEmail={loginPrefillEmail}
+            sessionNotice={sessionNotice}
           />
         </Suspense>
         {toastElement}
-        <OfflineIndicator />
+        <OfflineIndicator variant="auth" />
       </>
     );
   }

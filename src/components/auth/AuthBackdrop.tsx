@@ -59,7 +59,7 @@ export const AuthBackdrop: React.FC<{ showFinanceScene: boolean }> = ({
           />
         </svg>
 
-        <div className="animate-float absolute left-[6%] top-[16%] hidden sm:block rounded-card bg-card/80 backdrop-blur px-4 py-3 shadow-float shadow-elevation/5 [--tilt:-4deg]">
+        <div className="animate-float absolute left-[6%] top-[16%] hidden lg:block rounded-card bg-card/80 backdrop-blur px-4 py-3 shadow-float shadow-elevation/5 [--tilt:-4deg]">
           <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
             Saldo
             <span className="rounded-full bg-accent-tint px-2 py-0.5 text-xs font-bold normal-case tracking-normal text-accent-text">
@@ -78,7 +78,7 @@ export const AuthBackdrop: React.FC<{ showFinanceScene: boolean }> = ({
           </span>
         </div>
 
-        <div className="animate-float-slow absolute right-[6%] top-[22%] hidden sm:flex items-end gap-1.5 rounded-card bg-card/80 backdrop-blur px-4 py-3 shadow-float shadow-elevation/5 [--tilt:3deg]">
+        <div className="animate-float-slow absolute right-[6%] top-[22%] hidden lg:flex items-end gap-1.5 rounded-card bg-card/80 backdrop-blur px-4 py-3 shadow-float shadow-elevation/5 [--tilt:3deg]">
           {[26, 40, 32, 52, 44, 64].map((h, i) => (
             <span
               key={i}

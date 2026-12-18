@@ -93,6 +93,12 @@ export function useAuth({
       initialEmailReturn.emailConfirmation
     );
   const [user, setUser] = useState<AuthUser | null>(null);
+  // Retorno ao login (logout/expiração): e-mail de quem estava
+  // logado, só em memória — nada novo em localStorage — para
+  // pré-preencher o campo (senha nunca). O aviso de expiração
+  // também fica na tela, não só no toast.
+  const [loginPrefillEmail, setLoginPrefillEmail] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
   const [restoringSession, setRestoringSession] = useState(true);
 
   // Callbacks sempre atuais sem reassinar os listeners de sessão.
@@ -110,6 +116,8 @@ export function useAuth({
   useEffect(() => {
     const handleSessionExpired = () => {
       if (!userRef.current) return; // already logged out; avoid loops
+      setLoginPrefillEmail(userRef.current.email);
+      setSessionNotice('Sua sessão expirou. Entre novamente.');
       setUser(null);
       callbacksRef.current.resetData();
       callbacksRef.current.resetUi();
@@ -151,6 +159,13 @@ export function useAuth({
 
   const handleAuthenticated = async (authedUser: AuthUser) => {
     markHasEntered();
+    // Login correto encerra qualquer retorno de link pendente:
+    // sem limpar, link expirado -> "Voltar para entrar" -> login
+    // certo prendia a pessoa no AuthScreen (App renderiza a tela
+    // se (!user || recovery)) até recarregar a página.
+    setRecovery(null);
+    setEmailConfirmation(null);
+    setSessionNotice('');
     setUser(authedUser);
     callbacksRef.current.onAuthenticatedUi();
     // Falha aqui aparece no banner de sync com Tentar de novo
@@ -162,6 +177,8 @@ export function useAuth({
     // A flag "já entrou aqui" fica de propósito: ao sair, a tela de
     // entrada abre direto no login, sem rever o carrossel.
     void lumenApi.logout().catch(() => undefined);
+    if (userRef.current) setLoginPrefillEmail(userRef.current.email);
+    setSessionNotice('');
     // Invalidate any in-flight refresh so it cannot repopulate state.
     setUser(null);
     callbacksRef.current.resetData();
@@ -187,5 +204,7 @@ export function useAuth({
     handleAuthenticated,
     handleLogout,
     handlePasswordReset,
+    loginPrefillEmail,
+    sessionNotice,
   };
 }

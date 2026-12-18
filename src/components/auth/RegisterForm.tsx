@@ -10,7 +10,7 @@ import {
 import type { AuthFormState } from './useAuthForm';
 
 export const RegisterForm: React.FC<{ form: AuthFormState }> = ({ form }) => (
-  <form onSubmit={form.handleRegisterSubmit} noValidate className="mt-6 space-y-4">
+  <form aria-busy={form.loading} onSubmit={form.handleRegisterSubmit} noValidate className="mt-6 space-y-4">
     <NameField form={form} />
     <EmailField form={form} />
     <PasswordField form={form} variant="new" enterKeyHint="next" />

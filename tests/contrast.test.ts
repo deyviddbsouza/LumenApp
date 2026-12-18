@@ -34,6 +34,53 @@ const ratio = (a: string | Rgb, b: string | Rgb) => {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 };
 
+// Token real do CSS (não hex pretendido): lê --color-<nome> do
+// @theme claro e converte oklch/hex para sRGB, para o teste
+// quebrar se o valor do token regredir de tom.
+const cssText = readFileSync(
+  new URL('../src/index.css', import.meta.url),
+  'utf8'
+);
+const oklchToRgb = (l: number, c: number, hDeg: number): Rgb => {
+  const h = (hDeg * Math.PI) / 180;
+  const a = c * Math.cos(h);
+  const b = c * Math.sin(h);
+  const lms = [
+    (l + 0.3963377774 * a + 0.2158037573 * b) ** 3,
+    (l - 0.1055613458 * a - 0.0638541728 * b) ** 3,
+    (l - 0.0894841775 * a - 1.291485548 * b) ** 3,
+  ];
+  const linear = [
+    4.0767416621 * lms[0]! - 3.3077115913 * lms[1]! + 0.2309699292 * lms[2]!,
+    -1.2684380046 * lms[0]! + 2.6097574011 * lms[1]! - 0.3413193965 * lms[2]!,
+    -0.0041960863 * lms[0]! - 0.7034186147 * lms[1]! + 1.707614701 * lms[2]!,
+  ];
+  return linear.map((v) => {
+    const srgb =
+      v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(v, 0) ** (1 / 2.4) - 0.055;
+    return Math.round(Math.min(1, Math.max(0, srgb)) * 255);
+  }) as Rgb;
+};
+const lightToken = (name: string): Rgb => {
+  const match = cssText.match(
+    new RegExp(`--color-${name}:\\s*([^;]+);`)
+  );
+  if (!match?.[1]) throw new Error(`token --color-${name} não encontrado`);
+  const value = match[1].trim();
+  const oklch = value.match(
+    /oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)/
+  );
+  if (oklch) {
+    return oklchToRgb(
+      Number(oklch[1]) / 100,
+      Number(oklch[2]),
+      Number(oklch[3])
+    );
+  }
+  if (value.startsWith('#')) return rgb(value);
+  throw new Error(`token --color-${name} em formato não suportado: ${value}`);
+};
+
 const CARD_DARK = '#161D2B';
 const amber50Dark = composite('#F59E0B', 0.12, CARD_DARK);
 const orange50Dark = composite('#EA580C', 0.14, CARD_DARK);
@@ -61,8 +108,10 @@ describe('contraste — texto ≥ 4,5:1 nos dois temas', () => {
     ['ink-faint #5F7186/surface-muted', '#5F7186', '#F1F5F9'],
     ['ink-muted #475569/off-white', '#475569', '#F7F7F4'],
     // tokens *-text-strong/-bright como texto pequeno (um tom abaixo)
-    ['accent-text-strong amber-700/branco', '#B45309', '#FFFFFF'],
-    ['accent-text-strong amber-700/accent-tint', '#B45309', '#FFFBEB'],
+    // token real lido do CSS: se regredir para amber-600, quebra
+    ['accent-text-strong (token)/branco', lightToken('accent-text-strong'), '#FFFFFF'],
+    ['accent-text-strong (token)/accent-tint', lightToken('accent-text-strong'), '#FFFBEB'],
+    ['accent-text-hover-soft (token)/branco', lightToken('accent-text-hover-soft'), '#FFFFFF'],
     ['income/success-text-bright emerald-700/branco', '#047857', '#FFFFFF'],
     ['expense/danger-text-bright rose-700/off-white', '#BE123C', '#F7F7F4'],
     ['botão perigo branco/rose-600', '#FFFFFF', '#E11D48'],
@@ -151,6 +200,9 @@ describe('contraste — mecanismos presentes no código', () => {
     expect(css).toContain('inset 0 0 0 1px rgba(15, 23, 42, 0.45)');
     expect(css).toContain('html.dark .lumen-progress-bar');
     expect(css).toContain('inset 0 0 0 1px rgba(255, 255, 255, 0.35)');
+  });
+  test('logo: centro slate remapeia no escuro (não some no fundo)', () => {
+    expect(css).toContain('html.dark svg [fill="#0F172A"]');
   });
   test('segmentado selecionado com anel nos dois temas', () => {
     expect(transactions).toContain('ring-1 ring-inset ring-ink-faint');

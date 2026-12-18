@@ -120,6 +120,37 @@ const api = {
     if (!res.ok) throw new Error(body.error ?? 'Erro ao entrar.');
     return body;
   }),
+  // Idem para a revisão do login (loginReview.test.tsx): restauração
+  // de sessão, esqueci a senha e logout delegam pro fetch mockado.
+  me: mock(async () => {
+    const res = await fetch('/api/auth/me', {
+      headers: { 'X-Lumen-Client': '1' },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as {
+      user?: unknown;
+    };
+    return body.user ?? null;
+  }),
+  forgotPassword: mock(async (email: string) => {
+    const res = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify({ email }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    if (!res.ok) throw new Error(body.error ?? 'Erro ao enviar o link.');
+    return body;
+  }),
+  logout: mock(async () => {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Lumen-Client': '1' },
+      body: JSON.stringify({}),
+    }).catch(() => undefined);
+  }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
   deleteTransaction: mock(async (id: string) => [id]),
   restoreTransaction: mock(async (id: string) => ({
@@ -158,6 +189,7 @@ const api = {
 mock.module('../../src/data/apiClient', () => ({
   lumenApi: api,
   clearDataETag: () => {},
+  SESSION_EXPIRED_EVENT: 'lumen:session-expired',
 }));
 
 type UseData = typeof import('../../src/hooks/useData').useData;

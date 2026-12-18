@@ -31,7 +31,7 @@ describe('primitivos de botão', () => {
     for (const file of files) {
       const content = read(file);
       const small = content.match(
-        /(?:sm:)?(?:min-h-\[(?:[0-3]\d|4[0-3])px\]|min-w-\[(?:3[6-9]|4[0-3])px\])/g
+        /(?:sm:)?(?:min-h-\[(?:[0-3]\d|4[0-3])px\]|min-w-\[(?:3[6-9]|4[0-3])px\]|min-h-(?:[1-9]|10)\b|min-w-10\b)/g
       );
       expect(small ?? [], file).toEqual([]);
     }
