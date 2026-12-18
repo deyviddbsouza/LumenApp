@@ -53,6 +53,13 @@ export interface UserFinancialData {
   budgets: Budget[];
   goals: Goal[];
   categories: CustomCategory[];
+  /**
+   * Transitório (não persiste): ocorrências de assinatura/recorrente
+   * geradas NESTE carregamento, para a UI avisar honestamente quando
+   * vários lançamentos pendentes aparecem de uma vez. Ausente/zero
+   * nos carregamentos seguintes.
+   */
+  generatedOccurrences?: { count: number; capped: boolean };
 }
 
 export type DatabaseProvider =
@@ -271,12 +278,19 @@ export function createEmptyUserData(): UserFinancialData {
 
 /** Colunas de transação devolvidas ao cliente (sem deleted_at). */
 export const TRANSACTION_COLUMNS =
+  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, recurrence_source_id, recurrence_occurrence_date, notes, external_id';
+
+/**
+ * Colunas sem as de recorrência: fallback se a migração 012 ainda
+ * não foi aplicada (deploy fora de ordem não derruba o app; o
+ * vínculo da ocorrência só não persiste até a migração rodar).
+ */
+export const TRANSACTION_COLUMNS_NO_RECURRENCE =
   'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id';
 
 /**
- * Colunas sem installment_group_id: fallback de leitura/escrita se a
- * migração 011 ainda não foi aplicada (deploy fora de ordem não
- * derruba o app; o grupo só não persiste até a migração rodar).
+ * Colunas sem installment_group_id nem recorrência: fallback se as
+ * migrações 011/012 ainda não foram aplicadas.
  */
 export const TRANSACTION_COLUMNS_LEGACY =
   'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id';
@@ -311,6 +325,12 @@ export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
         : undefined,
     installmentGroupId: r.installment_group_id
       ? String(r.installment_group_id)
+      : undefined,
+    recurrenceSourceId: r.recurrence_source_id
+      ? String(r.recurrence_source_id)
+      : undefined,
+    recurrenceOccurrenceDate: r.recurrence_occurrence_date
+      ? String(r.recurrence_occurrence_date)
       : undefined,
     notes: r.notes ? String(r.notes) : undefined,
     externalId: r.external_id ? String(r.external_id) : undefined,

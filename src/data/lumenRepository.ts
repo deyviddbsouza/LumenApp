@@ -25,6 +25,8 @@ export interface LumenState {
   budgets: Budget[];
   goals: Goal[];
   categories: CustomCategory[];
+  /** Transitório: ocorrências geradas neste carregamento (aviso). */
+  generatedOccurrences?: { count: number; capped: boolean };
 }
 
 export function createEmptyState(): LumenState {

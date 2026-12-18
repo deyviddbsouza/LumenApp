@@ -1,13 +1,42 @@
 import type { Account, CreditCard, Subscription } from '../../src/types/lumen.ts';
 import { visibleTransactions } from '../../src/utils/softDelete.ts';
-import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory } from './shared.ts';
+import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Leitura consolidada dos dados financeiros e limpeza total. */
 export function withData<TBase extends DbConstructor>(Base: TBase) {
   return class extends Base {
     /* ---------------- USER FINANCIAL DATA (ISOLATED BY userId) ---------------- */
-    async getUserData(userId: string): Promise<UserFinancialData> {
+    /**
+     * Carrega e, antes de devolver, gera as ocorrências vencidas de
+     * assinaturas/recorrentes (pendentes, idempotente). Se algo foi
+     * gerado/avançado, recarrega para a resposta já vir coerente e
+     * anexa o aviso transitório para a UI.
+     */
+    async getUserData(
+      userId: string,
+      todayISO?: string
+    ): Promise<UserFinancialData> {
+      const data = await this.loadUserDataRaw(userId);
+      const generated = await this.generateDueOccurrences(
+        userId,
+        data,
+        todayISO
+      );
+      if (!generated.attempted) return data;
+      const fresh = await this.loadUserDataRaw(userId);
+      if (generated.count > 0 || generated.capped) {
+        fresh.generatedOccurrences = {
+          count: generated.count,
+          capped: generated.capped,
+        };
+      }
+      return fresh;
+    }
+
+    private async loadUserDataRaw(
+      userId: string
+    ): Promise<UserFinancialData> {
       await this.purgeExpiredDeletedTransactions(userId);
       if (this.isPostgresActive() && this.pool) {
         const [accRes, cardRes, txRes, subRes, budRes, goalRes, catRes] = await Promise.all([
@@ -29,7 +58,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             [userId]
           ),
           this.pool.query(
-            `SELECT id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status
+            `SELECT id, name, category, amount_cents, billing_cycle, next_billing_date, billing_day, card_id, account_id, status
              FROM public.lumen_subscriptions WHERE user_id = $1 ORDER BY created_at ASC`,
             [userId]
           ),
@@ -77,6 +106,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             amountCents: Number(r.amount_cents),
             billingCycle: r.billing_cycle,
             nextBillingDate: String(r.next_billing_date),
+            billingDay: r.billing_day ? Number(r.billing_day) : undefined,
             cardId: r.card_id ? String(r.card_id) : undefined,
             accountId: r.account_id ? String(r.account_id) : undefined,
             status: r.status,
@@ -171,9 +201,20 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
               true
             );
           } catch (err) {
-            if (isMissingColumnError(err)) {
-              // Migração 003 (deleted_at) e/ou 011 (installment_group_id)
-              // pendentes: lista sem filtro e sem a coluna nova.
+            if (!isMissingColumnError(err)) throw err;
+            try {
+              // Migração 012 pendente: sem as colunas de recorrência.
+              return await fetchAll(
+                'lumen_transactions',
+                TRANSACTION_COLUMNS_NO_RECURRENCE,
+                'date',
+                false,
+                true
+              );
+            } catch (err2) {
+              if (!isMissingColumnError(err2)) throw err2;
+              // Migração 003 (deleted_at) e/ou 011 pendentes: lista
+              // sem filtro e sem as colunas novas.
               return fetchAll(
                 'lumen_transactions',
                 TRANSACTION_COLUMNS_LEGACY,
@@ -181,7 +222,28 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
                 false
               );
             }
-            throw err;
+          }
+        };
+
+        // Assinaturas: billing_day (migração 012) com fallback.
+        const fetchSubscriptions = async (): Promise<
+          Array<Record<string, unknown>>
+        > => {
+          try {
+            return await fetchAll(
+              'lumen_subscriptions',
+              'id, name, category, amount_cents, billing_cycle, next_billing_date, billing_day, card_id, account_id, status',
+              'created_at',
+              true
+            );
+          } catch (err) {
+            if (!isMissingColumnError(err)) throw err;
+            return fetchAll(
+              'lumen_subscriptions',
+              'id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status',
+              'created_at',
+              true
+            );
           }
         };
 
@@ -200,12 +262,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
               true
             ),
             fetchTransactions(),
-            fetchAll(
-              'lumen_subscriptions',
-              'id, name, category, amount_cents, billing_cycle, next_billing_date, card_id, account_id, status',
-              'created_at',
-              true
-            ),
+            fetchSubscriptions(),
             fetchAll(
               'lumen_budgets',
               'id, category, limit_cents',
@@ -248,6 +305,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             amountCents: Number(r.amount_cents),
             billingCycle: r.billing_cycle as Subscription['billingCycle'],
             nextBillingDate: String(r.next_billing_date),
+            billingDay: r.billing_day ? Number(r.billing_day) : undefined,
             cardId: r.card_id ? String(r.card_id) : undefined,
             accountId: r.account_id ? String(r.account_id) : undefined,
             status: r.status as Subscription['status'],

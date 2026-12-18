@@ -728,6 +728,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 />
                 <span>Lançamento fixo / recorrente mensal</span>
               </label>
+              <span className="text-xs text-ink-muted">
+                Gera pendente todo mês
+              </span>
             </div>
           </div>
 

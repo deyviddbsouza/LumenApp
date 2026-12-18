@@ -35,6 +35,15 @@ async function parseSubscriptionInput(
     amountCents: b.amountCents,
     billingCycle: b.billingCycle === 'yearly' ? 'yearly' : 'monthly',
     nextBillingDate: b.nextBillingDate,
+    // Âncora só quando informada (ex.: Desfazer exclusão recria com a
+    // âncora original); sem ela, o banco deriva/preserva.
+    billingDay:
+      typeof b.billingDay === 'number' &&
+      Number.isInteger(b.billingDay) &&
+      b.billingDay >= 1 &&
+      b.billingDay <= 31
+        ? b.billingDay
+        : undefined,
     cardId,
     accountId,
     status: b.status === 'canceled' ? 'canceled' : 'active',

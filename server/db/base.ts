@@ -88,6 +88,12 @@ export interface DbBase {
   ): Promise<{ created: Transaction[]; skipped: number }>;
   deleteTransaction(userId: string, txId: string): Promise<void>;
   restoreTransaction(userId: string, txId: string): Promise<Transaction>;
+  // recurringOccurrences.ts (geração de assinaturas/recorrentes)
+  generateDueOccurrences(
+    userId: string,
+    data: UserFinancialData,
+    todayISO?: string
+  ): Promise<{ count: number; capped: boolean; attempted: boolean }>;
 }
 
 export type DbConstructor<T = DbBase> = new (...args: any[]) => T;

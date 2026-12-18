@@ -41,8 +41,8 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
           for (const tx of txs) {
             const res = await client.query(
               `INSERT INTO public.lumen_transactions
-               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW())
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, recurrence_source_id, recurrence_occurrence_date, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW())
                ON CONFLICT DO NOTHING
                RETURNING id`,
               [
@@ -63,6 +63,8 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
                 tx.installmentGroupId ?? null,
                 tx.notes ?? null,
                 tx.externalId ?? null,
+                tx.recurrenceSourceId ?? null,
+                tx.recurrenceOccurrenceDate ?? null,
               ]
             );
             if ((res.rowCount ?? 0) > 0) created.push(tx);
@@ -112,7 +114,7 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
           .insert(toInsert.map((tx) => transactionPayload(userId, tx)))
           .select('id');
         if (bulk.error && isMissingColumnError(bulk.error)) {
-          // Migração 011 pendente: insere sem o grupo (não persiste).
+          // Migrações 011/012 pendentes: insere sem grupo/recorrência.
           bulk = await admin
             .from('lumen_transactions')
             .insert(
@@ -122,6 +124,8 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
                   unknown
                 >;
                 delete payload.installment_group_id;
+                delete payload.recurrence_source_id;
+                delete payload.recurrence_occurrence_date;
                 return payload;
               })
             )
@@ -162,8 +166,30 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
           .map((t) => effectiveExternalId(t))
           .filter((id): id is string => Boolean(id))
       );
+      // Id determinístico e chave de ocorrência valem inclusive sobre
+      // soft-deleted: excluir o gerado não o regenera.
+      const existingTxIds = new Set(data.transactions.map((t) => t.id));
+      const existingOccurrences = new Set(
+        data.transactions
+          .filter((t) => t.recurrenceSourceId && t.recurrenceOccurrenceDate)
+          .map((t) => `${t.recurrenceSourceId}|${t.recurrenceOccurrenceDate}`)
+      );
       const created = txs.filter((t) => {
         if (t.externalId && existingIds.has(t.externalId)) {
+          skipped += 1;
+          return false;
+        }
+        if (existingTxIds.has(t.id)) {
+          skipped += 1;
+          return false;
+        }
+        if (
+          t.recurrenceSourceId &&
+          t.recurrenceOccurrenceDate &&
+          existingOccurrences.has(
+            `${t.recurrenceSourceId}|${t.recurrenceOccurrenceDate}`
+          )
+        ) {
           skipped += 1;
           return false;
         }

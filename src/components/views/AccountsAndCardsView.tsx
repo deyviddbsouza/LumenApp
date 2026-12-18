@@ -568,7 +568,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                           : acc
                           ? `${acc.institution} ${acc.name}`
                           : 'Sem vínculo'}{' '}
-                        · Renova em {formatFullDateBR(sub.nextBillingDate)}
+                        ·{' '}
+                        {isActive
+                          ? `Renova em ${formatFullDateBR(sub.nextBillingDate)}`
+                          : 'Pausada · não gera lançamentos'}
                       </p>
                       <p className="mt-1 text-sm font-semibold text-ink whitespace-nowrap">
                         <span className="font-numbers">

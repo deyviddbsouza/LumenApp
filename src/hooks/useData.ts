@@ -105,6 +105,21 @@ export function useData({
           setState(data);
           setSyncError(false);
           setHasLoadedData(true);
+          // Ocorrências de assinatura/recorrente geradas neste
+          // carregamento: avisa uma vez (o servidor só conta as
+          // novas), principalmente quando são várias atrasadas.
+          const generated = data.generatedOccurrences;
+          if (generated && generated.count > 0) {
+            showToast(
+              generated.count === 1
+                ? '1 lançamento de assinatura/recorrente foi gerado como pendente.'
+                : `${generated.count} lançamentos de assinaturas/recorrentes foram gerados como pendentes.${
+                    generated.capped
+                      ? ' Ainda há ocorrências atrasadas; elas continuam na próxima abertura.'
+                      : ''
+                  }`
+            );
+          }
           return;
         }
         // Something changed locally while loading: fetch again instead of
@@ -122,7 +137,7 @@ export function useData({
         setLoadingData(false);
       }
     }
-  }, []);
+  }, [showToast]);
 
 
   /** Invalida refresh em andamento e zera os dados (logout/expiração). */
@@ -647,6 +662,8 @@ export function useData({
         subscriptions: prev.subscriptions.map((s) => (s.id === tempId ? saved : s)),
       }));
       showToast('Assinatura salva');
+      // Cobrança já vencida gera a ocorrência pendente na hora.
+      void refreshData(true);
     } catch (err) {
       // Roll back: restore the previous object on edit, remove only
       // brand-new optimistic items.
@@ -673,6 +690,8 @@ export function useData({
     }));
     try {
       await lumenApi.toggleSubscription(subId);
+      // Reativar com cobrança vencida gera as ocorrências pendentes.
+      void refreshData(true);
     } catch (err) {
       showToast(saveErrorMessage(err, 'Não foi possível atualizar a assinatura. Tente de novo.'), 'error');
       void refreshData(true);

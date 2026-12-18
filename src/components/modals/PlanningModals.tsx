@@ -810,6 +810,11 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
                 onChange={(e) => setNextBillingDate(e.target.value)}
                 className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm font-numbers text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
               />
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                Na data, o Lumen gera o lançamento como pendente e avança
+                a cobrança. Data no passado gera as ocorrências atrasadas
+                como pendentes.
+              </p>
             </div>
           </div>
 

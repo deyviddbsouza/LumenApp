@@ -89,6 +89,8 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             installment_current: t.installmentCurrent ?? null,
             installment_total: t.installmentTotal ?? null,
             installment_group_id: t.installmentGroupId ?? null,
+            recurrence_source_id: t.recurrenceSourceId ?? null,
+            recurrence_occurrence_date: t.recurrenceOccurrenceDate ?? null,
             notes: t.notes ?? null,
             external_id:
               t.externalId ??
@@ -113,6 +115,7 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             amount_cents: s.amountCents,
             billing_cycle: s.billingCycle,
             next_billing_date: s.nextBillingDate,
+            billing_day: s.billingDay ?? null,
             card_id: s.cardId ?? null,
             account_id: s.accountId ?? null,
             status: s.status,

@@ -20,8 +20,8 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
                    target_account_id = $6, card_id = $7, date = $8, status = $9,
                    is_recurring = $10, installment_current = $11, installment_total = $12, installment_group_id = COALESCE($13, installment_group_id), notes = $14,
-                   external_id = COALESCE($15, external_id), updated_at = NOW()
-               WHERE id = $16 AND user_id = $17 AND deleted_at IS NULL`,
+                   external_id = COALESCE($15, external_id), recurrence_source_id = COALESCE($16, recurrence_source_id), recurrence_occurrence_date = COALESCE($17, recurrence_occurrence_date), updated_at = NOW()
+               WHERE id = $18 AND user_id = $19 AND deleted_at IS NULL`,
               [
                 tx.title,
                 tx.amountCents,
@@ -38,6 +38,8 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                 tx.installmentGroupId ?? null,
                 tx.notes ?? null,
                 tx.externalId ?? null,
+                tx.recurrenceSourceId ?? null,
+                tx.recurrenceOccurrenceDate ?? null,
                 tx.id,
                 userId,
               ]
@@ -48,8 +50,8 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
           } else {
             await this.pool.query(
               `INSERT INTO public.lumen_transactions
-               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW())`,
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, recurrence_source_id, recurrence_occurrence_date, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW())`,
               [
                 tx.id,
                 userId,
@@ -68,6 +70,8 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                 tx.installmentGroupId ?? null,
                 tx.notes ?? null,
                 tx.externalId ?? null,
+                tx.recurrenceSourceId ?? null,
+                tx.recurrenceOccurrenceDate ?? null,
               ]
             );
           }
@@ -89,6 +93,13 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
         if (isEdit && !tx.installmentGroupId) {
           delete (payload as Record<string, unknown>).installment_group_id;
         }
+        // Editar ocorrência gerada sem o vínculo preserva a chave de
+        // idempotência já gravada (não regenera nem duplica).
+        if (isEdit && !tx.recurrenceSourceId) {
+          delete (payload as Record<string, unknown>).recurrence_source_id;
+          delete (payload as Record<string, unknown>)
+            .recurrence_occurrence_date;
+        }
         const attempt = (body: typeof payload) =>
           isEdit
             ? admin
@@ -101,9 +112,11 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
             : admin.from('lumen_transactions').insert(body).select('id');
         let { data, error } = await attempt(payload);
         if (error && isMissingColumnError(error)) {
-          // Migração 011 pendente: grava sem o grupo (não persiste).
+          // Migrações 011/012 pendentes: grava sem grupo/recorrência.
           const legacy = { ...payload } as Record<string, unknown>;
           delete legacy.installment_group_id;
+          delete legacy.recurrence_source_id;
+          delete legacy.recurrence_occurrence_date;
           ({ data, error } = await attempt(legacy as typeof payload));
         }
         throwIfRestError(
@@ -128,6 +141,11 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
               externalId: tx.externalId ?? effectiveExternalId(existing),
               installmentGroupId:
                 tx.installmentGroupId ?? existing.installmentGroupId,
+              recurrenceSourceId:
+                tx.recurrenceSourceId ?? existing.recurrenceSourceId,
+              recurrenceOccurrenceDate:
+                tx.recurrenceOccurrenceDate ??
+                existing.recurrenceOccurrenceDate,
             }
           : tx;
       if (saved.externalId) {

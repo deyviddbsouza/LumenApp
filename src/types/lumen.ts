@@ -60,6 +60,16 @@ export interface Transaction {
    * migrados em silêncio e seguem valendo como linha única.
    */
   installmentGroupId?: string;
+  /**
+   * Ocorrência gerada automaticamente: id da assinatura ou do
+   * lançamento recorrente raiz que a gerou, e a data da ocorrência.
+   * O par (fonte, ocorrência) é a chave de idempotência da geração
+   * (único no servidor, inclusive sobre soft-deleted): abrir em dois
+   * aparelhos não duplica e excluir o gerado não o regenera.
+   * Ausente em lançamento manual/importado e na raiz recorrente.
+   */
+  recurrenceSourceId?: string;
+  recurrenceOccurrenceDate?: string;
   notes?: string;
   /**
    * Identificador externo estável (FITID do extrato), quando importado.
@@ -84,6 +94,12 @@ export interface Subscription {
   amountCents: number;
   billingCycle: 'monthly' | 'yearly';
   nextBillingDate: string; // YYYY-MM-DD
+  /**
+   * Dia âncora da cobrança (1–31): cobrança dia 31 gera 28/29 em
+   * fevereiro e volta a 31 em março. Sem ele, a âncora é o dia da
+   * nextBillingDate atual (registros antigos).
+   */
+  billingDay?: number;
   cardId?: string;
   accountId?: string;
   status: 'active' | 'canceled';

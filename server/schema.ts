@@ -125,6 +125,13 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   // Grupo de parcelas (migração 011): liga as linhas de uma compra
   // parcelada. NULL = avulso ou registro antigo sem grupo.
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS installment_group_id TEXT;`,
+  // Ocorrências geradas (migração 012): fonte + data da ocorrência,
+  // chave única de idempotência inclusive sobre soft-deleted.
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS recurrence_source_id TEXT;`,
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS recurrence_occurrence_date TEXT;`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_lumen_tx_recurrence_occurrence
+     ON public.lumen_transactions (user_id, recurrence_source_id, recurrence_occurrence_date)
+     WHERE recurrence_source_id IS NOT NULL AND recurrence_occurrence_date IS NOT NULL;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS notes TEXT;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
   // Soft delete: excluir marca deleted_at; o Desfazer limpa e restaura o
@@ -178,6 +185,12 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_subscriptions ADD COLUMN IF NOT EXISTS card_id TEXT;`,
   `ALTER TABLE public.lumen_subscriptions ADD COLUMN IF NOT EXISTS account_id TEXT;`,
   `ALTER TABLE public.lumen_subscriptions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  // Dia âncora da cobrança (migração 012): 31 gera 28/29 em fevereiro
+  // e volta a 31 em março.
+  `ALTER TABLE public.lumen_subscriptions ADD COLUMN IF NOT EXISTS billing_day INTEGER;`,
+  `UPDATE public.lumen_subscriptions
+     SET billing_day = substring(next_billing_date FROM 9 FOR 2)::INTEGER
+     WHERE billing_day IS NULL AND next_billing_date ~ '^\d{4}-\d{2}-\d{2}$';`,
 
   `CREATE TABLE IF NOT EXISTS public.lumen_budgets (
     id TEXT PRIMARY KEY,
