@@ -14,7 +14,7 @@ import {
   selectRecurringRoots,
 } from '../../src/utils/recurringOccurrences.ts';
 import { serverTodayISO } from './recurringOccurrences.ts';
-import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_SPLIT, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory, mapRowToBudget, mapRowToGoal, mapRowToGoalContribution } from './shared.ts';
+import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_RECONCILED, TRANSACTION_COLUMNS_NO_SPLIT, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory, mapRowToBudget, mapRowToGoal, mapRowToGoalContribution } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Leitura consolidada dos dados financeiros e limpeza total. */
@@ -308,22 +308,28 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
           }
         };
         const [accRes, cardRes, txRes, subRes, budRes, goalRes, contribRes, catRes] = await Promise.all([
-          this.pool.query(
+          // Soft delete (015): excluídas somem; fallback pré-migração.
+          queryWithFallback(
             `SELECT id, name, institution, kind, initial_balance_cents, yield_label
-             FROM public.lumen_accounts WHERE user_id = $1 ORDER BY created_at ASC`,
-            [userId]
+             FROM public.lumen_accounts WHERE user_id = $1 AND deleted_at IS NULL ORDER BY created_at ASC`,
+            `SELECT id, name, institution, kind, initial_balance_cents, yield_label
+             FROM public.lumen_accounts WHERE user_id = $1 ORDER BY created_at ASC`
           ),
-          this.pool.query(
+          queryWithFallback(
             `SELECT id, name, issuer, last_four, limit_cents, closing_day, due_day, network
-             FROM public.lumen_credit_cards WHERE user_id = $1 ORDER BY created_at ASC`,
-            [userId]
+             FROM public.lumen_credit_cards WHERE user_id = $1 AND deleted_at IS NULL ORDER BY created_at ASC`,
+            `SELECT id, name, issuer, last_four, limit_cents, closing_day, due_day, network
+             FROM public.lumen_credit_cards WHERE user_id = $1 ORDER BY created_at ASC`
           ),
-          this.pool.query(
+          queryWithFallback(
             `SELECT ${TRANSACTION_COLUMNS}
              FROM public.lumen_transactions
              WHERE user_id = $1 AND deleted_at IS NULL
              ORDER BY date DESC, created_at DESC`,
-            [userId]
+            `SELECT ${TRANSACTION_COLUMNS_NO_RECONCILED}
+             FROM public.lumen_transactions
+             WHERE user_id = $1 AND deleted_at IS NULL
+             ORDER BY date DESC, created_at DESC`
           ),
           this.pool.query(
             `SELECT id, name, category, amount_cents, billing_cycle, next_billing_date, billing_day, card_id, account_id, status
@@ -468,6 +474,18 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
           } catch (err) {
             if (!isMissingColumnError(err)) throw err;
             try {
+              // Migração 015 pendente: sem reconciliação/ajuste.
+              return await fetchAll(
+                'lumen_transactions',
+                TRANSACTION_COLUMNS_NO_RECONCILED,
+                'date',
+                false,
+                true
+              );
+            } catch (err015) {
+              if (!isMissingColumnError(err015)) throw err015;
+            }
+            try {
               // Migração 013 pendente: sem a coluna da divisão.
               return await fetchAll(
                 'lumen_transactions',
@@ -545,18 +563,39 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
         };
         const [accRows, cardRows, txRows, subRows, budRows, goalRows, contribRows, catRows] =
           await Promise.all([
+            // Soft delete (015): só visíveis; pré-migração a coluna
+            // não existe e o filtro falha — lista sem filtro então
+            // (nenhuma excluída pode existir ainda).
             fetchAll(
               'lumen_accounts',
               'id, name, institution, kind, initial_balance_cents, yield_label',
               'created_at',
+              true,
               true
-            ),
+            ).catch((err) => {
+              if (!isMissingColumnError(err)) throw err;
+              return fetchAll(
+                'lumen_accounts',
+                'id, name, institution, kind, initial_balance_cents, yield_label',
+                'created_at',
+                true
+              );
+            }),
             fetchAll(
               'lumen_credit_cards',
               'id, name, issuer, last_four, limit_cents, closing_day, due_day, network',
               'created_at',
+              true,
               true
-            ),
+            ).catch((err) => {
+              if (!isMissingColumnError(err)) throw err;
+              return fetchAll(
+                'lumen_credit_cards',
+                'id, name, issuer, last_four, limit_cents, closing_day, due_day, network',
+                'created_at',
+                true
+              );
+            }),
             fetchTransactions(),
             fetchSubscriptions(),
             fetchWithFallback(
@@ -619,7 +658,12 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
       // Local: devolve cópia sem os soft-deleted (o armazenamento cru,
       // com deletedAt, fica em getLocalData para as mutações internas).
       const raw = this.getLocalData(userId);
-      return { ...raw, transactions: visibleTransactions(raw.transactions) };
+      return {
+        ...raw,
+        accounts: raw.accounts.filter((a) => !a.deletedAt),
+        cards: raw.cards.filter((c) => !c.deletedAt),
+        transactions: visibleTransactions(raw.transactions),
+      };
     }
     // "Limpar meus dados" apaga tudo de verdade, inclusive soft-deleted
     // (DELETE sem filtro de deleted_at nos três modos).

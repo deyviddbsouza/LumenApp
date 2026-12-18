@@ -81,6 +81,9 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   );`,
   `ALTER TABLE public.lumen_accounts ADD COLUMN IF NOT EXISTS yield_label TEXT;`,
   `ALTER TABLE public.lumen_accounts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  // Soft delete de conta/cartão (migração 015): Desfazer restaura com
+  // os mesmos ids; purge após 30 dias.
+  `ALTER TABLE public.lumen_accounts ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;`,
 
   `CREATE TABLE IF NOT EXISTS public.lumen_credit_cards (
     id TEXT PRIMARY KEY,
@@ -96,6 +99,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );`,
   `ALTER TABLE public.lumen_credit_cards ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
+  `ALTER TABLE public.lumen_credit_cards ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;`,
 
   `CREATE TABLE IF NOT EXISTS public.lumen_transactions (
     id TEXT PRIMARY KEY,
@@ -138,6 +142,9 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS lumen_transactions_split_group_idx
      ON public.lumen_transactions (user_id, split_group_id)
      WHERE split_group_id IS NOT NULL;`,
+  // Reconciliação + ajuste de saldo (migração 015).
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS reconciled_at TIMESTAMPTZ;`,
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS is_balance_adjustment BOOLEAN NOT NULL DEFAULT FALSE;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS notes TEXT;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
   // Soft delete: excluir marca deleted_at; o Desfazer limpa e restaura o

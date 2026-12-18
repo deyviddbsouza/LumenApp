@@ -7,7 +7,9 @@ import {
   asyncHandler,
   isBoundedCents,
   isNonEmptyString,
+  isValidISODate,
   requireAuth,
+  resolveClientTodayISO,
   type AuthenticatedRequest,
 } from '../http.ts';
 
@@ -71,6 +73,42 @@ app.delete(
   asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     await lumenDb.deleteAccount(req.userId!, req.params.id);
     res.json({ ok: true });
+  })
+);
+
+// Desfazer exclusão da conta: restaura conta + lançamentos da
+// cascata com os mesmos ids (soft delete, retenção de 30 dias).
+app.post(
+  '/api/accounts/:id/restore',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
+    const account = await lumenDb.restoreAccount(req.userId!, req.params.id);
+    res.json(account);
+  })
+);
+
+// Ajuste de saldo: lançamento datado "Ajuste de saldo" pela
+// diferença até o alvo (não reescreve o saldo inicial).
+app.post(
+  '/api/accounts/:id/adjust-balance',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
+    const b = req.body ?? {};
+    if (!isBoundedCents(b.targetBalanceCents)) {
+      res.status(400).json({ error: 'Saldo alvo inválido.' });
+      return;
+    }
+    const date =
+      b.date !== undefined && isValidISODate(b.date)
+        ? b.date
+        : resolveClientTodayISO(b.today);
+    const result = await lumenDb.adjustAccountBalance(
+      req.userId!,
+      req.params.id,
+      b.targetBalanceCents,
+      date
+    );
+    res.json(result);
   })
 );
 }

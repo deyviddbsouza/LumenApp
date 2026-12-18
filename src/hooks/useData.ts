@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   createEmptyState,
-  getAccountBalanceCents,
   type LumenState,
 } from '../data/lumenRepository';
 import {
@@ -406,6 +405,48 @@ export function useData({
     }
   };
 
+  /** Marca/desmarca "conferido com o extrato" (otimista, grupo inteiro). */
+  const handleToggleReconciled = async (txId: string) => {
+    if (guardTempItem(txId) || !beginInFlight(`reconciled:${txId}`)) return;
+    const anchor = state.transactions.find((tx) => tx.id === txId);
+    if (!anchor) {
+      endInFlight(`reconciled:${txId}`);
+      return;
+    }
+    const groupIds = new Set(
+      anchor.splitGroupId
+        ? splitGroupMembers(state.transactions, anchor).map((t) => t.id)
+        : [txId]
+    );
+    const nextReconciled = !anchor.reconciledAt;
+    const optimisticAt = nextReconciled ? new Date().toISOString() : undefined;
+    applyLocal((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((tx) =>
+        groupIds.has(tx.id) ? { ...tx, reconciledAt: optimisticAt } : tx
+      ),
+    }));
+    try {
+      const saved = await lumenApi.setTransactionReconciled(
+        txId,
+        nextReconciled
+      );
+      const byId = new Map(saved.map((t) => [t.id, t]));
+      applyLocal((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) => byId.get(t.id) ?? t),
+      }));
+    } catch (err) {
+      showToast(
+        saveErrorMessage(err, 'Não foi possível marcar como conferido.'),
+        'error'
+      );
+      void refreshData(true);
+    } finally {
+      endInFlight(`reconciled:${txId}`);
+    }
+  };
+
   /**
    * Exclui um lançamento direto (sem confirmação) e oferece Desfazer no
    * toast por ~6s. A exclusão é soft delete no servidor e o Desfazer
@@ -690,49 +731,96 @@ export function useData({
     }
   };
 
+  /**
+   * Ajuste de saldo = lançamento datado "Ajuste de saldo" criado
+   * pelo servidor pela diferença até o alvo. Não reescreve o saldo
+   * inicial nem o histórico; o lançamento aparece na lista e pode
+   * ser editado/excluído (o saldo acompanha).
+   */
   const handleAdjustAccountBalance = async (
     acc: Account,
     targetBalanceCents: number,
-    // Saldo atual conhecido por quem chama (ex.: resultante da importação
-    // que acabou de acontecer, ainda não refletido em state.transactions
-    // desta closure). Sem isso, ajustar logo após importar contaria os
-    // lançamentos importados duas vezes.
-    knownCurrentBalanceCents?: number
+    // Mantido por compatibilidade com a importação: o servidor
+    // recalcula do banco (importação já gravada), sem contar duas vezes.
+    _knownCurrentBalanceCents?: number
   ) => {
     if (guardTempItem(acc.id)) {
       throw new Error('Conta ainda está salvando. Tente de novo.');
     }
-    const currentBalanceCents =
-      knownCurrentBalanceCents ??
-      getAccountBalanceCents(acc, state.transactions);
-    const deltaCents = targetBalanceCents - currentBalanceCents;
-    if (deltaCents === 0) return;
-    const { id, ...rest } = acc;
-    await handleSaveAccount(
-      { ...rest, initialBalanceCents: acc.initialBalanceCents + deltaCents },
-      id,
-      { rethrow: true }
+    const { transaction } = await lumenApi.adjustAccountBalance(
+      acc.id,
+      targetBalanceCents
     );
+    if (transaction) {
+      applyLocal((prev) => ({
+        ...prev,
+        transactions: [
+          transaction,
+          ...prev.transactions.filter((t) => t.id !== transaction.id),
+        ],
+      }));
+      showToast('Saldo ajustado — lançamento de ajuste criado');
+    }
   };
 
+  /**
+   * Excluir conta: soft delete em cascata no servidor (conta +
+   * lançamentos), com Desfazer que restaura tudo com os mesmos
+   * ids. Assinaturas mantêm o vínculo (geração pausa até restaurar
+   * ou o purge de 30 dias desvincular).
+   */
   const handleDeleteAccount = async (accId: string) => {
+    const account = state.accounts.find((a) => a.id === accId);
+    const linkedTxs = state.transactions.filter(
+      (t) => t.accountId === accId || t.targetAccountId === accId
+    );
+    const linkedIds = new Set(linkedTxs.map((t) => t.id));
     applyLocal((prev) => ({
       ...prev,
       accounts: prev.accounts.filter((a) => a.id !== accId),
-      transactions: prev.transactions.filter(
-        (t) => t.accountId !== accId && t.targetAccountId !== accId
-      ),
-      subscriptions: prev.subscriptions.map((s) =>
-        s.accountId === accId ? { ...s, accountId: undefined } : s
-      ),
+      transactions: prev.transactions.filter((t) => !linkedIds.has(t.id)),
     }));
-    try {
-      await lumenApi.deleteAccount(accId);
-      showToast('Conta excluída');
-    } catch (err) {
-      showToast(saveErrorMessage(err, 'Não foi possível excluir a conta. Tente de novo.'), 'error');
-      void refreshData(true);
-    }
+    let deleted = false;
+    const deletion = (async () => {
+      try {
+        await lumenApi.deleteAccount(accId);
+        deleted = true;
+      } catch (err) {
+        showToast(saveErrorMessage(err, 'Não foi possível excluir a conta. Tente de novo.'), 'error');
+        void refreshData(true);
+      }
+    })();
+    showToast('Conta excluída', 'success', {
+      label: 'Desfazer',
+      onClick: () => {
+        void (async () => {
+          await deletion;
+          if (!deleted || !account) return;
+          applyLocal((prev) => ({
+            ...prev,
+            accounts: prev.accounts.some((a) => a.id === accId)
+              ? prev.accounts
+              : [...prev.accounts, account],
+            transactions: [
+              ...linkedTxs.filter(
+                (t) => !prev.transactions.some((x) => x.id === t.id)
+              ),
+              ...prev.transactions,
+            ],
+          }));
+          try {
+            await lumenApi.restoreAccount(accId);
+            showToast('Conta restaurada');
+          } catch (err) {
+            showToast(
+              saveErrorMessage(err, 'Não foi possível restaurar a conta.'),
+              'error'
+            );
+            void refreshData(true);
+          }
+        })();
+      },
+    });
   };
 
   /* ---------------- CARDS CRUD ---------------- */
@@ -772,22 +860,57 @@ export function useData({
     }
   };
 
+  /** Excluir cartão: soft delete em cascata com Desfazer (idem conta). */
   const handleDeleteCard = async (cardId: string) => {
+    const card = state.cards.find((c) => c.id === cardId);
+    const linkedTxs = state.transactions.filter((t) => t.cardId === cardId);
+    const linkedIds = new Set(linkedTxs.map((t) => t.id));
     applyLocal((prev) => ({
       ...prev,
       cards: prev.cards.filter((c) => c.id !== cardId),
-      transactions: prev.transactions.filter((t) => t.cardId !== cardId),
-      subscriptions: prev.subscriptions.map((s) =>
-        s.cardId === cardId ? { ...s, cardId: undefined } : s
-      ),
+      transactions: prev.transactions.filter((t) => !linkedIds.has(t.id)),
     }));
-    try {
-      await lumenApi.deleteCard(cardId);
-      showToast('Cartão excluído');
-    } catch (err) {
-      showToast(saveErrorMessage(err, 'Não foi possível excluir o cartão. Tente de novo.'), 'error');
-      void refreshData(true);
-    }
+    let deleted = false;
+    const deletion = (async () => {
+      try {
+        await lumenApi.deleteCard(cardId);
+        deleted = true;
+      } catch (err) {
+        showToast(saveErrorMessage(err, 'Não foi possível excluir o cartão. Tente de novo.'), 'error');
+        void refreshData(true);
+      }
+    })();
+    showToast('Cartão excluído', 'success', {
+      label: 'Desfazer',
+      onClick: () => {
+        void (async () => {
+          await deletion;
+          if (!deleted || !card) return;
+          applyLocal((prev) => ({
+            ...prev,
+            cards: prev.cards.some((c) => c.id === cardId)
+              ? prev.cards
+              : [...prev.cards, card],
+            transactions: [
+              ...linkedTxs.filter(
+                (t) => !prev.transactions.some((x) => x.id === t.id)
+              ),
+              ...prev.transactions,
+            ],
+          }));
+          try {
+            await lumenApi.restoreCard(cardId);
+            showToast('Cartão restaurado');
+          } catch (err) {
+            showToast(
+              saveErrorMessage(err, 'Não foi possível restaurar o cartão.'),
+              'error'
+            );
+            void refreshData(true);
+          }
+        })();
+      },
+    });
   };
 
   const handlePayCardInvoice = async (cardId: string, accountId: string) => {
@@ -1224,8 +1347,8 @@ export function useData({
     askConfirm({
       title: 'Excluir conta?',
       description: acc
-        ? `A conta "${acc.institution} · ${acc.name}" e seus ${txCount} lançamento(s) serão apagados permanentemente. Assinaturas vinculadas ficarão sem conta.`
-        : 'Esta conta e seus lançamentos serão apagados permanentemente.',
+        ? `A conta "${acc.institution} · ${acc.name}" e seus ${txCount} lançamento(s) serão excluídos. Dá para desfazer logo depois; após 30 dias, a exclusão vira definitiva. Assinaturas vinculadas pausam a geração até restaurar.`
+        : 'Esta conta e seus lançamentos serão excluídos, com Desfazer logo depois.',
       confirmLabel: 'Excluir conta',
       onConfirm: () => handleDeleteAccount(accId),
     });
@@ -1238,8 +1361,8 @@ export function useData({
     askConfirm({
       title: 'Excluir cartão?',
       description: card
-        ? `O cartão "${card.issuer} ${card.name}" e seus ${txCount} lançamento(s), incluindo a fatura em aberto, serão apagados permanentemente.`
-        : 'Este cartão e seus lançamentos serão apagados permanentemente.',
+        ? `O cartão "${card.issuer} ${card.name}" e seus ${txCount} lançamento(s), incluindo a fatura em aberto, serão excluídos. Dá para desfazer logo depois; após 30 dias, a exclusão vira definitiva.`
+        : 'Este cartão e seus lançamentos serão excluídos, com Desfazer logo depois.',
       confirmLabel: 'Excluir cartão',
       onConfirm: () => handleDeleteCard(cardId),
     });
@@ -1290,6 +1413,7 @@ export function useData({
     handleQuickCommit,
     handleImportTransactions,
     handleTogglePaid,
+    handleToggleReconciled,
     deleteTransactionWithUndo,
     handleBulkTransactionAction,
     handleSaveAccount,

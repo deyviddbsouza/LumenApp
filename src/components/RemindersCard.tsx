@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, ChevronRight, Clock, CreditCard, Gauge, Target } from 'lucide-react';
+import { Bell, ChevronRight, Clock, CreditCard, Gauge, Repeat, Target, TrendingDown } from 'lucide-react';
 import type { Reminder } from '../utils/reminders';
 import { Button } from './ui/Button';
 import { formatBRL, formatDateBR } from '../utils/formatters';
@@ -18,6 +18,9 @@ const KIND_ICON = {
   'overdue-pending': Clock,
   'budget-limit': Gauge,
   'goal-overdue': Target,
+  'subscription-renewal': Repeat,
+  'negative-projected-balance': TrendingDown,
+  'card-limit': Gauge,
 } as const;
 
 /** Central de avisos da tela principal; some quando não há avisos. */
@@ -47,6 +50,22 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
     }
     if (r.kind === 'goal-overdue') {
       return `Meta em atraso · ${r.goalTitle}`;
+    }
+    if (r.kind === 'subscription-renewal') {
+      if (r.count === 1) {
+        return (r.daysUntilDue ?? 0) === 0
+          ? `Assinatura renova hoje · ${r.singleTitle}`
+          : `Assinatura renova em ${r.daysUntilDue} dia(s) · ${r.singleTitle}`;
+      }
+      return `${r.count} assinaturas renovam em até 3 dias`;
+    }
+    if (r.kind === 'negative-projected-balance') {
+      return 'Saldo projetado negativo';
+    }
+    if (r.kind === 'card-limit') {
+      return (r.percent ?? 0) >= 100
+        ? `Limite do cartão estourado · ${r.cardLabel}`
+        : `Cartão perto do limite · ${r.cardLabel}`;
     }
     return (r.percent ?? 0) >= 100
       ? `Orçamento estourado · ${r.category}`
@@ -84,6 +103,56 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
               <span className="font-numbers">{formatDateBR(r.oldestDate)}</span>
             </>
           )}
+        </>
+      );
+    }
+    if (r.kind === 'subscription-renewal') {
+      return (
+        <>
+          <span className="font-numbers font-semibold text-expense-text">
+            {money(r.amountCents)}
+          </span>
+          {r.dueDate && (
+            <>
+              {' '}· próxima cobrança{' '}
+              <span className="font-numbers">{formatDateBR(r.dueDate)}</span>
+            </>
+          )}
+          {r.count !== undefined && r.count > 1 && r.subscriptionNames && (
+            <> · {r.subscriptionNames.join(', ')}</>
+          )}
+        </>
+      );
+    }
+    if (r.kind === 'negative-projected-balance') {
+      return (
+        <>
+          pode chegar a{' '}
+          <span className="font-numbers font-semibold text-expense-text">
+            {money(r.amountCents)}
+          </span>
+          {r.projectedDate && (
+            <>
+              {' '}em{' '}
+              <span className="font-numbers">
+                {formatDateBR(r.projectedDate)}
+              </span>
+            </>
+          )}{' '}
+          com pendências e faturas previstas
+        </>
+      );
+    }
+    if (r.kind === 'card-limit') {
+      return (
+        <>
+          <span className="font-numbers font-semibold text-ink">
+            {money(r.amountCents)}
+          </span>{' '}
+          comprometidos de{' '}
+          <span className="font-numbers">{money(r.limitCents ?? 0)}</span> (
+          <span className="font-numbers font-semibold">{r.percent}%</span> do
+          limite)
         </>
       );
     }

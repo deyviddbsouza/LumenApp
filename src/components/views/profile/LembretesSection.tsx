@@ -32,6 +32,21 @@ const REMINDER_TOGGLES: Array<{
     label: 'Meta em atraso',
     subtitle: 'Meta que passou da data-alvo sem atingir o valor',
   },
+  {
+    kind: 'subscription-renewal',
+    label: 'Assinatura a renovar',
+    subtitle: 'Cobrança nos próximos 3 dias, agrupada num aviso só',
+  },
+  {
+    kind: 'negative-projected-balance',
+    label: 'Saldo projetado negativo',
+    subtitle: 'Pendências e faturas podem deixar o saldo negativo em 30 dias',
+  },
+  {
+    kind: 'card-limit',
+    label: 'Cartão perto do limite',
+    subtitle: 'Comprometido a partir de 80% do limite do cartão',
+  },
 ];
 
 interface LembretesSectionProps {

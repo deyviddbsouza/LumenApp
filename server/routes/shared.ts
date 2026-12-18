@@ -184,5 +184,14 @@ export function parseTransactionInput(
     notes,
     externalId,
     splits,
+    // Importado do extrato nasce conferido; a data vem do cliente da
+    // importação e é validada como ISO. isBalanceAdjustment NUNCA
+    // vem do cliente (só a rota de ajuste cria) — editar um ajuste
+    // preserva a flag no servidor.
+    reconciledAt:
+      typeof b.reconciledAt === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(b.reconciledAt)
+        ? b.reconciledAt
+        : undefined,
   };
 }

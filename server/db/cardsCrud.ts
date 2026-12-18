@@ -1,5 +1,5 @@
 import type { CreditCard } from '../../src/types/lumen.ts';
-import { DbHttpError, throwIfRestError, assertSafeId } from './shared.ts';
+import { DbHttpError, throwIfRestError, assertSafeId, isMissingColumnError, cascadeDeletedAt } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Cartões: CRUD. */
@@ -16,7 +16,7 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
           const res = await this.pool.query(
             `UPDATE public.lumen_credit_cards
              SET name = $1, issuer = $2, last_four = $3, limit_cents = $4, closing_day = $5, due_day = $6, network = $7, updated_at = NOW()
-             WHERE id = $8 AND user_id = $9`,
+             WHERE id = $8 AND user_id = $9 AND deleted_at IS NULL`,
             [
               card.name,
               card.issuer,
@@ -66,12 +66,23 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
           updated_at: new Date().toISOString(),
         };
         if (isEdit) {
-          const { data, error } = await this.supabaseAdmin
+          // Só visível: editar excluída é 404 (fallback pré-015 sem a coluna).
+          let attempt = await this.supabaseAdmin
             .from('lumen_credit_cards')
             .update(payload)
             .eq('id', card.id)
             .eq('user_id', userId)
+            .is('deleted_at', null)
             .select('id');
+          if (attempt.error && isMissingColumnError(attempt.error)) {
+            attempt = await this.supabaseAdmin
+              .from('lumen_credit_cards')
+              .update(payload)
+              .eq('id', card.id)
+              .eq('user_id', userId)
+              .select('id');
+          }
+          const { data, error } = attempt;
           throwIfRestError(error, 'Erro ao atualizar cartão');
           if (!data || data.length === 0) {
             throw new DbHttpError(404, 'Cartão não encontrado.');
@@ -99,10 +110,114 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
       return card;
     }
 
-    // Idem conta: excluir cartão apaga de vez os lançamentos dele,
-    // inclusive soft-deleted.
+    /**
+     * Excluir cartão = soft delete em cascata (idem conta): marca o
+     * cartão e os lançamentos dele com o mesmo deleted_at; Desfazer
+     * restaura tudo com os mesmos ids (parcelas/splits inclusos,
+     * pois são linhas do cartão). Assinaturas vinculadas mantêm o
+     * vínculo e a geração pausa enquanto o cartão estiver
+     * excluído. Purge após 30 dias. Pré-015: exclusão dura antiga.
+     */
     async deleteCard(userId: string, cardId: string): Promise<void> {
       assertSafeId(cardId, 'Cartão');
+      if (this.isPostgresActive() && this.pool) {
+        const client = await this.pool.connect();
+        try {
+          await client.query('BEGIN');
+          const maxDeleted = await client.query(
+            `SELECT MAX(deleted_at) AS max_deleted
+             FROM public.lumen_transactions
+             WHERE user_id = $1 AND card_id = $2`,
+            [userId, cardId]
+          );
+          const nowIso = cascadeDeletedAt(
+            maxDeleted.rows[0]?.max_deleted as string | Date | null
+          );
+          const card = await client.query(
+            `UPDATE public.lumen_credit_cards SET deleted_at = $3, updated_at = NOW()
+             WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+             RETURNING id`,
+            [cardId, userId, nowIso]
+          );
+          if ((card.rowCount ?? 0) > 0) {
+            await client.query(
+              `UPDATE public.lumen_transactions SET deleted_at = $3, updated_at = NOW()
+               WHERE user_id = $1 AND card_id = $2 AND deleted_at IS NULL`,
+              [userId, cardId, nowIso]
+            );
+          }
+          await client.query('COMMIT');
+        } catch (err) {
+          await client.query('ROLLBACK');
+          if (!isMissingColumnError(err)) throw err;
+          await this.hardDeleteCard(userId, cardId);
+        } finally {
+          client.release();
+        }
+        return;
+      }
+
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const maxDeleted = await this.supabaseAdmin
+          .from('lumen_transactions')
+          .select('deleted_at')
+          .eq('user_id', userId)
+          .eq('card_id', cardId)
+          .not('deleted_at', 'is', null)
+          .order('deleted_at', { ascending: false })
+          .limit(1);
+        if (maxDeleted.error && isMissingColumnError(maxDeleted.error)) {
+          await this.hardDeleteCard(userId, cardId);
+          return;
+        }
+        throwIfRestError(maxDeleted.error, 'Erro ao excluir cartão');
+        const nowIso = cascadeDeletedAt(
+          (maxDeleted.data?.[0]?.deleted_at as string | undefined) ?? null
+        );
+        const card = await this.supabaseAdmin
+          .from('lumen_credit_cards')
+          .update({ deleted_at: nowIso, updated_at: nowIso })
+          .eq('id', cardId)
+          .eq('user_id', userId)
+          .is('deleted_at', null)
+          .select('id');
+        if (card.error && isMissingColumnError(card.error)) {
+          await this.hardDeleteCard(userId, cardId);
+          return;
+        }
+        throwIfRestError(card.error, 'Erro ao excluir cartão');
+        if (card.data && card.data.length > 0) {
+          const tx = await this.supabaseAdmin
+            .from('lumen_transactions')
+            .update({ deleted_at: nowIso, updated_at: nowIso })
+            .eq('user_id', userId)
+            .eq('card_id', cardId)
+            .is('deleted_at', null);
+          throwIfRestError(tx.error, 'Erro ao excluir lançamentos do cartão');
+        }
+        return;
+      }
+
+      const data = this.getLocalData(userId);
+      const card = data.cards.find((c) => c.id === cardId);
+      if (card && !card.deletedAt) {
+        const nowIso = cascadeDeletedAt(
+          data.transactions
+            .filter((tx) => tx.deletedAt && tx.cardId === cardId)
+            .map((tx) => tx.deletedAt as string)
+            .sort()
+            .at(-1) ?? null
+        );
+        card.deletedAt = nowIso;
+        for (const tx of data.transactions) {
+          if (!tx.deletedAt && tx.cardId === cardId) tx.deletedAt = nowIso;
+        }
+        this.saveLocal();
+        await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+      }
+    }
+
+    private async hardDeleteCard(userId: string, cardId: string): Promise<void> {
       if (this.isPostgresActive() && this.pool) {
         const client = await this.pool.connect();
         try {
@@ -128,7 +243,6 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
         }
         return;
       }
-
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
         const txDelete = await this.supabaseAdmin
           .from('lumen_transactions')
@@ -148,21 +262,114 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
           .eq('id', cardId)
           .eq('user_id', userId);
         throwIfRestError(cardDelete.error, 'Erro ao excluir cartão');
-        return;
+      }
+    }
+
+    /** Desfaz a exclusão do cartão e da cascata, mesmos ids. */
+    async restoreCard(userId: string, cardId: string): Promise<CreditCard> {
+      assertSafeId(cardId, 'Cartão');
+      if (this.isPostgresActive() && this.pool) {
+        const client = await this.pool.connect();
+        try {
+          await client.query('BEGIN');
+          const res = await client.query(
+            `SELECT id, name, issuer, last_four, limit_cents, closing_day, due_day, network, deleted_at
+             FROM public.lumen_credit_cards WHERE id = $1 AND user_id = $2`,
+            [cardId, userId]
+          );
+          const row = res.rows[0];
+          if (!row) throw new DbHttpError(404, 'Cartão não encontrado.');
+          if (row.deleted_at) {
+            await client.query(
+              `UPDATE public.lumen_transactions SET deleted_at = NULL, updated_at = NOW()
+               WHERE user_id = $1 AND deleted_at = $2 AND card_id = $3`,
+              [userId, row.deleted_at, cardId]
+            );
+            await client.query(
+              `UPDATE public.lumen_credit_cards SET deleted_at = NULL, updated_at = NOW()
+               WHERE id = $1 AND user_id = $2`,
+              [cardId, userId]
+            );
+          }
+          await client.query('COMMIT');
+          return {
+            id: String(row.id),
+            name: String(row.name),
+            issuer: String(row.issuer),
+            lastFour: String(row.last_four),
+            limitCents: Number(row.limit_cents),
+            closingDay: Number(row.closing_day),
+            dueDay: Number(row.due_day),
+            network: row.network,
+          };
+        } catch (err) {
+          await client.query('ROLLBACK');
+          if (isMissingColumnError(err)) {
+            throw new DbHttpError(404, 'Cartão não encontrado.');
+          }
+          throw err;
+        } finally {
+          client.release();
+        }
+      }
+
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const admin = this.supabaseAdmin;
+        const { data, error } = await admin
+          .from('lumen_credit_cards')
+          .select('id, name, issuer, last_four, limit_cents, closing_day, due_day, network, deleted_at')
+          .eq('id', cardId)
+          .eq('user_id', userId)
+          .limit(1);
+        if (error && isMissingColumnError(error)) {
+          throw new DbHttpError(404, 'Cartão não encontrado.');
+        }
+        throwIfRestError(error, 'Erro ao restaurar cartão');
+        const row = (data ?? [])[0] as Record<string, unknown> | undefined;
+        if (!row) throw new DbHttpError(404, 'Cartão não encontrado.');
+        if (row.deleted_at) {
+          const tx = await admin
+            .from('lumen_transactions')
+            .update({ deleted_at: null, updated_at: new Date().toISOString() })
+            .eq('user_id', userId)
+            .eq('deleted_at', String(row.deleted_at))
+            .eq('card_id', cardId);
+          throwIfRestError(tx.error, 'Erro ao restaurar lançamentos do cartão');
+          const card = await admin
+            .from('lumen_credit_cards')
+            .update({ deleted_at: null, updated_at: new Date().toISOString() })
+            .eq('id', cardId)
+            .eq('user_id', userId);
+          throwIfRestError(card.error, 'Erro ao restaurar cartão');
+        }
+        return {
+          id: String(row.id),
+          name: String(row.name),
+          issuer: String(row.issuer),
+          lastFour: String(row.last_four),
+          limitCents: Number(row.limit_cents),
+          closingDay: Number(row.closing_day),
+          dueDay: Number(row.due_day),
+          network: row.network as CreditCard['network'],
+        };
       }
 
       const data = this.getLocalData(userId);
-      data.cards = data.cards.filter((c) => c.id !== cardId);
-      data.transactions = data.transactions.filter((t) => t.cardId !== cardId);
-      data.subscriptions = data.subscriptions.map((s) =>
-        s.cardId === cardId ? { ...s, cardId: undefined } : s
-      );
-      this.saveLocal();
-
-      const rls = await this.getUserRlsClient(userId);
-      if (rls) {
-        await rls.from('lumen_credit_cards').delete().eq('id', cardId).eq('user_id', userId);
+      const card = data.cards.find((c) => c.id === cardId);
+      if (!card) throw new DbHttpError(404, 'Cartão não encontrado.');
+      if (card.deletedAt) {
+        const cascadeAt = card.deletedAt;
+        delete card.deletedAt;
+        for (const tx of data.transactions) {
+          if (tx.deletedAt === cascadeAt && tx.cardId === cardId) {
+            delete tx.deletedAt;
+          }
+        }
+        this.saveLocal();
+        await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
       }
+      const { deletedAt: _deletedAt, ...visible } = card;
+      return visible;
     }
   };
 }

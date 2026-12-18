@@ -284,4 +284,22 @@ app.post(
     res.json(restored);
   })
 );
+
+// Conferido com o extrato: marca/desmarca (grupo dividido inteiro).
+app.patch(
+  '/api/transactions/:id/reconciled',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
+    if (typeof req.body?.reconciled !== 'boolean') {
+      res.status(400).json({ error: 'Informe se está conferido.' });
+      return;
+    }
+    const transactions = await lumenDb.setTransactionReconciled(
+      req.userId!,
+      req.params.id,
+      req.body.reconciled
+    );
+    res.json({ transactions });
+  })
+);
 }

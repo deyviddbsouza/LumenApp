@@ -247,8 +247,18 @@ export function withRecurringOccurrences<TBase extends DbConstructor>(
         visibleExisting.keys.add(`id|${tx.id}`);
       }
 
+      // Assinatura vinculada a conta/cartão excluído (soft delete):
+      // geração pausa sem avançar a cobrança — nada de lançamento
+      // órfão; ao restaurar, gera o que venceu (backlog contido).
+      const visibleAccountIds = new Set(data.accounts.map((a) => a.id));
+      const visibleCardIds = new Set(data.cards.map((c) => c.id));
       const subPlans = data.subscriptions
-        .filter((s) => s.status === 'active')
+        .filter(
+          (s) =>
+            s.status === 'active' &&
+            (!s.accountId || visibleAccountIds.has(s.accountId)) &&
+            (!s.cardId || visibleCardIds.has(s.cardId))
+        )
         .map((sub) => ({
           sub,
           plan: planSubscriptionOccurrences(sub, todayISO, visibleExisting),

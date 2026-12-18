@@ -31,6 +31,7 @@ import {
   formatFullDateBR,
   parseBRLInputToCents,
 } from '../../utils/formatters';
+import { getReconciledBalanceCents } from '../../utils/balanceAdjustment';
 
 interface AccountsAndCardsViewProps {
   state: LumenState;
@@ -254,6 +255,39 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                           </span>
                         </p>
                       )}
+                      {(() => {
+                        const reconciledCents = getReconciledBalanceCents(
+                          acc,
+                          state.transactions
+                        );
+                        const hasReconciled = state.transactions.some(
+                          (t) =>
+                            t.reconciledAt &&
+                            (t.accountId === acc.id ||
+                              t.targetAccountId === acc.id)
+                        );
+                        if (!hasReconciled) return null;
+                        return (
+                          <p className="text-xs text-ink-muted">
+                            Conferido com o extrato:{' '}
+                            <span className="font-numbers font-semibold text-ink">
+                              {mask(formatBRL(reconciledCents))}
+                            </span>
+                            {reconciledCents !== balanceCents && (
+                              <>
+                                {' '}· faltam conferir{' '}
+                                <span className="font-numbers">
+                                  {mask(
+                                    formatBRL(
+                                      Math.abs(balanceCents - reconciledCents)
+                                    )
+                                  )}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        );
+                      })()}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 pl-14">
@@ -676,8 +710,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               </span>
             </p>
             <p className="mt-2 text-xs text-ink-muted">
-              Informe o saldo real que está no banco agora. O Lumen corrige a
-              diferença sem apagar nenhum lançamento.
+              Informe o saldo real que está no banco agora. O Lumen cria um
+              lançamento datado “Ajuste de saldo” pela diferença — sem
+              reescrever o saldo inicial nem o histórico. Dá para editar ou
+              excluir esse lançamento depois.
             </p>
             <label className="mt-4 block text-xs font-semibold text-ink-secondary">
               Saldo real (R$)

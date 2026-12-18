@@ -1,6 +1,7 @@
 import type { Account, Budget, Transaction } from '../types/lumen';
 import { formatBRL, shiftMonthKey } from './formatters';
 import { budgetsForMonth } from './planningInsights';
+import { isBalanceAdjustmentTx } from './balanceAdjustment.ts';
 
 const MONTH_NAMES_PT = [
   'janeiro',
@@ -116,7 +117,7 @@ export function pendingAccountTotalsCents(
   let expenseCents = 0;
   let incomeCents = 0;
   for (const tx of transactions) {
-    if (tx.status !== 'pending' || tx.cardId) continue;
+    if (tx.status !== 'pending' || tx.cardId || isBalanceAdjustmentTx(tx)) continue;
     if (tx.type === 'expense') expenseCents += tx.amountCents;
     else if (tx.type === 'income') incomeCents += tx.amountCents;
   }
@@ -158,6 +159,7 @@ export function buildMonthlyEvolution(
   }
   for (const tx of transactions) {
     if (tx.type !== 'income' && tx.type !== 'expense') continue;
+    if (isBalanceAdjustmentTx(tx)) continue;
     const point = byMonth.get(tx.date.slice(0, 7));
     if (!point) continue;
     if (tx.type === 'income') point.incomeCents += tx.amountCents;
@@ -298,7 +300,7 @@ export function buildDashboardInsights(
   const cutoffDay = isCurrentMonth ? todayDay : 31;
   const byCategory = new Map<string, { current: number; previous: number }>();
   for (const tx of transactions) {
-    if (tx.type !== 'expense') continue;
+    if (tx.type !== 'expense' || isBalanceAdjustmentTx(tx)) continue;
     const month = tx.date.slice(0, 7);
     if (month !== selectedMonth && month !== prevMonth) continue;
     if (Number(tx.date.slice(8, 10)) > cutoffDay) continue;
@@ -371,7 +373,7 @@ export function buildDashboardInsights(
     } else {
       let monthNetCents = 0;
       for (const tx of transactions) {
-        if (!tx.date.startsWith(selectedMonth)) continue;
+        if (!tx.date.startsWith(selectedMonth) || isBalanceAdjustmentTx(tx)) continue;
         if (tx.type === 'income') monthNetCents += tx.amountCents;
         else if (tx.type === 'expense') monthNetCents -= tx.amountCents;
       }
@@ -413,7 +415,7 @@ export function monthResultComposition(
   let cardExpenseCents = 0;
   let pendingExpenseCents = 0;
   for (const tx of monthTransactions) {
-    if (tx.type !== 'expense') continue;
+    if (tx.type !== 'expense' || isBalanceAdjustmentTx(tx)) continue;
     if (tx.cardId) cardExpenseCents += tx.amountCents;
     if (tx.status === 'pending') pendingExpenseCents += tx.amountCents;
   }

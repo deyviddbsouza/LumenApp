@@ -26,6 +26,14 @@ export interface Account {
   kind: AccountKind;
   initialBalanceCents: number;
   yieldLabel?: string;
+  /**
+   * Soft delete (só servidor/armazenamento local): conta excluída
+   * some das listas e os lançamentos vinculados vão junto
+   * (soft-deleted com o mesmo instante); Desfazer restaura tudo com
+   * os mesmos ids. Purge definitivo após a retenção (30 dias). A
+   * API nunca devolve contas excluídas.
+   */
+  deletedAt?: string;
 }
 
 export interface CreditCard {
@@ -37,6 +45,8 @@ export interface CreditCard {
   closingDay: number;
   dueDay: number;
   network: CardNetwork;
+  /** Soft delete, idem Account.deletedAt. */
+  deletedAt?: string;
 }
 
 export interface Transaction {
@@ -78,6 +88,19 @@ export interface Transaction {
    * modal/lista trata o grupo inteiro. Ausente em lançamento comum.
    */
   splitGroupId?: string;
+  /**
+   * Reconciliação: instante em que o lançamento foi conferido com o
+   * extrato do banco. Ausente = não conferido. Importados do extrato
+   * nascem conferidos; o toggle na lista marca/desmarca.
+   */
+  reconciledAt?: string;
+  /**
+   * Lançamento de "Ajuste de saldo": corrige o saldo da conta para o
+   * valor do banco sem reescrever o saldo inicial nem o histórico.
+   * Conta no saldo, mas fica fora de receitas/despesas do mês,
+   * orçamento e categorias (não é gasto nem ganho).
+   */
+  isBalanceAdjustment?: boolean;
   notes?: string;
   /**
    * Identificador externo estável (FITID do extrato), quando importado.

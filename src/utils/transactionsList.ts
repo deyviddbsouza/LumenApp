@@ -1,5 +1,6 @@
 import type { Transaction } from '../types/lumen';
 import { formatCentsToInput, parseBRLInputToCents } from './formatters';
+import { isBalanceAdjustmentTx } from './balanceAdjustment.ts';
 
 /**
  * Lógica pura da lista de Transações: busca (sem acento e por valor),
@@ -177,6 +178,8 @@ export interface TransactionListFilters {
   minAmountCents: number | null;
   maxAmountCents: number | null;
   sort: TransactionSort;
+  /** Reconciliação com o extrato: todos, conferidos ou não conferidos. */
+  reconciled: 'all' | 'yes' | 'no';
 }
 
 export const DEFAULT_TRANSACTION_FILTERS: TransactionListFilters = {
@@ -189,6 +192,7 @@ export const DEFAULT_TRANSACTION_FILTERS: TransactionListFilters = {
   minAmountCents: null,
   maxAmountCents: null,
   sort: 'date-desc',
+  reconciled: 'all',
 };
 
 export const TRANSACTION_FILTERS_STORAGE_KEY = 'lumen-transaction-filters';
@@ -254,6 +258,10 @@ export function parsePersistedTransactionFilters(
       sort: SORTS.includes(parsed.sort as TransactionSort)
         ? (parsed.sort as TransactionSort)
         : 'date-desc',
+      reconciled:
+        parsed.reconciled === 'yes' || parsed.reconciled === 'no'
+          ? parsed.reconciled
+          : 'all',
     };
   } catch {
     return { ...DEFAULT_TRANSACTION_FILTERS };
@@ -336,6 +344,8 @@ export function applyTransactionFilters(
       return false;
     }
     if (!matchesAccountFilter(tx, filters.account)) return false;
+    if (filters.reconciled === 'yes' && !tx.reconciledAt) return false;
+    if (filters.reconciled === 'no' && tx.reconciledAt) return false;
     if (
       filters.minAmountCents !== null &&
       tx.amountCents < filters.minAmountCents
@@ -478,6 +488,8 @@ export function summarizeTransactions(
       transferCents += tx.amountCents;
       continue;
     }
+    // Ajuste de saldo não é receita nem despesa do recorte.
+    if (isBalanceAdjustmentTx(tx)) continue;
     const entry = categories.get(tx.category) ?? { expenseCents: 0, incomeCents: 0 };
     if (tx.type === 'income') {
       incomeCents += tx.amountCents;

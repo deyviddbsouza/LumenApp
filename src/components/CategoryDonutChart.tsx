@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { PieChart } from 'lucide-react';
 import type { Transaction } from '../types/lumen';
 import { formatBRL, getCategoryColor } from '../utils/formatters';
+import { isBalanceAdjustmentTx } from '../utils/balanceAdjustment';
 
 interface CategoryDonutChartProps {
   transactions: Transaction[];
@@ -26,7 +27,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
     let total = 0;
 
     for (const tx of transactions) {
-      if (tx.type !== 'expense') continue;
+      if (tx.type !== 'expense' || isBalanceAdjustmentTx(tx)) continue;
       map.set(tx.category, (map.get(tx.category) ?? 0) + tx.amountCents);
       total += tx.amountCents;
     }

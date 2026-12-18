@@ -70,14 +70,15 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
 
             for (const acc of d.accounts) {
               await client.query(
-                `INSERT INTO public.lumen_accounts (id, user_id, name, institution, kind, initial_balance_cents, yield_label, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+                `INSERT INTO public.lumen_accounts (id, user_id, name, institution, kind, initial_balance_cents, yield_label, deleted_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    name = EXCLUDED.name,
                    institution = EXCLUDED.institution,
                    kind = EXCLUDED.kind,
                    initial_balance_cents = EXCLUDED.initial_balance_cents,
                    yield_label = EXCLUDED.yield_label,
+                   deleted_at = EXCLUDED.deleted_at,
                    updated_at = NOW()`,
                 [
                   acc.id,
@@ -87,6 +88,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                   acc.kind,
                   acc.initialBalanceCents,
                   acc.yieldLabel ?? null,
+                  acc.deletedAt ?? null,
                 ]
               );
               syncedRecords += 1;
@@ -94,8 +96,8 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
 
             for (const card of d.cards) {
               await client.query(
-                `INSERT INTO public.lumen_credit_cards (id, user_id, name, issuer, last_four, limit_cents, closing_day, due_day, network, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+                `INSERT INTO public.lumen_credit_cards (id, user_id, name, issuer, last_four, limit_cents, closing_day, due_day, network, deleted_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    name = EXCLUDED.name,
                    issuer = EXCLUDED.issuer,
@@ -104,6 +106,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                    closing_day = EXCLUDED.closing_day,
                    due_day = EXCLUDED.due_day,
                    network = EXCLUDED.network,
+                   deleted_at = EXCLUDED.deleted_at,
                    updated_at = NOW()`,
                 [
                   card.id,
@@ -115,6 +118,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                   card.closingDay,
                   card.dueDay,
                   card.network,
+                  card.deletedAt ?? null,
                 ]
               );
               syncedRecords += 1;
@@ -123,8 +127,8 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
             for (const tx of d.transactions) {
               await client.query(
                 `INSERT INTO public.lumen_transactions
-                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, deleted_at, recurrence_source_id, recurrence_occurrence_date, split_group_id, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, NOW())
+                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, deleted_at, recurrence_source_id, recurrence_occurrence_date, split_group_id, reconciled_at, is_balance_adjustment, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    title = EXCLUDED.title,
                    amount_cents = EXCLUDED.amount_cents,
@@ -142,6 +146,8 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                    recurrence_source_id = EXCLUDED.recurrence_source_id,
                    recurrence_occurrence_date = EXCLUDED.recurrence_occurrence_date,
                    split_group_id = EXCLUDED.split_group_id,
+                   reconciled_at = EXCLUDED.reconciled_at,
+                   is_balance_adjustment = EXCLUDED.is_balance_adjustment,
                    notes = EXCLUDED.notes,
                    external_id = EXCLUDED.external_id,
                    deleted_at = EXCLUDED.deleted_at,
@@ -170,6 +176,8 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                   tx.recurrenceSourceId ?? null,
                   tx.recurrenceOccurrenceDate ?? null,
                   tx.splitGroupId ?? null,
+                  tx.reconciledAt ?? null,
+                  Boolean(tx.isBalanceAdjustment),
                 ]
               );
               syncedRecords += 1;

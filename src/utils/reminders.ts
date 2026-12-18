@@ -4,8 +4,10 @@ import type {
   CreditCard,
   Goal,
   SectionId,
+  Subscription,
   Transaction,
 } from '../types/lumen';
+import { addDaysISO } from './formatters.ts';
 import { getCardInvoiceSummary } from './cardInvoiceCycle.ts';
 import {
   budgetLabel,
@@ -24,13 +26,19 @@ export type ReminderKind =
   | 'card-due'
   | 'overdue-pending'
   | 'budget-limit'
-  | 'goal-overdue';
+  | 'goal-overdue'
+  | 'subscription-renewal'
+  | 'negative-projected-balance'
+  | 'card-limit';
 
 export interface ReminderPrefs {
   'card-due': boolean;
   'overdue-pending': boolean;
   'budget-limit': boolean;
   'goal-overdue': boolean;
+  'subscription-renewal': boolean;
+  'negative-projected-balance': boolean;
+  'card-limit': boolean;
 }
 
 export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
@@ -38,6 +46,9 @@ export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
   'overdue-pending': true,
   'budget-limit': true,
   'goal-overdue': true,
+  'subscription-renewal': true,
+  'negative-projected-balance': true,
+  'card-limit': true,
 };
 
 export interface Reminder {
@@ -65,6 +76,11 @@ export interface Reminder {
   limitCents?: number;
   /** Percentual inteiro do limite já usado (pode passar de 100). */
   percent?: number;
+  // subscription-renewal (agrupado: count/total/próxima data)
+  subscriptionNames?: string[];
+  // negative-projected-balance
+  projectedDate?: string;
+  // card-limit: amountCents = comprometido, limitCents/percent como orçamento
   // goal-overdue
   goalId?: string;
   goalTitle?: string;
@@ -79,6 +95,7 @@ export interface ReminderInput {
   budgets: Budget[];
   goals?: Goal[];
   accounts?: Account[];
+  subscriptions?: Subscription[];
   prefs: ReminderPrefs;
   /** Dia de hoje no fuso local, YYYY-MM-DD. */
   today: string;
@@ -275,11 +292,157 @@ function goalOverdueReminders(input: ReminderInput): Reminder[] {
   return reminders;
 }
 
+
+/**
+ * Assinatura a renovar: cobrança nos próximos 3 dias (hoje incluso).
+ * Agrupado num aviso só (sem spam): total, quantidade e a próxima
+ * data. Cobrança vencida já virou lançamento pendente gerado, então
+ * não entra aqui (seria duplicar o aviso de pendente).
+ */
+function subscriptionRenewalReminder(input: ReminderInput): Reminder[] {
+  const { subscriptions = [], today } = input;
+  const soon = subscriptions
+    .filter((sub) => {
+      if (sub.status !== 'active') return false;
+      const days = diffDaysISO(today, sub.nextBillingDate);
+      return days >= 0 && days <= 3;
+    })
+    .sort((a, b) => a.nextBillingDate.localeCompare(b.nextBillingDate));
+  const first = soon[0];
+  if (!first) return [];
+  return [
+    {
+      id: 'subscription-renewal',
+      kind: 'subscription-renewal',
+      severity: 'warning',
+      target: 'accounts',
+      amountCents: soon.reduce((sum, sub) => sum + sub.amountCents, 0),
+      count: soon.length,
+      singleTitle: soon.length === 1 ? first.name : undefined,
+      subscriptionNames: soon.map((sub) => sub.name),
+      dueDate: first.nextBillingDate,
+      daysUntilDue: diffDaysISO(today, first.nextBillingDate),
+    },
+  ];
+}
+
+/**
+ * Saldo projetado negativo nos próximos 30 dias. Simulação honesta
+ * só com o que já existe: saldo atual das contas (pagos) +
+ * pendentes fora do cartão na data deles (vencido = hoje) + fatura
+ * atual de cada cartão no vencimento do ciclo (fonte única) +
+ * assinaturas ativas em conta com cobrança futura no horizonte
+ * (ainda não geraram lançamento; no cartão, entram via fatura).
+ * Transferência entre contas próprias é neutra no total. Sem
+ * inventar receita/gasto futuro além disso. Avisa o pior dia.
+ */
+function negativeProjectedBalanceReminder(
+  input: ReminderInput
+): Reminder[] {
+  const { accounts = [], cards, transactions, subscriptions = [], today } =
+    input;
+  if (accounts.length === 0) return [];
+  const horizonEnd = addDaysISO(today, 30);
+  const events = new Map<string, number>();
+  const addEvent = (date: string, deltaCents: number) => {
+    const day = date < today ? today : date;
+    if (day > horizonEnd) return;
+    events.set(day, (events.get(day) ?? 0) + deltaCents);
+  };
+
+  let balance = accounts.reduce((sum, acc) => sum + acc.initialBalanceCents, 0);
+  for (const tx of transactions) {
+    if (tx.status === 'paid') {
+      if (tx.type === 'transfer') {
+        if (accounts.some((a) => a.id === tx.accountId)) balance -= tx.amountCents;
+        if (tx.targetAccountId && accounts.some((a) => a.id === tx.targetAccountId)) {
+          balance += tx.amountCents;
+        }
+      } else if (!tx.cardId && accounts.some((a) => a.id === tx.accountId)) {
+        balance += tx.type === 'income' ? tx.amountCents : -tx.amountCents;
+      }
+    } else if (!tx.cardId && tx.type !== 'transfer') {
+      addEvent(
+        tx.date,
+        tx.type === 'income' ? tx.amountCents : -tx.amountCents
+      );
+    }
+  }
+  for (const card of cards) {
+    const summary = getCardInvoiceSummary(card, transactions, today);
+    if (summary.openCents <= 0) continue;
+    addEvent(summary.cycle?.dueDate ?? today, -summary.openCents);
+  }
+  for (const sub of subscriptions) {
+    if (sub.status !== 'active' || sub.cardId || !sub.accountId) continue;
+    if (!accounts.some((a) => a.id === sub.accountId)) continue;
+    // Cobrança de hoje/antes já gerou pendente (contado acima).
+    if (sub.nextBillingDate <= today) continue;
+    addEvent(sub.nextBillingDate, -sub.amountCents);
+  }
+
+  let worstCents = balance;
+  let worstDate = today;
+  let running = balance;
+  for (const day of [...events.keys()].sort()) {
+    running += events.get(day) ?? 0;
+    if (running < worstCents) {
+      worstCents = running;
+      worstDate = day;
+    }
+  }
+  if (worstCents >= 0) return [];
+  return [
+    {
+      id: 'negative-projected-balance',
+      kind: 'negative-projected-balance',
+      severity: 'danger',
+      target: 'overview',
+      amountCents: worstCents,
+      projectedDate: worstDate,
+      daysUntilDue: diffDaysISO(today, worstDate),
+    },
+  ];
+}
+
+/**
+ * Fatura próxima do limite: comprometido (fatura atual + próximas,
+ * fonte única do ciclo) a partir de 80% do limite; 100%+ é perigo.
+ * Limiar igual ao do orçamento, para a leitura ser consistente.
+ */
+function cardLimitReminders(input: ReminderInput): Reminder[] {
+  const { cards, transactions, today } = input;
+  const reminders: Reminder[] = [];
+  for (const card of cards) {
+    if (card.limitCents <= 0) continue;
+    const summary = getCardInvoiceSummary(card, transactions, today);
+    if (summary.committedCents * 100 < card.limitCents * 80) continue;
+    reminders.push({
+      id: `card-limit:${card.id}`,
+      kind: 'card-limit',
+      severity:
+        summary.committedCents >= card.limitCents ? 'danger' : 'warning',
+      target: 'accounts',
+      amountCents: summary.committedCents,
+      cardId: card.id,
+      cardLabel: `${card.issuer} ${card.name}`.trim(),
+      limitCents: card.limitCents,
+      percent: Math.round(
+        (summary.committedCents * 100) / card.limitCents
+      ),
+    });
+  }
+  return reminders;
+}
+
 const KIND_ORDER: Record<ReminderKind, number> = {
-  'card-due': 0,
-  'overdue-pending': 1,
-  'goal-overdue': 2,
-  'budget-limit': 3,
+  'negative-projected-balance': 0,
+  'card-due': 1,
+  'overdue-pending': 2,
+  'goal-overdue': 3,
+  'card-limit': 4,
+  'subscription-renewal': 5,
+  'budget-limit': 6,
 };
 
 /** Avisos ativos, mais urgentes primeiro (perigo antes de atenção). */
@@ -289,6 +452,13 @@ export function buildReminders(input: ReminderInput): Reminder[] {
     ...(input.prefs['overdue-pending'] ? overduePendingReminder(input) : []),
     ...(input.prefs['budget-limit'] ? budgetReminders(input) : []),
     ...(input.prefs['goal-overdue'] ? goalOverdueReminders(input) : []),
+    ...(input.prefs['subscription-renewal']
+      ? subscriptionRenewalReminder(input)
+      : []),
+    ...(input.prefs['negative-projected-balance']
+      ? negativeProjectedBalanceReminder(input)
+      : []),
+    ...(input.prefs['card-limit'] ? cardLimitReminders(input) : []),
   ];
   return reminders.sort((a, b) => {
     if (a.severity !== b.severity) return a.severity === 'danger' ? -1 : 1;
@@ -315,6 +485,10 @@ export function parseReminderPrefs(raw: string | null): ReminderPrefs {
       'overdue-pending': parsed['overdue-pending'] !== false,
       'budget-limit': parsed['budget-limit'] !== false,
       'goal-overdue': parsed['goal-overdue'] !== false,
+      'subscription-renewal': parsed['subscription-renewal'] !== false,
+      'negative-projected-balance':
+        parsed['negative-projected-balance'] !== false,
+      'card-limit': parsed['card-limit'] !== false,
     };
   } catch {
     return { ...DEFAULT_REMINDER_PREFS };

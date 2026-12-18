@@ -216,6 +216,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               >
                 Saldo Inicial (R$)
               </label>
+              {editingAccount && (
+                <p className="mb-2 text-xs text-ink-muted">
+                  É o ponto de partida do histórico. Para corrigir o saldo
+                  de hoje sem mexer nele, use “Ajustar saldo” em Contas.
+                </p>
+              )}
               <div className="relative">
                 <span
                   aria-hidden="true"

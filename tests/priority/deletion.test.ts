@@ -17,7 +17,7 @@ import {
 /**
  * Exclusão de lançamentos/contas/cartões na camada de banco real (local
  * isolado): soft-delete + Desfazer (restore), purge após 30 dias e
- * exclusão definitiva em cascata de conta/cartão.
+ * soft delete em cascata de conta/cartão com Desfazer.
  *
  * Nota sobre o purge: ele tem throttle de 1×/hora por usuário POR
  * INSTÂNCIA (e getUserData o dispara). Os testes de purge usam arquivo
@@ -276,8 +276,8 @@ describe('purge após 30 dias (retenção do soft-delete)', () => {
   });
 });
 
-describe('excluir conta/cartão apaga de vez os lançamentos vinculados', () => {
-  test('deleteAccount remove visíveis, soft-deleted e transferências de destino; restore depois é 404', async () => {
+describe('excluir conta/cartão: soft delete em cascata com Desfazer', () => {
+  test('deleteAccount some com conta e vinculados; restore traz tudo com os mesmos ids', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);
     const doomed = makeAccount({ name: 'Conta a excluir' });
@@ -302,17 +302,36 @@ describe('excluir conta/cartão apaga de vez os lançamentos vinculados', () => 
 
     await db.deleteAccount(uid, doomed.id);
 
+    // Some da leitura, mas continua no armazenamento cru (soft).
+    const visible = await db.getUserData(uid);
+    expect(visible.accounts.map((a) => a.id)).toEqual([keeper.id]);
+    expect(visible.transactions.map((t) => t.id)).toEqual([unrelated.id]);
     const raw = db.getLocalData(uid);
-    expect(raw.accounts.map((a) => a.id)).toEqual([keeper.id]);
-    expect(raw.transactions.map((t) => t.id)).toEqual([unrelated.id]);
+    expect(raw.accounts.map((a) => a.id).sort()).toEqual(
+      [doomed.id, keeper.id].sort()
+    );
+    expect(raw.transactions).toHaveLength(4);
 
-    for (const gone of [visibleTx, deletedTx, transferIn]) {
-      const err = await captureError(() => db.restoreTransaction(uid, gone.id));
-      expect(httpStatus(err)).toBe(404);
-    }
+    // Desfazer: conta e lançamentos da cascata voltam com os mesmos
+    // ids; o já excluído antes continua excluído.
+    await db.restoreAccount(uid, doomed.id);
+    const restored = await db.getUserData(uid);
+    expect(restored.accounts.map((a) => a.id).sort()).toEqual(
+      [doomed.id, keeper.id].sort()
+    );
+    expect(restored.transactions.map((t) => t.id).sort()).toEqual(
+      [visibleTx.id, transferIn.id, unrelated.id].sort()
+    );
+
+    // Restaurar de novo é idempotente; conta inexistente é 404.
+    await db.restoreAccount(uid, doomed.id);
+    const err = await captureError(() =>
+      db.restoreAccount(uid, 'acc_inexistente')
+    );
+    expect(httpStatus(err)).toBe(404);
   });
 
-  test('deleteCard remove visíveis e soft-deleted do cartão; restore depois é 404', async () => {
+  test('deleteCard some com cartão e compras; restore traz com os mesmos ids', async () => {
     const db = createTestDb();
     const uid = await seedUser(db);
     const account = makeAccount();
@@ -342,13 +361,18 @@ describe('excluir conta/cartão apaga de vez os lançamentos vinculados', () => 
 
     await db.deleteCard(uid, card.id);
 
-    const raw = db.getLocalData(uid);
-    expect(raw.cards).toHaveLength(0);
-    expect(raw.transactions.map((t) => t.id)).toEqual([unrelated.id]);
+    const visible = await db.getUserData(uid);
+    expect(visible.cards).toHaveLength(0);
+    expect(visible.transactions.map((t) => t.id)).toEqual([unrelated.id]);
 
-    for (const gone of [visibleTx, deletedTx]) {
-      const err = await captureError(() => db.restoreTransaction(uid, gone.id));
-      expect(httpStatus(err)).toBe(404);
-    }
+    await db.restoreCard(uid, card.id);
+    const restored = await db.getUserData(uid);
+    expect(restored.cards.map((c) => c.id)).toEqual([card.id]);
+    expect(restored.transactions.map((t) => t.id).sort()).toEqual(
+      [visibleTx.id, unrelated.id].sort()
+    );
+
+    const err = await captureError(() => db.restoreCard(uid, 'card_x'));
+    expect(httpStatus(err)).toBe(404);
   });
 });

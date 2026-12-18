@@ -82,6 +82,17 @@ app.delete(
   })
 );
 
+// Desfazer exclusão do cartão: restaura cartão + lançamentos da
+// cascata com os mesmos ids (soft delete, retenção de 30 dias).
+app.post(
+  '/api/cards/:id/restore',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
+    const card = await lumenDb.restoreCard(req.userId!, req.params.id);
+    res.json(card);
+  })
+);
+
 app.post(
   '/api/cards/:id/pay',
   requireAuth,

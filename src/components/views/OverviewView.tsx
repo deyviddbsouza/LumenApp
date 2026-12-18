@@ -58,6 +58,7 @@ import { CategoryDonutChart } from '../CategoryDonutChart';
 import { MonthlyEvolutionChart } from '../MonthlyEvolutionChart';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { useCountUp } from '../useCountUp';
+import { isBalanceAdjustmentTx } from '../../utils/balanceAdjustment';
 
 interface OverviewViewProps {
   user: AuthUser;
@@ -124,6 +125,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     let income = 0;
     let expense = 0;
     for (const tx of monthTransactions) {
+      if (isBalanceAdjustmentTx(tx)) continue;
       if (tx.type === 'income') income += tx.amountCents;
       else if (tx.type === 'expense') expense += tx.amountCents;
     }
@@ -138,7 +140,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     let income = 0;
     let expense = 0;
     for (const tx of state.transactions) {
-      if (!tx.date.startsWith(prevMonthKey)) continue;
+      if (!tx.date.startsWith(prevMonthKey) || isBalanceAdjustmentTx(tx)) continue;
       if (tx.type === 'income') income += tx.amountCents;
       else if (tx.type === 'expense') expense += tx.amountCents;
     }

@@ -47,6 +47,7 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             kind: a.kind,
             initial_balance_cents: a.initialBalanceCents,
             yield_label: a.yieldLabel ?? null,
+            deleted_at: a.deletedAt ?? null,
             updated_at: nowIso,
           }))
         );
@@ -65,6 +66,7 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             closing_day: c.closingDay,
             due_day: c.dueDay,
             network: c.network,
+            deleted_at: c.deletedAt ?? null,
             updated_at: nowIso,
           }))
         );
@@ -92,6 +94,8 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             recurrence_source_id: t.recurrenceSourceId ?? null,
             recurrence_occurrence_date: t.recurrenceOccurrenceDate ?? null,
             split_group_id: t.splitGroupId ?? null,
+            reconciled_at: t.reconciledAt ?? null,
+            is_balance_adjustment: Boolean(t.isBalanceAdjustment),
             notes: t.notes ?? null,
             external_id:
               t.externalId ??

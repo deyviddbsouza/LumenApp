@@ -257,6 +257,7 @@ export default function App() {
     handleQuickCommit,
     handleImportTransactions,
     handleTogglePaid,
+    handleToggleReconciled,
     deleteTransactionWithUndo,
     handleBulkTransactionAction,
     handleSaveAccount,
@@ -356,11 +357,12 @@ export default function App() {
             budgets: state.budgets,
             goals: state.goals,
             accounts: state.accounts,
+            subscriptions: state.subscriptions,
             prefs: reminderPrefs,
             today: getTodayISO(),
           })
         : [],
-    [user, state.cards, state.transactions, state.budgets, state.goals, state.accounts, reminderPrefs]
+    [user, state.cards, state.transactions, state.budgets, state.goals, state.accounts, state.subscriptions, reminderPrefs]
   );
   const handleReminderAction = useCallback((reminder: Reminder) => {
     if (reminder.kind === 'overdue-pending') {
@@ -634,6 +636,7 @@ export default function App() {
                   onAddTransaction={() => openCreateTransaction('expense')}
                   onEditTransaction={openEditTransaction}
                   onTogglePaid={handleTogglePaid}
+                  onToggleReconciled={handleToggleReconciled}
                   onDeleteTransaction={deleteTransactionWithUndo}
                   onBulkAction={handleBulkTransactionAction}
                   onImportTransactions={handleImportTransactions}

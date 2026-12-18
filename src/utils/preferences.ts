@@ -48,6 +48,9 @@ const REMINDER_KINDS: readonly ReminderKind[] = [
   'overdue-pending',
   'budget-limit',
   'goal-overdue',
+  'subscription-renewal',
+  'negative-projected-balance',
+  'card-limit',
 ];
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

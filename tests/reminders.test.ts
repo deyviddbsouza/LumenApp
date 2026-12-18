@@ -327,6 +327,9 @@ describe('preferências e ordem', () => {
       'overdue-pending': true,
       'budget-limit': true,
       'goal-overdue': true,
+      'subscription-renewal': true,
+      'negative-projected-balance': true,
+      'card-limit': true,
     });
   });
 });

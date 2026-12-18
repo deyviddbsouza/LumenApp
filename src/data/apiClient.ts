@@ -438,6 +438,28 @@ export const lumenApi = {
     await apiRequest(`/api/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
+  /** Desfaz a exclusão da conta (soft delete em cascata, mesmos ids). */
+  async restoreAccount(id: string): Promise<Account> {
+    return apiRequest<Account>(
+      `/api/accounts/${encodeURIComponent(id)}/restore`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+  },
+
+  /** Ajuste de saldo como lançamento datado (servidor calcula a diferença). */
+  async adjustAccountBalance(
+    id: string,
+    targetBalanceCents: number
+  ): Promise<{ transaction: Transaction | null; balanceCents: number }> {
+    return apiRequest(
+      `/api/accounts/${encodeURIComponent(id)}/adjust-balance`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ targetBalanceCents, today: getTodayISO() }),
+      }
+    );
+  },
+
   async saveCard(input: Omit<CreditCard, 'id'>, existingId?: string): Promise<CreditCard> {
     if (existingId) {
       return apiRequest<CreditCard>(`/api/cards/${encodeURIComponent(existingId)}`, {
@@ -453,6 +475,14 @@ export const lumenApi = {
 
   async deleteCard(id: string): Promise<void> {
     await apiRequest(`/api/cards/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  /** Desfaz a exclusão do cartão (soft delete em cascata, mesmos ids). */
+  async restoreCard(id: string): Promise<CreditCard> {
+    return apiRequest<CreditCard>(
+      `/api/cards/${encodeURIComponent(id)}/restore`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
   },
 
   async payCardInvoice(cardId: string, accountId: string): Promise<void> {
@@ -502,6 +532,18 @@ export const lumenApi = {
       method: 'POST',
       body: JSON.stringify({ ids, action, category }),
     });
+  },
+
+  /** Marca/desmarca "conferido com o extrato" (grupo dividido inteiro). */
+  async setTransactionReconciled(
+    id: string,
+    reconciled: boolean
+  ): Promise<Transaction[]> {
+    const res = await apiRequest<{ transactions: Transaction[] }>(
+      `/api/transactions/${encodeURIComponent(id)}/reconciled`,
+      { method: 'PATCH', body: JSON.stringify({ reconciled }) }
+    );
+    return res.transactions;
   },
 
   async toggleTransaction(id: string): Promise<void> {

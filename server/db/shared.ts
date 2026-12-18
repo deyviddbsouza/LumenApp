@@ -160,6 +160,24 @@ export function assertSafeId(id: string, label = 'identificador'): string {
   return id;
 }
 
+/**
+ * Carimbo da cascata de exclusão (conta/cartão): o Desfazer restaura
+ * os lançamentos com deleted_at idêntico ao da conta/cartão, então o
+ * carimbo precisa ser único entre os vinculados — lançamento excluído
+ * no mesmo milissegundo não pode voltar junto. Fica sempre depois do
+ * maior deleted_at já existente entre os vinculados.
+ */
+export function cascadeDeletedAt(
+  existingMaxIso: string | Date | null | undefined
+): string {
+  const now = Date.now();
+  const existing = existingMaxIso
+    ? new Date(existingMaxIso).getTime()
+    : Number.NaN;
+  const stamp = Number.isNaN(existing) ? now : Math.max(now, existing + 1);
+  return new Date(stamp).toISOString();
+}
+
 export interface LocalDatabaseFile {
   users: Record<string, StoredUserRecord>;
   dataByUser: Record<string, UserFinancialData>;
@@ -280,6 +298,14 @@ export function createEmptyUserData(): UserFinancialData {
 
 /** Colunas de transação devolvidas ao cliente (sem deleted_at). */
 export const TRANSACTION_COLUMNS =
+  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, recurrence_source_id, recurrence_occurrence_date, split_group_id, reconciled_at, is_balance_adjustment, notes, external_id';
+
+/**
+ * Colunas sem reconciled_at/is_balance_adjustment: fallback se a
+ * migração 015 ainda não foi aplicada (o "conferido" só não
+ * persiste até ela rodar; ordem segura é 015 antes do deploy).
+ */
+export const TRANSACTION_COLUMNS_NO_RECONCILED =
   'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, recurrence_source_id, recurrence_occurrence_date, split_group_id, notes, external_id';
 
 /**
@@ -343,6 +369,10 @@ export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
       ? String(r.recurrence_occurrence_date)
       : undefined,
     splitGroupId: r.split_group_id ? String(r.split_group_id) : undefined,
+    reconciledAt: r.reconciled_at
+      ? new Date(String(r.reconciled_at)).toISOString()
+      : undefined,
+    isBalanceAdjustment: r.is_balance_adjustment ? true : undefined,
     notes: r.notes ? String(r.notes) : undefined,
     externalId: r.external_id ? String(r.external_id) : undefined,
   };

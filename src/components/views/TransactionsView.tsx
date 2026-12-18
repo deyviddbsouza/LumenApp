@@ -2,6 +2,7 @@ import { Button, IconButton, Chip } from '../ui/Button';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BadgeCheck,
   Check,
   ChevronDown,
   Clock,
@@ -73,6 +74,7 @@ interface TransactionsViewProps {
   onAddTransaction: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onTogglePaid: (id: string) => void;
+  onToggleReconciled?: (id: string) => void;
   onDeleteTransaction: (id: string, scope?: InstallmentScope) => void;
   onBulkAction?: (
     ids: string[],
@@ -111,6 +113,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onAddTransaction,
   onEditTransaction,
   onTogglePaid,
+  onToggleReconciled,
   onDeleteTransaction,
   onBulkAction,
   onImportTransactions,
@@ -298,6 +301,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       ? 1
       : 0) +
     (filters.sort !== 'date-desc' ? 1 : 0) +
+    (filters.reconciled !== 'all' ? 1 : 0) +
     (filters.period === 'custom' &&
     (filters.customFrom || filters.customTo)
       ? 1
@@ -503,6 +507,25 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   ? 'Marcar como pendente'
                   : 'Marcar como paga'}
               </button>
+              {onToggleReconciled && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenuId(null);
+                    onToggleReconciled(tx.id);
+                  }}
+                  className={`${itemClass} text-ink-strong`}
+                >
+                  <BadgeCheck
+                    className={`h-4 w-4 ${tx.reconciledAt ? 'text-success-text' : 'text-ink-muted'}`}
+                    aria-hidden="true"
+                  />
+                  {tx.reconciledAt
+                    ? 'Desmarcar conferido'
+                    : 'Conferido com o extrato'}
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
@@ -733,6 +756,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Chip>
           )}
+          {filters.reconciled !== 'all' && (
+            <Chip
+              tone="tint"
+              type="button"
+              onClick={() =>
+                setFilters((prev) => ({ ...prev, reconciled: 'all' }))
+              }
+              aria-label="Remover filtro de conferência"
+              className="max-w-full"
+            >
+              <span className="min-w-0 break-words text-left">
+                {filters.reconciled === 'yes'
+                  ? 'Conferidos com o extrato'
+                  : 'Não conferidos'}
+              </span>
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </Chip>
+          )}
           {filters.sort !== 'date-desc' && (
             <Chip
               tone="tint"
@@ -874,6 +915,22 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 className="min-h-[44px] w-24 rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
               />
             </label>
+
+            <select
+              value={filters.reconciled}
+              onChange={(e) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  reconciled: e.target.value as TransactionListFilters['reconciled'],
+                }))
+              }
+              aria-label="Filtrar por conferência com o extrato"
+              className="w-full sm:w-auto min-h-[44px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+            >
+              <option value="all">Conferidos e não conferidos</option>
+              <option value="yes">Conferidos com o extrato</option>
+              <option value="no">Não conferidos</option>
+            </select>
 
             <select
               value={filters.sort}
@@ -1163,6 +1220,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           {tx.splitGroupId && (
                             <span className="mt-1.5 ml-1 inline-flex items-center gap-1 rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted">
                               Dividido em categorias
+                            </span>
+                          )}
+                          {tx.reconciledAt && (
+                            <span className="mt-1.5 ml-1 inline-flex items-center gap-1 rounded-full border border-success-border bg-success-tint px-2 py-0.5 text-xs font-semibold text-success-text">
+                              <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              Conferido
                             </span>
                           )}
                         </div>

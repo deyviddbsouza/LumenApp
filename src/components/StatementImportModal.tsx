@@ -246,6 +246,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
           date: row.entry.date,
           status: isCardDestination ? 'pending' : 'paid',
           externalId: row.entry.externalId,
+          // Veio do extrato: nasce conferido com ele.
+          reconciledAt: new Date().toISOString(),
           notes: row.entry.externalId
             ? `Importado do extrato bancário · ${EXTERNAL_ID_NOTE_PREFIX}${row.entry.externalId}`
             : 'Importado do extrato bancário',

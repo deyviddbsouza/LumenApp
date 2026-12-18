@@ -51,6 +51,8 @@ export function transactionPayload(userId: string, tx: Transaction) {
     recurrence_source_id: tx.recurrenceSourceId ?? null,
     recurrence_occurrence_date: tx.recurrenceOccurrenceDate ?? null,
     split_group_id: tx.splitGroupId ?? null,
+    reconciled_at: tx.reconciledAt ?? null,
+    is_balance_adjustment: Boolean(tx.isBalanceAdjustment),
     notes: tx.notes ?? null,
     external_id: effectiveExternalId(tx) ?? null,
     updated_at: new Date().toISOString(),

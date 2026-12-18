@@ -1,7 +1,7 @@
 import { logError } from '../logError.ts';
 import type { Transaction } from '../../src/types/lumen.ts';
 import { purgeExpiredInList, restoreInList, softDeleteCutoffISO, softDeleteInList } from '../../src/utils/softDelete.ts';
-import { DbHttpError, throwIfRestError, TRANSACTION_COLUMNS, mapRowToTransaction } from './shared.ts';
+import { DbHttpError, throwIfRestError, TRANSACTION_COLUMNS, isMissingColumnError, mapRowToTransaction } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 import { effectiveExternalId, duplicateExternalIdError, isUniqueViolation } from './transactionsShared.ts';
 
@@ -26,6 +26,7 @@ export function withTransactionsDelete<TBase extends DbConstructor>(Base: TBase)
              WHERE user_id = $1 AND deleted_at IS NOT NULL AND deleted_at < $2`,
             [userId, cutoff]
           );
+          await this.purgeExpiredDeletedAccountsCards(userId, cutoff);
           return res.rowCount ?? 0;
         }
         if (this.isSupabaseRestActive() && this.supabaseAdmin) {
@@ -37,14 +38,14 @@ export function withTransactionsDelete<TBase extends DbConstructor>(Base: TBase)
             .lt('deleted_at', cutoff)
             .select('id');
           throwIfRestError(error, 'Erro no purge de transações excluídas');
+          await this.purgeExpiredDeletedAccountsCards(userId, cutoff);
           return data?.length ?? 0;
         }
         const data = this.getLocalData(userId);
         const { transactions, purged } = purgeExpiredInList(data.transactions, cutoff);
-        if (purged > 0) {
-          data.transactions = transactions;
-          this.saveLocal();
-        }
+        data.transactions = transactions;
+        await this.purgeExpiredDeletedAccountsCards(userId, cutoff);
+        if (purged > 0) this.saveLocal();
         return purged;
       } catch (err) {
         // Ex.: coluna deleted_at ainda não migrada no REST — a listagem
@@ -53,6 +54,230 @@ export function withTransactionsDelete<TBase extends DbConstructor>(Base: TBase)
         return 0;
       }
     }
+    /**
+     * Purge de contas/cartões soft-deleted além da retenção: apaga a
+     * conta/cartão e qualquer lançamento ainda vinculado (sem
+     * órfãos) e desvincula assinaturas. Falha (ex.: pré-015) é
+     * registrada e não quebra a listagem.
+     */
+    private async purgeExpiredDeletedAccountsCards(
+      userId: string,
+      cutoff: string
+    ): Promise<void> {
+      try {
+        if (this.isPostgresActive() && this.pool) {
+          const client = await this.pool.connect();
+          try {
+            await client.query('BEGIN');
+            await client.query(
+              `DELETE FROM public.lumen_transactions WHERE user_id = $1 AND (
+                 account_id IN (SELECT id FROM public.lumen_accounts WHERE user_id = $1 AND deleted_at < $2)
+                 OR target_account_id IN (SELECT id FROM public.lumen_accounts WHERE user_id = $1 AND deleted_at < $2)
+                 OR card_id IN (SELECT id FROM public.lumen_credit_cards WHERE user_id = $1 AND deleted_at < $2))`,
+              [userId, cutoff]
+            );
+            await client.query(
+              `UPDATE public.lumen_subscriptions SET account_id = NULL, updated_at = NOW()
+               WHERE user_id = $1 AND account_id IN
+                 (SELECT id FROM public.lumen_accounts WHERE user_id = $1 AND deleted_at < $2)`,
+              [userId, cutoff]
+            );
+            await client.query(
+              `UPDATE public.lumen_subscriptions SET card_id = NULL, updated_at = NOW()
+               WHERE user_id = $1 AND card_id IN
+                 (SELECT id FROM public.lumen_credit_cards WHERE user_id = $1 AND deleted_at < $2)`,
+              [userId, cutoff]
+            );
+            await client.query(
+              `DELETE FROM public.lumen_accounts WHERE user_id = $1 AND deleted_at < $2`,
+              [userId, cutoff]
+            );
+            await client.query(
+              `DELETE FROM public.lumen_credit_cards WHERE user_id = $1 AND deleted_at < $2`,
+              [userId, cutoff]
+            );
+            await client.query('COMMIT');
+          } catch (err) {
+            await client.query('ROLLBACK');
+            throw err;
+          } finally {
+            client.release();
+          }
+          return;
+        }
+        if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+          const admin = this.supabaseAdmin;
+          for (const table of ['lumen_accounts', 'lumen_credit_cards'] as const) {
+            const { data: rows, error } = await admin
+              .from(table)
+              .select('id')
+              .eq('user_id', userId)
+              .not('deleted_at', 'is', null)
+              .lt('deleted_at', cutoff);
+            throwIfRestError(error, `Erro no purge de ${table}`);
+            const ids = (rows ?? []).map((r) => String((r as { id: unknown }).id));
+            for (const id of ids) {
+              if (table === 'lumen_accounts') {
+                const tx = await admin
+                  .from('lumen_transactions')
+                  .delete()
+                  .eq('user_id', userId)
+                  .or(`account_id.eq.${id},target_account_id.eq.${id}`);
+                throwIfRestError(tx.error, 'Erro no purge de lançamentos da conta');
+                const sub = await admin
+                  .from('lumen_subscriptions')
+                  .update({ account_id: null, updated_at: new Date().toISOString() })
+                  .eq('user_id', userId)
+                  .eq('account_id', id);
+                throwIfRestError(sub.error, 'Erro ao desvincular assinaturas no purge');
+              } else {
+                const tx = await admin
+                  .from('lumen_transactions')
+                  .delete()
+                  .eq('user_id', userId)
+                  .eq('card_id', id);
+                throwIfRestError(tx.error, 'Erro no purge de lançamentos do cartão');
+                const sub = await admin
+                  .from('lumen_subscriptions')
+                  .update({ card_id: null, updated_at: new Date().toISOString() })
+                  .eq('user_id', userId)
+                  .eq('card_id', id);
+                throwIfRestError(sub.error, 'Erro ao desvincular assinaturas no purge');
+              }
+              const del = await admin
+                .from(table)
+                .delete()
+                .eq('id', id)
+                .eq('user_id', userId);
+              throwIfRestError(del.error, `Erro no purge de ${table}`);
+            }
+          }
+          return;
+        }
+        const data = this.getLocalData(userId);
+        const expiredAccounts = new Set(
+          data.accounts
+            .filter((a) => a.deletedAt && a.deletedAt < cutoff)
+            .map((a) => a.id)
+        );
+        const expiredCards = new Set(
+          data.cards
+            .filter((c) => c.deletedAt && c.deletedAt < cutoff)
+            .map((c) => c.id)
+        );
+        if (expiredAccounts.size === 0 && expiredCards.size === 0) return;
+        data.transactions = data.transactions.filter(
+          (t) =>
+            !expiredAccounts.has(t.accountId) &&
+            !(t.targetAccountId && expiredAccounts.has(t.targetAccountId)) &&
+            !(t.cardId && expiredCards.has(t.cardId))
+        );
+        data.subscriptions = data.subscriptions.map((sub) => ({
+          ...sub,
+          accountId:
+            sub.accountId && expiredAccounts.has(sub.accountId)
+              ? undefined
+              : sub.accountId,
+          cardId:
+            sub.cardId && expiredCards.has(sub.cardId) ? undefined : sub.cardId,
+        }));
+        data.accounts = data.accounts.filter((a) => !expiredAccounts.has(a.id));
+        data.cards = data.cards.filter((c) => !expiredCards.has(c.id));
+        this.saveLocal();
+      } catch (err) {
+        logError('Purge de contas/cartões excluídos falhou:', err);
+      }
+    }
+
+    /**
+     * Marca/desmarca "conferido com o extrato". Lançamento dividido:
+     * o grupo inteiro (a linha do extrato é o total). Devolve as
+     * linhas atualizadas; 404 se não existe/visível.
+     */
+    async setTransactionReconciled(
+      userId: string,
+      txId: string,
+      reconciled: boolean
+    ): Promise<Transaction[]> {
+      const nowIso = reconciled ? new Date().toISOString() : null;
+      if (this.isPostgresActive() && this.pool) {
+        try {
+          const res = await this.pool.query(
+            `UPDATE public.lumen_transactions
+             SET reconciled_at = $3, updated_at = NOW()
+             WHERE user_id = $1 AND deleted_at IS NULL AND (
+               id = $2 OR split_group_id = (
+                 SELECT split_group_id FROM public.lumen_transactions
+                 WHERE id = $2 AND user_id = $1 AND split_group_id IS NOT NULL))
+             RETURNING ${TRANSACTION_COLUMNS}`,
+            [userId, txId, nowIso]
+          );
+          if (res.rows.length === 0) {
+            throw new DbHttpError(404, 'Transação não encontrada.');
+          }
+          return res.rows.map(mapRowToTransaction);
+        } catch (err) {
+          if (isMissingColumnError(err)) {
+            throw new DbHttpError(
+              409,
+              'Conferência ainda não disponível neste servidor.'
+            );
+          }
+          throw err;
+        }
+      }
+      if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const admin = this.supabaseAdmin;
+        const found = await admin
+          .from('lumen_transactions')
+          .select('id, split_group_id')
+          .eq('id', txId)
+          .eq('user_id', userId)
+          .is('deleted_at', null)
+          .limit(1);
+        throwIfRestError(found.error, 'Erro ao buscar transação');
+        const row = (found.data ?? [])[0] as
+          | { id: string; split_group_id?: string | null }
+          | undefined;
+        if (!row) throw new DbHttpError(404, 'Transação não encontrada.');
+        let query = admin
+          .from('lumen_transactions')
+          .update({ reconciled_at: nowIso, updated_at: new Date().toISOString() })
+          .eq('user_id', userId)
+          .is('deleted_at', null);
+        query = row.split_group_id
+          ? query.eq('split_group_id', row.split_group_id)
+          : query.eq('id', txId);
+        const { data, error } = await query.select(TRANSACTION_COLUMNS);
+        if (error && isMissingColumnError(error)) {
+          throw new DbHttpError(
+            409,
+            'Conferência ainda não disponível neste servidor.'
+          );
+        }
+        throwIfRestError(error, 'Erro ao marcar conferido');
+        return ((data ?? []) as Array<Record<string, unknown>>).map(
+          mapRowToTransaction
+        );
+      }
+      const data = this.getLocalData(userId);
+      const target = data.transactions.find((t) => t.id === txId && !t.deletedAt);
+      if (!target) throw new DbHttpError(404, 'Transação não encontrada.');
+      const updated: Transaction[] = [];
+      data.transactions = data.transactions.map((t) => {
+        const inGroup = target.splitGroupId
+          ? t.splitGroupId === target.splitGroupId && !t.deletedAt
+          : t.id === txId;
+        if (!inGroup) return t;
+        const next = { ...t, reconciledAt: nowIso ?? undefined };
+        updated.push(next);
+        return next;
+      });
+      this.saveLocal();
+      await this.syncUserWithRlsIfAvailable(userId).catch(() => {});
+      return updated;
+    }
+
     /* ---------------- TRANSACTIONS ---------------- */
 
     /**
@@ -60,8 +285,8 @@ export function withTransactionsDelete<TBase extends DbConstructor>(Base: TBase)
      * restaurar o mesmo id. Idempotente — excluir de novo mantém o
      * deleted_at original (não estende a retenção) e id inexistente ou de
      * outro dono é no-op silencioso, como o DELETE antigo. O purge apaga
-     * de vez após 30 dias; limpar dados/excluir conta ou cartão apaga de
-     * verdade na hora, inclusive soft-deleted.
+     * de vez após 30 dias; limpar dados apaga de verdade na hora;
+     * excluir conta/cartão também é soft delete em cascata (015).
      */
     async deleteTransaction(userId: string, txId: string): Promise<void> {
       if (this.isPostgresActive() && this.pool) {

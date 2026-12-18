@@ -1,4 +1,5 @@
 import type { Budget, Goal, GoalContributionRecord, Transaction } from '../types/lumen';
+import { isBalanceAdjustmentTx } from './balanceAdjustment.ts';
 
 const MONTH_NAMES_PT = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
@@ -140,7 +141,7 @@ export function unbudgetedSpending(
   const budgeted = new Set(budgets.filter((b) => b.kind !== 'total').map((b) => b.category));
   const totals = new Map<string, number>();
   for (const tx of transactions) {
-    if (tx.type !== 'expense') continue;
+    if (tx.type !== 'expense' || isBalanceAdjustmentTx(tx)) continue;
     if (!tx.date.startsWith(monthKey)) continue;
     if (budgeted.has(tx.category)) continue;
     totals.set(tx.category, (totals.get(tx.category) ?? 0) + tx.amountCents);
@@ -436,6 +437,7 @@ export function budgetSpentCents(
     .filter(
       (tx) =>
         tx.type === 'expense' &&
+        !isBalanceAdjustmentTx(tx) &&
         tx.date.startsWith(monthKey) &&
         (budget.kind === 'total' || tx.category === budget.category)
     )
