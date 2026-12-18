@@ -1,4 +1,7 @@
 import {
+  MAX_STATEMENT_FILE_BYTES,
+  STATEMENT_FILE_TOO_LARGE_MESSAGE,
+  StatementImportTooLargeError,
   parsePdfStatementText,
   type ParsedStatement,
 } from './statementImport';
@@ -31,6 +34,16 @@ export class PdfInvalidError extends Error {
     this.name = 'PdfInvalidError';
   }
 }
+
+/*
+ * Teto de páginas: extrato mensal tem 1–10 páginas e um anual
+ * detalhado, dezenas. 100 páginas é folga larga; acima disso é
+ * quase certamente outro documento (ou abuso) e extrair texto de
+ * milhares de páginas travaria o aparelho.
+ */
+export const MAX_PDF_PAGES = 100;
+
+export const PDF_TOO_MANY_PAGES_MESSAGE = `Esse PDF tem páginas demais para importar de uma vez (limite de ${MAX_PDF_PAGES} páginas). Exporte um período menor do extrato, ou em OFX/CSV, e tente de novo.`;
 
 type PdfJsModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 
@@ -180,12 +193,21 @@ export async function parsePdfStatement(
     storage?: FlagStorage | null;
   } = {}
 ): Promise<ParsedStatement> {
+  // Teto de arquivo antes de baixar/abrir o leitor: nem gasta rede.
+  if (bytes.byteLength > MAX_STATEMENT_FILE_BYTES) {
+    throw new StatementImportTooLargeError(
+      STATEMENT_FILE_TOO_LARGE_MESSAGE
+    );
+  }
   const { pdfjs, workerUrl } = await loadPdfReader(options.loader, options);
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(bytes) });
   try {
     const pdf = await loadingTask.promise;
+    if (pdf.numPages > MAX_PDF_PAGES) {
+      throw new StatementImportTooLargeError(PDF_TOO_MANY_PAGES_MESSAGE);
+    }
     const pageTexts: string[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);

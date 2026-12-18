@@ -187,26 +187,45 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
               ?.updated_at;
             return `${table}=${count ?? 0}:${max ?? '-'}`;
           };
-          const [tableParts, subRes, recRes] = await Promise.all([
+          // Pagina a sonda: PostgREST corta em 1.000 linhas e uma
+          // assinatura/recorrente vencida além do corte faria a
+          // sonda responder "nada a gerar" (304 errado, ocorrência
+          // nunca nasce enquanto nada mais muda).
+          const probeAll = async (
+            table: string,
+            columns: string,
+            extraOr?: string
+          ): Promise<Array<Record<string, unknown>>> => {
+            const rows: Array<Record<string, unknown>> = [];
+            for (let from = 0; ; from += 1000) {
+              let query = admin.from(table).select(columns).eq('user_id', userId);
+              if (extraOr) query = query.or(extraOr);
+              const { data, error } = await query
+                .order('id', { ascending: true })
+                .range(from, from + 999);
+              throwIfRestError(error, `Erro na sonda de ${table}`);
+              const page = (data ?? []) as unknown as Array<
+                Record<string, unknown>
+              >;
+              rows.push(...page);
+              if (page.length < 1000) break;
+            }
+            return rows;
+          };
+          const [tableParts, subRows, recRows] = await Promise.all([
             Promise.all(tables.map(probeTable)),
-            admin
-              .from('lumen_subscriptions')
-              .select('id, status, next_billing_date, billing_day, billing_cycle')
-              .eq('user_id', userId),
-            admin
-              .from('lumen_transactions')
-              .select(
-                'id, title, type, category, account_id, target_account_id, card_id, date, is_recurring, installment_total, recurrence_source_id, recurrence_occurrence_date'
-              )
-              .eq('user_id', userId)
-              .or('is_recurring.eq.true,recurrence_source_id.not.is.null'),
+            probeAll(
+              'lumen_subscriptions',
+              'id, status, next_billing_date, billing_day, billing_cycle'
+            ),
+            probeAll(
+              'lumen_transactions',
+              'id, title, type, category, account_id, target_account_id, card_id, date, is_recurring, installment_total, recurrence_source_id, recurrence_occurrence_date',
+              'is_recurring.eq.true,recurrence_source_id.not.is.null'
+            ),
           ]);
-          throwIfRestError(subRes.error, 'Erro na sonda de assinaturas');
-          throwIfRestError(recRes.error, 'Erro na sonda de recorrentes');
           parts = tableParts;
-          subscriptions = (
-            (subRes.data ?? []) as Array<Record<string, unknown>>
-          ).map(
+          subscriptions = subRows.map(
             (r) =>
               ({
                 id: String(r.id),
@@ -216,9 +235,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
                 billingCycle: r.billing_cycle,
               }) as Subscription
           );
-          recurringSubset = (
-            (recRes.data ?? []) as Array<Record<string, unknown>>
-          ).map(
+          recurringSubset = recRows.map(
             (r) =>
               ({
                 id: String(r.id),
@@ -666,7 +683,9 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
       };
     }
     // "Limpar meus dados" apaga tudo de verdade, inclusive soft-deleted
-    // (DELETE sem filtro de deleted_at nos três modos).
+    // (DELETE sem filtro de deleted_at nos três modos) e o backup de
+    // orçamentos duplicados da migração 014 — limpar não pode deixar
+    // cópia financeira para trás.
     async clearUserData(userId: string): Promise<void> {
       if (this.isPostgresActive() && this.pool) {
         const client = await this.pool.connect();
@@ -674,7 +693,23 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
           await client.query('BEGIN');
           await client.query(`DELETE FROM public.lumen_transactions WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
-          await client.query(`DELETE FROM public.lumen_goal_contributions WHERE user_id = $1`, [userId]).catch(() => {});
+          // Tabelas opcionais (014): existência conferida antes,
+          // porque DELETE em tabela ausente aborta a transação.
+          for (const table of [
+            'lumen_goal_contributions',
+            'lumen_budgets_duplicates_backup',
+          ]) {
+            const exists = await client.query(
+              `SELECT to_regclass($1) AS reg`,
+              [`public.${table}`]
+            );
+            if (exists.rows[0]?.reg) {
+              await client.query(
+                `DELETE FROM public.${table} WHERE user_id = $1`,
+                [userId]
+              );
+            }
+          }
           await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_categories WHERE user_id = $1`, [userId]);
@@ -693,6 +728,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
         for (const table of [
           'lumen_goal_contributions',
+          'lumen_budgets_duplicates_backup',
           'lumen_transactions',
           'lumen_subscriptions',
           'lumen_budgets',
@@ -705,7 +741,14 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             .from(table)
             .delete()
             .eq('user_id', userId);
-          if (table === 'lumen_goal_contributions' && error) continue;
+          if (
+            (table === 'lumen_goal_contributions' ||
+              table === 'lumen_budgets_duplicates_backup') &&
+            error &&
+            (error.code === 'PGRST205' || error.code === '42P01')
+          ) {
+            continue;
+          }
           throwIfRestError(error, `Erro ao limpar ${table}`);
         }
         return;

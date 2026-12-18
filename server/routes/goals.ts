@@ -9,17 +9,18 @@ import {
   isNonEmptyString,
   isNonNegativeCents,
   isPositiveCents,
-  isValidISODate,
   requireAuth,
   type AuthenticatedRequest,
 } from '../http.ts';
+import { loadUserRefs } from './shared.ts';
+import { isSaneISODateString } from '../../src/utils/recurringOccurrences.ts';
 
 export function registerGoalRoutes(app: express.Express): void {
 /* ---------------- GOALS CRUD ---------------- */
 function parseGoalInput(b: Record<string, unknown>, id: string): Goal | string {
   if (!isNonEmptyString(b.title)) return 'Dados da meta inválidos.';
   if (!isPositiveCents(b.targetCents)) return 'Valor alvo da meta inválido.';
-  if (!isValidISODate(b.targetDate)) return 'Data alvo da meta inválida.';
+  if (!isSaneISODateString(b.targetDate)) return 'Data alvo da meta inválida.';
   const currentCents = b.currentCents === undefined ? 0 : b.currentCents;
   const monthlyTargetCents =
     b.monthlyTargetCents === undefined ? 0 : b.monthlyTargetCents;
@@ -66,6 +67,13 @@ app.post(
       res.status(400).json({ error: parsed });
       return;
     }
+    if (parsed.linkedAccountId) {
+      const refs = await loadUserRefs(req.userId!);
+      if (!refs.accountIds.has(parsed.linkedAccountId)) {
+        res.status(400).json({ error: 'Conta vinculada não encontrada.' });
+        return;
+      }
+    }
     const saved = await lumenDb.upsertGoal(req.userId!, parsed, false);
     res.status(201).json(saved);
   })
@@ -79,6 +87,13 @@ app.put(
     if (typeof parsed === 'string') {
       res.status(400).json({ error: parsed });
       return;
+    }
+    if (parsed.linkedAccountId) {
+      const refs = await loadUserRefs(req.userId!);
+      if (!refs.accountIds.has(parsed.linkedAccountId)) {
+        res.status(400).json({ error: 'Conta vinculada não encontrada.' });
+        return;
+      }
     }
     const saved = await lumenDb.upsertGoal(req.userId!, parsed, true);
     res.json(saved);
@@ -98,7 +113,7 @@ app.post(
       res.status(400).json({ error: 'Conta do aporte inválida.' });
       return;
     }
-    if (date !== undefined && !isValidISODate(date)) {
+    if (date !== undefined && !isSaneISODateString(date)) {
       res.status(400).json({ error: 'Data do aporte inválida.' });
       return;
     }

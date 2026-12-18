@@ -88,6 +88,89 @@ export function securityHeaders(
   next();
 }
 
+/**
+ * Cache-Control: no-store em toda resposta /api (montar em /api antes
+ * das rotas, inclusive antes da guarda cross-site, para 403/404/413/
+ * 500 também saírem sem cache). Payload financeiro e de autenticação
+ * nunca pode ficar gravado em disco pelo cache do navegador/proxy —
+ * `private, no-cache` ainda permitia armazenar e só exigia revalidar.
+ *
+ * O sync incremental de GET /api/data não depende do cache HTTP: o
+ * cliente guarda o ETag em memória (src/data/apiClient.ts) e manda
+ * If-None-Match manualmente; no-store proíbe armazenar a resposta,
+ * não a revalidação manual, então o 304 continua funcionando.
+ */
+export function apiNoStoreHeaders(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
+
+/** Teto do corpo JSON da API: 1 MiB, igual ao limit do express.json. */
+export const MAX_JSON_BODY_BYTES = 1024 * 1024;
+
+export const BODY_TOO_LARGE_MESSAGE =
+  'Corpo da requisição muito grande. O limite é 1 MB.';
+
+/**
+ * Limite de 1 MiB efetivo também quando a plataforma (Vercel) já
+ * entregou req.body parseado: nesse caso o express.json é pulado
+ * (_body) e o `limit` dele nunca é aplicado — um corpo gigante
+ * passava direto. Aqui o tamanho serializado (em bytes UTF-8, não
+ * caracteres) é medido e rejeitado com 413 antes de qualquer rota.
+ * Content-Length acima do teto também rejeita de cara, igual ao
+ * comportamento do body-parser com corpo ainda em stream (ele conta
+ * os bytes crus, incluindo espaços de formatação do JSON).
+ */
+export function preParsedBodyLimitGuard(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  const rejectTooLarge = () => {
+    res.status(413).json({ error: BODY_TOO_LARGE_MESSAGE });
+  };
+
+  const contentLength = Number(req.headers['content-length']);
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BODY_BYTES) {
+    rejectTooLarge();
+    return;
+  }
+
+  const desc = Object.getOwnPropertyDescriptor(req, 'body');
+  if (desc && 'value' in desc && desc.value !== undefined) {
+    const value: unknown = desc.value;
+    let serializedBytes: number;
+    try {
+      serializedBytes = Buffer.isBuffer(value)
+        ? value.byteLength
+        : typeof value === 'string'
+          ? Buffer.byteLength(value, 'utf8')
+          : Buffer.byteLength(JSON.stringify(value) ?? '', 'utf8');
+    } catch {
+      // Corpo pré-parseado não-serializável (ex.: circular) não veio
+      // de JSON válido da plataforma: 400, nunca 500.
+      res
+        .status(400)
+        .json({ error: 'JSON inválido no corpo da requisição.' });
+      return;
+    }
+    if (serializedBytes > MAX_JSON_BODY_BYTES) {
+      rejectTooLarge();
+      return;
+    }
+    if (value !== null && typeof value === 'object' && !Buffer.isBuffer(value)) {
+      // Já parseado pela plataforma e dentro do teto: o express.json
+      // não deve tentar reler o stream consumido.
+      (req as Request & { _body?: boolean })._body = true;
+    }
+  }
+  next();
+}
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 function requestHost(req: Request): string | null {

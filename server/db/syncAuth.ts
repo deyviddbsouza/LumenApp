@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { createSupabaseAnonClient } from '../supabaseConfig.ts';
+import { logNotice } from '../logError.ts';
 import { type UserProfile, type StoredUserRecord, type LocalDatabaseFile, LOCAL_DB_PATH, UUID_REGEX, toUserMetadataPayload, createEmptyUserData, parseCustomFields } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 import { supabaseSessionStore } from '../supabaseSessionStore.ts';
@@ -99,6 +100,20 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
       return this.findUserById(newId);
     }
 
+    /**
+     * Sincroniza perfil (e senha, quando informada) com o Supabase
+     * Auth. Retorna false quando NÃO conseguiu — quem chama com
+     * senha em contexto crítico (troca de senha) trata o false como
+     * erro em vez de fingir sucesso com a senha antiga viva no Auth
+     * (ver usersPassword.updateUserPassword). Falha nunca é
+     * silenciosa: log sanitizado, sem senha/token.
+     *
+     * Usuário inexistente no Auth (404/user_not_found) conta como
+     * sincronizado: não há senha antiga para ressuscitar, e o
+     * próximo login recria a conta no Auth com a senha atual
+     * (syncToSupabase). Sem isso, uma conta só-local com UUID
+     * ficaria impossibilitada de trocar a senha para sempre.
+     */
     async syncAuthProfileForUser(
       profile: UserProfile,
       plainPassword?: string
@@ -114,8 +129,13 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
             }
           );
           if (!error) return true;
-        } catch {
-          // fallback below
+          const status = (error as { status?: unknown }).status;
+          const code = (error as { code?: unknown }).code;
+          if (status === 404 || code === 'user_not_found') return true;
+          logNotice('[Lumen DB] Sync de perfil/senha com o Auth falhou (admin):', error);
+        } catch (err) {
+          logNotice('[Lumen DB] Sync de perfil/senha com o Auth falhou (admin):', err);
+          // fallback abaixo
         }
       }
 
@@ -136,9 +156,12 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
               if (!error && data.user) {
                 return true;
               }
+              if (error) {
+                logNotice('[Lumen DB] Sync de perfil/senha com o Auth falhou (sessão):', error);
+              }
             }
-          } catch {
-            // ignore quietly
+          } catch (err) {
+            logNotice('[Lumen DB] Sync de perfil/senha com o Auth falhou (sessão):', err);
           }
         }
       }
@@ -146,13 +169,49 @@ export function withSyncAuth<TBase extends DbConstructor>(Base: TBase) {
       return false;
     }
 
+    /**
+     * Exclui o usuário do Supabase Auth. Antes, revoga as sessões
+     * dele (signOut global com o JWT guardado, best-effort). Se a
+     * exclusão falhar, NÃO finge sucesso: tenta banir a conta no
+     * Auth (sem ban, o próximo login com a senha antiga adotaria/
+     * recriaria a conta local já excluída) e propaga o erro para a
+     * rota responder falha e o caso ficar visível no log.
+     * Usuário já inexistente no Auth é sucesso.
+     */
     async deleteAuthAdminUser(userId: string): Promise<void> {
       if (!this.supabaseAdmin || !UUID_REGEX.test(userId)) return;
-      try {
-        await this.supabaseAdmin.auth.admin.deleteUser(userId);
-      } catch {
-        // ignore if user was not created in Supabase Auth
+      const sess = await this.getUserSupabaseSession(userId).catch(() => null);
+      if (sess?.accessToken) {
+        try {
+          await this.supabaseAdmin.auth.admin.signOut(sess.accessToken, 'global');
+        } catch {
+          // best-effort: a exclusão abaixo é o que importa
+        }
       }
+      let deleteError: unknown = null;
+      try {
+        const { error } = await this.supabaseAdmin.auth.admin.deleteUser(userId);
+        if (error) deleteError = error;
+      } catch (err) {
+        deleteError = err;
+      }
+      if (!deleteError) return;
+      const status = (deleteError as { status?: unknown }).status;
+      const code = (deleteError as { code?: unknown }).code;
+      if (status === 404 || code === 'user_not_found') return;
+      logNotice('[Lumen DB] Exclusão no Supabase Auth falhou; tentando banir:', deleteError);
+      try {
+        // ~100 anos: na prática, permanente. Impede login/adoção da
+        // conta excluída até a limpeza administrativa.
+        await this.supabaseAdmin.auth.admin.updateUserById(userId, {
+          ban_duration: '876000h',
+        });
+      } catch (banErr) {
+        logNotice('[Lumen DB] Ban após falha de exclusão também falhou:', banErr);
+      }
+      throw deleteError instanceof Error
+        ? deleteError
+        : new Error('Falha ao excluir usuário do serviço de autenticação.');
     }
 
     readLocalFileIfExists(): LocalDatabaseFile | null {

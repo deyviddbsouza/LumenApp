@@ -166,11 +166,9 @@ export function withTransactionsInstallments<TBase extends DbConstructor>(
     }
 
     /**
-     * Ação em lote (excluir/recategorizar/marcar paga/pendente) com as
-     * mesmas guardas do plano do cliente, repetidas no servidor:
-     * parcela em grupo fora; split só inteiro e nunca recategorizado.
-     * Idempotente: repetir a ação não muda o resultado (marcar paga
-     * quem já está paga é no-op; ids repetidos contam uma vez).
+     * Ação em lote: delega para a implementação atômica
+     * (bulkTransactionActionAtomic) — o caminho linha a linha antigo
+     * sobrescrevia edição concorrente de outro aparelho.
      */
     async bulkTransactionAction(
       userId: string,
@@ -178,71 +176,15 @@ export function withTransactionsInstallments<TBase extends DbConstructor>(
       action: 'delete' | 'recategorize' | 'paid' | 'pending',
       category?: string
     ): Promise<{ affectedIds: string[]; transactions: Transaction[] }> {
-      const uniqueIds = [...new Set(ids)];
-      const data = await this.getUserData(userId);
-      const byId = new Map(data.transactions.map((t) => [t.id, t]));
-      const targets = uniqueIds
-        .map((id) => byId.get(id))
-        .filter((t): t is Transaction => Boolean(t));
-      if (targets.length === 0) {
-        throw new DbHttpError(404, 'Nenhum lançamento encontrado.');
-      }
-      if (targets.some((t) => t.installmentGroupId)) {
-        throw new DbHttpError(
-          400,
-          'Parcela de compra parcelada não entra em ação em lote.'
-        );
-      }
-      const selected = new Set(uniqueIds);
-      for (const target of targets) {
-        if (!target.splitGroupId) continue;
-        if (action === 'recategorize') {
-          throw new DbHttpError(
-            400,
-            'Lançamento dividido não pode ser recategorizado em lote.'
-          );
-        }
-        const members = data.transactions.filter(
-          (t) => t.splitGroupId === target.splitGroupId
-        );
-        if (members.some((member) => !selected.has(member.id))) {
-          throw new DbHttpError(
-            400,
-            'Selecione todas as partes do lançamento dividido.'
-          );
-        }
-      }
-      if (action === 'recategorize' && !category?.trim()) {
-        throw new DbHttpError(400, 'Informe a nova categoria.');
-      }
-      const saved: Transaction[] = [];
-      for (const target of targets) {
-        if (action === 'delete') {
-          await this.deleteTransaction(userId, target.id);
-        } else if (action === 'recategorize') {
-          saved.push(
-            await this.upsertTransaction(
-              userId,
-              { ...target, category: category!.trim().slice(0, 80) },
-              true
-            )
-          );
-        } else {
-          saved.push(
-            target.status === action
-              ? target
-              : await this.upsertTransaction(
-                  userId,
-                  { ...target, status: action },
-                  true
-                )
-          );
-        }
-      }
-      return {
-        affectedIds: targets.map((t) => t.id),
-        transactions: saved,
+      const self = this as unknown as {
+        bulkTransactionActionAtomic: (
+          userId: string,
+          ids: string[],
+          action: 'delete' | 'recategorize' | 'paid' | 'pending',
+          category?: string
+        ) => Promise<{ affectedIds: string[]; transactions: Transaction[] }>;
       };
+      return self.bulkTransactionActionAtomic(userId, ids, action, category);
     }
 
     /** Desfazer da exclusão por escopo: restaura os mesmos ids. */

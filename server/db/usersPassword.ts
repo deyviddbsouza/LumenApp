@@ -1,24 +1,73 @@
 import { logNotice } from '../logError.ts';
-import { throwIfRestError, toPublicProfile } from './shared.ts';
+import {
+  DbHttpError,
+  throwIfRestError,
+  UUID_REGEX,
+} from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Usuários: senha e versão de sessão. */
 export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
   return class extends Base {
+    /**
+     * Atualiza o hash local e, quando a senha em texto puro é
+     * informada, sincroniza com o Supabase Auth.
+     *
+     * Ordem importa: o sync com o Auth vem ANTES de gravar o hash
+     * local. Se o Auth recusar e o local já tivesse mudado, a senha
+     * antiga continuaria entrando pelo caminho do Supabase (e o
+     * login re-sincronizaria o hash local de volta para ela) — troca
+     * de senha fingindo sucesso. Com sync primeiro e
+     * `requireAuthSync`, a falha aborta sem mudar nada: a senha
+     * atual continua valendo nos dois lados e o usuário tenta de
+     * novo. Se o sync passar e a gravação local falhar, a senha
+     * nova entra pelo caminho do Supabase e o login re-sincroniza o
+     * hash local (resyncStoredUser) — divergência que se cura
+     * sozinha, com erro propagado, nunca silenciosa.
+     *
+     * `requireAuthSync` só é exigido quando há Auth para sincronizar
+     * (admin configurado + id UUID do Supabase): conta só-local/dev
+     * sem Supabase troca a senha normalmente. Chamadores em que a
+     * senha já veio do Auth (login via Supabase, reset com token de
+     * recovery) não exigem: lá o sync é redundante e falhar o login/
+     * reset por ele trancaria o usuário sem ganho.
+     */
     async updateUserPassword(
       userId: string,
       newPasswordHash: string,
-      plainPasswordForAuthSync?: string
+      plainPasswordForAuthSync?: string,
+      options: { requireAuthSync?: boolean } = {}
     ): Promise<boolean> {
+      const profile = await this.findUserById(userId);
+      if (!profile) return false;
+
+      if (plainPasswordForAuthSync) {
+        const synced = await this.syncAuthProfileForUser(
+          profile,
+          plainPasswordForAuthSync
+        );
+        if (
+          !synced &&
+          options.requireAuthSync &&
+          this.supabaseAdmin &&
+          UUID_REGEX.test(userId)
+        ) {
+          logNotice(
+            '[Lumen DB] Troca de senha abortada: sync com o Auth não confirmado.',
+            new Error('auth sync failed')
+          );
+          throw new DbHttpError(
+            502,
+            'Não foi possível sincronizar a nova senha com o serviço de autenticação. Sua senha atual continua valendo; tente novamente em instantes.'
+          );
+        }
+      }
+
       if (this.isPostgresActive() && this.pool) {
         const res = await this.pool.query(
           `UPDATE public.lumen_users SET password_hash = $1, updated_at = NOW() WHERE id = $2`,
           [newPasswordHash, userId]
         );
-        const profile = await this.findUserById(userId);
-        if (profile && plainPasswordForAuthSync) {
-          await this.syncAuthProfileForUser(profile, plainPasswordForAuthSync);
-        }
         return (res.rowCount ?? 0) > 0;
       }
 
@@ -32,12 +81,7 @@ export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
           .eq('id', userId)
           .select('id');
         throwIfRestError(error, 'Erro ao atualizar senha');
-        if (!data || data.length === 0) return false;
-        const profile = await this.findUserById(userId);
-        if (profile && plainPasswordForAuthSync) {
-          await this.syncAuthProfileForUser(profile, plainPasswordForAuthSync);
-        }
-        return true;
+        return Boolean(data && data.length > 0);
       }
 
       const db = this.loadLocal();
@@ -46,12 +90,8 @@ export function withUsersPassword<TBase extends DbConstructor>(Base: TBase) {
       u.passwordHash = newPasswordHash;
       u.updatedAt = new Date().toISOString();
       this.saveLocal();
-      if (plainPasswordForAuthSync) {
-        await this.syncAuthProfileForUser(toPublicProfile(u), plainPasswordForAuthSync);
-      }
       return true;
     }
-
 
     /**
      * Versão de sessão do usuário (claim `ver` do token). Incrementar

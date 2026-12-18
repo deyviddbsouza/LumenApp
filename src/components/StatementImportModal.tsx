@@ -4,6 +4,8 @@ import { AlertTriangle, CheckCircle2, FileUp, X } from 'lucide-react';
 import type { Account, CreditCard, CustomCategory, Transaction } from '../types/lumen';
 import {
   EXTERNAL_ID_NOTE_PREFIX,
+  MAX_STATEMENT_FILE_BYTES,
+  STATEMENT_FILE_TOO_LARGE_MESSAGE,
   decodeStatementBytes,
   learnCategoryFromHistory,
   markDuplicates,
@@ -112,6 +114,13 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
     setError(null);
     setImportedCount(null);
     setAdjustedToCents(null);
+    // Teto de tamanho antes de ler o arquivo inteiro para a memória.
+    if (file.size > MAX_STATEMENT_FILE_BYTES) {
+      setRows([]);
+      setFileName(file.name);
+      setError(STATEMENT_FILE_TOO_LARGE_MESSAGE);
+      return;
+    }
     try {
       const bytes = await file.arrayBuffer();
       if (seq !== fileSeqRef.current) return;
@@ -160,7 +169,11 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       // caiu baixando o leitor: mensagem própria, nunca erro genérico.
       setError(
         err instanceof Error &&
-          (err.name === 'PdfOfflineError' || err.name === 'PdfInvalidError')
+          (err.name === 'PdfOfflineError' ||
+            err.name === 'PdfInvalidError' ||
+            // Tetos de importação (arquivo/páginas/linhas): a
+            // mensagem já explica o limite e o que fazer.
+            err.name === 'StatementImportTooLargeError')
           ? err.message
           : 'Não consegui ler esse arquivo. Tente exportar o extrato novamente.'
       );

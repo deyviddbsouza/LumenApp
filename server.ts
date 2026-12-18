@@ -6,7 +6,14 @@ import { pathToFileURL } from 'url';
 import { DbHttpError, lumenDb } from './server/db.ts';
 import { logError } from './server/logError.ts';
 import { ensureDbInitialized, isSensitivePublicRequest } from './server/http.ts';
-import { crossSiteGuard, securityHeaders } from './server/security.ts';
+import {
+  BODY_TOO_LARGE_MESSAGE,
+  MAX_JSON_BODY_BYTES,
+  apiNoStoreHeaders,
+  crossSiteGuard,
+  preParsedBodyLimitGuard,
+  securityHeaders,
+} from './server/security.ts';
 import { registerAuthRoutes } from './server/routes/auth.ts';
 import { registerDataRoutes } from './server/routes/data.ts';
 import { registerAccountRoutes } from './server/routes/accounts.ts';
@@ -25,6 +32,9 @@ export async function createApiApp(): Promise<express.Express> {
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders);
+  // no-store em toda /api (inclusive erros) antes de qualquer guarda
+  // que possa responder: dado financeiro/auth nunca em cache de disco.
+  app.use('/api', apiNoStoreHeaders);
   app.use('/api', crossSiteGuard);
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (isSensitivePublicRequest(req.path)) {
@@ -34,14 +44,10 @@ export async function createApiApp(): Promise<express.Express> {
     next();
   });
 
-  app.use((req: Request, _res: Response, next: NextFunction) => {
-    const desc = Object.getOwnPropertyDescriptor(req, 'body');
-    if (desc && 'value' in desc && desc.value !== undefined && typeof desc.value === 'object') {
-      (req as Request & { _body?: boolean })._body = true;
-    }
-    next();
-  });
-  app.use(express.json({ limit: '1mb' }));
+  // Teto de 1 MiB também para corpo já parseado pela Vercel (nesse
+  // caso o express.json é pulado e o limit dele não valeria).
+  app.use(preParsedBodyLimitGuard);
+  app.use(express.json({ limit: MAX_JSON_BODY_BYTES }));
 
   // Em produção sem Postgres/REST: 503 em vez de gravar em arquivo efêmero.
   app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
@@ -77,13 +83,27 @@ export async function createApiApp(): Promise<express.Express> {
         next(err);
         return;
       }
-      const e = err as { code?: string; type?: string };
+      const e = err as {
+        code?: string;
+        type?: string;
+        status?: number;
+        statusCode?: number;
+      };
       if (err instanceof DbHttpError) {
         res.status(err.statusCode).json({ error: err.message });
         return;
       }
       if (e?.code === '23505') {
         res.status(409).json({ error: 'Registro já existente.' });
+        return;
+      }
+      // Corpo acima de 1 MiB em stream (body-parser): 413, não 500.
+      if (
+        e?.type === 'entity.too.large' ||
+        e?.status === 413 ||
+        e?.statusCode === 413
+      ) {
+        res.status(413).json({ error: BODY_TOO_LARGE_MESSAGE });
         return;
       }
       if (e?.type === 'entity.parse.failed' || err instanceof SyntaxError) {

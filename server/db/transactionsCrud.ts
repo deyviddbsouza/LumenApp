@@ -2,6 +2,73 @@ import type { Transaction } from '../../src/types/lumen.ts';
 import { DbHttpError, throwIfRestError, isMissingColumnError } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 import { effectiveExternalId, withEffectiveExternalId, duplicateExternalIdError, isUniqueViolation, transactionPayload } from './transactionsShared.ts';
+import { isSaneISODateString } from '../../src/utils/recurringOccurrences.ts';
+import { isValidReconciledAt } from '../../src/utils/balanceAdjustment.ts';
+
+/**
+ * Integridade mínima de um lançamento, valendo para qualquer
+ * chamador interno (não só a rota): data real na faixa sã de anos,
+ * reconciledAt timestamp de verdade (400, não o 500 do banco) e
+ * parcela coerente. `strict` (criação/edição direta) também barra
+ * parcela atual sem total e transferência parcelada; o lote
+ * (importação/geração) usa a versão branda para uma raiz legada
+ * estranha não derrubar o carregamento inteiro ao gerar ocorrência.
+ */
+export function assertTransactionIntegrity(
+  tx: Transaction,
+  strict = true
+): void {
+  if (!isSaneISODateString(tx.date)) {
+    throw new DbHttpError(400, 'Data do lançamento inválida.');
+  }
+  if (
+    tx.reconciledAt !== undefined &&
+    tx.reconciledAt !== null &&
+    !isValidReconciledAt(tx.reconciledAt)
+  ) {
+    throw new DbHttpError(400, 'Data de conferência inválida.');
+  }
+  if (
+    tx.recurrenceOccurrenceDate &&
+    !isSaneISODateString(tx.recurrenceOccurrenceDate)
+  ) {
+    throw new DbHttpError(400, 'Data da ocorrência recorrente inválida.');
+  }
+  const current = tx.installmentCurrent;
+  const total = tx.installmentTotal;
+  if (
+    current !== undefined &&
+    total !== undefined &&
+    (!Number.isInteger(current) ||
+      !Number.isInteger(total) ||
+      current < 1 ||
+      total < 1 ||
+      current > total)
+  ) {
+    throw new DbHttpError(
+      400,
+      'Parcela atual maior que o total de parcelas.'
+    );
+  }
+  if (strict && current !== undefined && total === undefined) {
+    throw new DbHttpError(
+      400,
+      'Parcela atual sem total de parcelas. Informe os dois ou nenhum.'
+    );
+  }
+  if (strict && tx.type === 'transfer' && (current !== undefined || total !== undefined)) {
+    throw new DbHttpError(400, 'Transferência não pode ser parcelada.');
+  }
+  if (tx.installmentGroupId && total !== undefined && total < 2) {
+    // Grupo de verdade nasce da expansão (total >= 2, current
+    // presente); grupo com total 1 é incoerente. Grupo sem números
+    // é registro interno legado e não bloqueia edição/carregamento.
+    throw new DbHttpError(
+      400,
+      'Grupo de parcelas incoerente: o total precisa ser pelo menos 2.'
+    );
+  }
+}
 
 /** Transações: CRUD (upsert e alternar status). */
 export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
@@ -11,6 +78,7 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
       inputTx: Transaction,
       isEdit: boolean
     ): Promise<Transaction> {
+      assertTransactionIntegrity(inputTx);
       const tx = withEffectiveExternalId(inputTx);
       if (this.isPostgresActive() && this.pool) {
         try {
@@ -233,6 +301,15 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
           .eq('status', row.status)
           .select('id');
         throwIfRestError(updateRes.error, 'Erro ao alternar status da transação');
+        if (!updateRes.data || updateRes.data.length === 0) {
+          // CAS perdeu: outro aparelho alternou/excluiu entre a
+          // leitura e a escrita. 409 honesto em vez de fingir que
+          // alternou (o cliente recarrega e mostra o estado real).
+          throw new DbHttpError(
+            409,
+            'O lançamento mudou durante a operação. Tente de novo.'
+          );
+        }
         return;
       }
 

@@ -1,6 +1,7 @@
 import type express from 'express';
 import type { Request, Response } from 'express';
 import {
+  DbHttpError,
   hashPassword,
   lumenDb,
   toPublicProfile,
@@ -9,8 +10,15 @@ import {
   type StoredUserRecord,
   type UserProfile,
 } from '../db.ts';
+// Direto de shared.ts (a fachada db.ts não reexporta estes dois):
+// rehash transparente e blocklist são server-side.
+import {
+  needsPasswordRehash,
+  weakPasswordError,
+} from '../db/shared.ts';
 import { createSupabaseAnonClient } from '../supabaseConfig.ts';
 import {
+  PASSWORD_INPUT_MAX_LENGTH,
   validateEmail,
   validateFullName,
   validatePassword,
@@ -27,16 +35,21 @@ import { validatePreferencesPatch } from '../../src/utils/preferences.ts';
 import { TERMS_VERSION } from '../../src/utils/termsVersion.ts';
 import { logError, logNotice } from '../logError.ts';
 import {
+  accessTokenAmrMethods,
   asyncHandler,
   clearSessionCookie,
   getTodayISO,
   isAuthRateLimited,
+  isEmailProofAccessToken,
   isNonEmptyString,
   isNonNegativeCents,
   issueSessionCookie,
+  logAuthAudit,
+  recordAuthFailure,
   requireAuth,
   requireCurrentPassword,
   sendRateLimited,
+  signOutSupabaseGlobal,
   supabaseAuthFetch,
   waitMinimumResponseTime,
   type AuthenticatedRequest,
@@ -54,6 +67,13 @@ import {
  */
 export const REGISTER_GENERIC_MESSAGE =
   'Se o e-mail estiver disponível, sua conta foi criada. Entre com o e-mail e a senha que você cadastrou; se você já tinha uma conta, entre normalmente ou recupere a senha.';
+
+/**
+ * Piso de tempo da resposta de login recusado: cobre a verificação
+ * scrypt v2 (~0,5s) para conta existente e inexistente responderem
+ * no mesmo tempo (anti-enumeração por relógio).
+ */
+const LOGIN_FAILURE_FLOOR_MS = 900;
 
 /* ---------------- LOGIN: caminhos de autenticação ----------------
  * A rota /login só orquestra: authenticateLocal (hash local +
@@ -105,6 +125,20 @@ async function authenticateLocal(
   if (!ctx.storedUser) return null;
   const matched = await verifyPassword(ctx.password, ctx.storedUser.passwordHash);
   if (!matched) return null;
+  // Rehash transparente: hash legado (salt:hash, custo antigo) vira
+  // v2 com custo atual agora que a senha em texto puro conferiu.
+  // Sem plainPasswordForAuthSync — a senha não mudou no Auth.
+  // Falha aqui não tranca o login: loga e tenta de novo no próximo.
+  if (needsPasswordRehash(ctx.storedUser.passwordHash)) {
+    try {
+      await lumenDb.updateUserPassword(
+        ctx.storedUser.id,
+        await hashPassword(ctx.password)
+      );
+    } catch (rehashErr) {
+      logNotice('[Lumen Auth] Rehash de senha no login falhou:', rehashErr);
+    }
+  }
   return syncToSupabase(ctx, toPublicProfile(ctx.storedUser));
 }
 
@@ -322,13 +356,26 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     const emailStr = typeof email === 'string' ? email : '';
     const passwordStr = typeof password === 'string' ? password : '';
 
-    if (await isAuthRateLimited(req, emailStr)) {
-      sendRateLimited(res);
+    if (await isAuthRateLimited(req, emailStr, 'register')) {
+      sendRateLimited(res, req, 'register', emailStr);
       return;
     }
     const nameCheck = validateFullName(nameStr);
     const emailCheck = validateEmail(emailStr);
     const passwordCheck = validatePassword(passwordStr);
+    // Blocklist server-side (comuns PT/EN, nome/e-mail/"lumen"):
+    // validada junto com os campos, antes de olhar se o e-mail
+    // existe — mesma resposta para conta nova ou repetida.
+    const weakError = passwordCheck.valid
+      ? weakPasswordError(passwordStr, {
+          email: emailCheck.normalized,
+          name: nameCheck.normalized,
+        })
+      : null;
+    if (weakError) {
+      passwordCheck.valid = false;
+      passwordCheck.error = weakError;
+    }
     // Aceite explícito de Termos/Privacidade, validado junto com os
     // campos e ANTES de olhar se o e-mail existe: sem aceite, a
     // resposta é o mesmo 400 para e-mail novo ou já cadastrado —
@@ -483,8 +530,25 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const sessionKind = rememberMe === false ? 'short' : 'long';
 
     const normalizedEmail = email.trim().toLowerCase();
-    if (await isAuthRateLimited(req, normalizedEmail)) {
-      sendRateLimited(res);
+    if (await isAuthRateLimited(req, normalizedEmail, 'login')) {
+      sendRateLimited(res, req, 'login', normalizedEmail);
+      return;
+    }
+    // Teto de entrada (senha/e-mail gigantes não gastam scrypt nem
+    // consulta): mesma resposta genérica de credencial incorreta,
+    // com piso de tempo e falha registrada no rate limit.
+    if (
+      password.length > PASSWORD_INPUT_MAX_LENGTH ||
+      normalizedEmail.length > 254
+    ) {
+      const crossed = await recordAuthFailure(req, normalizedEmail);
+      logAuthAudit('login_failure', req, { email: normalizedEmail });
+      await waitMinimumResponseTime(startedAt, LOGIN_FAILURE_FLOOR_MS);
+      if (crossed) {
+        sendRateLimited(res, req, 'login', normalizedEmail);
+        return;
+      }
+      res.status(401).json({ error: 'E-mail ou senha incorretos.' });
       return;
     }
     const ctx: LoginContext = {
@@ -496,9 +560,14 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     };
 
     // 1) Senha confere com o hash local: entra e sincroniza a conta
-    //    com o Supabase Auth (migração de contas antigas).
+    //    com o Supabase Auth (migração de contas antigas). Sucesso
+    //    não soma no rate limit de falhas.
     const localUser = await authenticateLocal(ctx);
     if (localUser) {
+      logAuthAudit('login_success', req, {
+        email: normalizedEmail,
+        userId: localUser.id,
+      });
       await issueSessionCookie(req, res, localUser, sessionKind);
       res.json({ user: localUser });
       return;
@@ -508,11 +577,16 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     //    conhecer a senha — autentica lá e re-sincroniza a linha.
     const viaSupabase = await authenticateViaSupabase(ctx);
     if (viaSupabase.kind === 'authenticated') {
+      logAuthAudit('login_success', req, {
+        email: normalizedEmail,
+        userId: viaSupabase.user.id,
+      });
       await issueSessionCookie(req, res, viaSupabase.user, sessionKind);
       res.json({ user: viaSupabase.user });
       return;
     }
     if (viaSupabase.kind === 'rejected') {
+      // E-mail não confirmado = senha certa: não conta como falha.
       res.status(viaSupabase.status).json({ error: viaSupabase.error });
       return;
     }
@@ -525,10 +599,19 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    // Mesma resposta e tempo mínimo exista ou não a conta:
-    // sem usuário local não há scrypt, e o relógio não pode
-    // virar oráculo de enumeração.
-    await waitMinimumResponseTime(startedAt);
+    // Senha errada (ou conta inexistente): registra a falha nos
+    // baldes compartilhados; se cruzou o teto, já responde 429.
+    // Mesma resposta e tempo mínimo exista ou não a conta: sem
+    // usuário local não há scrypt, e o relógio não pode virar
+    // oráculo de enumeração. O piso cobre a verificação v2
+    // (~0,5s medidos) com folga.
+    const crossed = await recordAuthFailure(req, normalizedEmail);
+    logAuthAudit('login_failure', req, { email: normalizedEmail });
+    await waitMinimumResponseTime(startedAt, LOGIN_FAILURE_FLOOR_MS);
+    if (crossed) {
+      sendRateLimited(res, req, 'login', normalizedEmail);
+      return;
+    }
     res.status(401).json({ error: 'E-mail ou senha incorretos.' });
   } catch (err) {
     logError('Login error:', err);
@@ -561,10 +644,16 @@ app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
   const emailRaw = typeof req.body?.email === 'string' ? req.body.email : '';
   const emailCheck = validateEmail(emailRaw);
 
-  if (await isAuthRateLimited(req, emailCheck.normalized || emailRaw)) {
-    sendRateLimited(res);
+  // Namespace e tetos próprios, mais estritos que o login: cada
+  // tentativa pode disparar e-mail para a vítima.
+  if (await isAuthRateLimited(req, emailCheck.normalized || emailRaw, 'forgot')) {
+    sendRateLimited(res, req, 'forgot', emailCheck.normalized || emailRaw);
     return;
   }
+  // Audit igual exista ou não a conta (e-mail só hasheado).
+  logAuthAudit('password_forgot_requested', req, {
+    email: emailCheck.normalized || emailRaw,
+  });
 
   try {
     if (emailCheck.valid) {
@@ -606,9 +695,10 @@ app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
 app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   try {
     // Sem e-mail conhecido antes de validar o token: null pula o
-    // balde por e-mail (nada de balde global) e valem par + IP.
-    if (await isAuthRateLimited(req, null)) {
-      sendRateLimited(res);
+    // balde por e-mail (nada de balde global) e valem par + IP, no
+    // namespace próprio do reset.
+    if (await isAuthRateLimited(req, null, 'reset')) {
+      sendRateLimited(res, req, 'reset');
       return;
     }
 
@@ -622,6 +712,18 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
     if (!isPlausibleAccessToken(accessToken)) {
       res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
       return;
+    }
+    // O token precisa provar posse do e-mail (claim amr de
+    // recovery/otp/magiclink): sessão comum de senha/OAuth roubada
+    // não redefine a senha sem saber a atual. Claim ausente não
+    // bloqueia (formato do GoTrue pode mudar), mas fica auditado.
+    if (!isEmailProofAccessToken(accessToken)) {
+      logAuthAudit('password_reset_failure', req, { action: 'amr_not_email_proof' });
+      res.status(400).json({ error: RESET_LINK_INVALID_MESSAGE });
+      return;
+    }
+    if (!accessTokenAmrMethods(accessToken)) {
+      logAuthAudit('password_reset_no_amr_claim', req, {});
     }
     const passwordCheck = validatePassword(newPassword);
     if (!passwordCheck.valid) {
@@ -682,6 +784,33 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       localUser = rekeyed ?? byEmail;
     }
 
+    // 2b) Blocklist e "nova diferente da atual" antes de tocar no
+    //     Auth: quem tem o link não troca para senha comum nem para
+    //     a mesma senha (a atual é conferida contra o hash local).
+    const weakError = weakPasswordError(newPassword, {
+      email: supabaseEmail,
+      name: localUser.name,
+    });
+    if (weakError) {
+      res.status(400).json({
+        error: weakError,
+        fieldErrors: { password: weakError },
+      });
+      return;
+    }
+    const storedForReset = await lumenDb.findUserWithHashById(localUser.id);
+    if (
+      storedForReset?.passwordHash &&
+      (await verifyPassword(newPassword, storedForReset.passwordHash))
+    ) {
+      const sameError = 'A nova senha precisa ser diferente da senha atual.';
+      res.status(400).json({
+        error: sameError,
+        fieldErrors: { password: sameError },
+      });
+      return;
+    }
+
     // 3) Senha nova no Supabase Auth (com o próprio token de recovery).
     const updateRes = await supabaseAuthFetch('/user', {
       method: 'PUT',
@@ -698,14 +827,25 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       return;
     }
 
-    // 4) Senha nova no login local + encerra sessões antigas.
+    // 4) Senha nova no login local + encerra sessões antigas. O
+    //    sync dentro de updateUserPassword é redundante aqui (o PUT
+    //    acima já gravou no Auth), então não é exigido: se a
+    //    gravação local falhar, o erro propaga e a senha nova entra
+    //    pelo caminho do Supabase, re-sincronizando o hash.
     await lumenDb.updateUserPassword(
       localUser.id,
       await hashPassword(newPassword),
       newPassword
     );
     await lumenDb.bumpSessionVersion(localUser.id);
+    // Revoga também as sessões do GoTrue (refresh tokens antigos e
+    // o próprio token de recovery), best-effort.
+    await signOutSupabaseGlobal(localUser.id, accessToken);
     await lumenDb.clearUserSupabaseSession(localUser.id);
+    logAuthAudit('password_reset', req, {
+      email: supabaseEmail,
+      userId: localUser.id,
+    });
     clearSessionCookie(req, res);
     res.json({ ok: true });
   } catch (err) {
@@ -765,23 +905,16 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
       normalizedEmail = emailCheck.normalized;
       emailChanged = normalizedEmail !== currentUser.email.toLowerCase();
       if (emailChanged) {
-        // Troca de e-mail exige reautenticação com a senha atual.
-        // 400/403, nunca 401: o cliente trata 401 como sessão expirada
-        // e deslogaria quem só digitou a senha errada.
-        if (!isNonEmptyString(b.currentPassword)) {
-          res.status(400).json({
-            error: 'Informe a senha atual para trocar o e-mail.',
-          });
-          return;
-        }
-        const stored = await lumenDb.findUserWithHashById(req.userId!);
+        // Troca de e-mail exige reautenticação com a senha atual,
+        // com rate limit por usuário+IP (requireCurrentPassword):
+        // 400 sem senha, 403 errada sem deslogar, 429 se insistir.
         if (
-          !stored ||
-          !(await verifyPassword(b.currentPassword, stored.passwordHash))
+          !(await requireCurrentPassword(
+            req,
+            res,
+            'Informe a senha atual para trocar o e-mail.'
+          ))
         ) {
-          res.status(403).json({
-            error: 'Senha atual incorreta. Confira e tente de novo.',
-          });
           return;
         }
         // O conflito só é revelado DEPOIS da reautenticação: antes
@@ -835,6 +968,10 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
     if (emailChanged) {
       // Invalida sessões antigas e reemite o cookie desta sessão.
       await lumenDb.bumpSessionVersion(req.userId!);
+      logAuthAudit('email_change', req, {
+        email: updated.email,
+        userId: req.userId,
+      });
       await issueSessionCookie(req, res, updated);
     }
     res.json({
@@ -892,24 +1029,63 @@ app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, re
       res.status(400).json({ error: passwordCheck.error });
       return;
     }
-    const stored = await lumenDb.findUserWithHashById(req.userId!);
-    if (!stored || !(await verifyPassword(currentPassword, stored.passwordHash))) {
-      // 403, não 401: senha errada não é sessão expirada (o cliente
-      // deslogaria no 401).
-      res.status(403).json({ error: 'Senha atual incorreta.' });
+    // Reautenticação com rate limit por usuário+IP: 403 senha
+    // errada sem deslogar, 429 se insistir.
+    if (
+      !(await requireCurrentPassword(
+        req,
+        res,
+        'Informe a senha atual e a nova senha.'
+      ))
+    ) {
       return;
     }
+    if (newPassword === currentPassword) {
+      res.status(400).json({
+        error: 'A nova senha precisa ser diferente da senha atual.',
+      });
+      return;
+    }
+    const stored = await lumenDb.findUserWithHashById(req.userId!);
+    if (!stored) {
+      res.status(404).json({ error: 'Usuário não encontrado.' });
+      return;
+    }
+    const weakError = weakPasswordError(newPassword, {
+      email: stored.email,
+      name: stored.name,
+    });
+    if (weakError) {
+      res.status(400).json({ error: weakError });
+      return;
+    }
+    // Sync com o Auth exigido e ANTES do hash local (ver
+    // usersPassword): se o GoTrue não confirmar, nada muda e a
+    // senha atual continua valendo — nunca sucesso fingido com a
+    // senha antiga viva no Supabase.
     await lumenDb.updateUserPassword(
       req.userId!,
       await hashPassword(newPassword),
-      newPassword
+      newPassword,
+      { requireAuthSync: true }
     );
+    // Revoga as sessões do GoTrue (refresh tokens de outros
+    // aparelhos), best-effort, antes de apagar a sessão guardada.
+    await signOutSupabaseGlobal(req.userId!);
     await lumenDb.clearUserSupabaseSession(req.userId!);
     // Invalida sessões antigas (outros aparelhos) e reemite esta sessão.
     await lumenDb.bumpSessionVersion(req.userId!);
+    logAuthAudit('password_change', req, {
+      email: stored.email,
+      userId: req.userId,
+    });
     await issueSessionCookie(req, res, stored);
     res.json({ ok: true });
   } catch (err) {
+    if (err instanceof DbHttpError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
     logError('Change password error:', err);
     res.status(500).json({ error: 'Erro ao alterar senha.' });
   }
@@ -935,7 +1111,10 @@ app.post('/api/auth/logout-all', requireAuth, async (req: AuthenticatedRequest, 
       return;
     }
     await lumenDb.bumpSessionVersion(req.userId!);
+    // Revoga também as sessões do GoTrue em todos os aparelhos.
+    await signOutSupabaseGlobal(req.userId!);
     await lumenDb.clearUserSupabaseSession(req.userId!);
+    logAuthAudit('logout_all', req, { userId: req.userId });
     clearSessionCookie(req, res);
     res.json({ ok: true });
   } catch (err) {
@@ -957,7 +1136,17 @@ app.delete('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, r
     ) {
       return;
     }
+    // Captura o JWT do Auth antes da exclusão (ela apaga a sessão
+    // guardada) para revogar as sessões do GoTrue depois.
+    const supabaseSession = await lumenDb
+      .getUserSupabaseSession(req.userId!)
+      .catch(() => null);
     await lumenDb.deleteUserAccount(req.userId!);
+    await signOutSupabaseGlobal(
+      req.userId!,
+      supabaseSession?.accessToken ?? null
+    );
+    logAuthAudit('account_delete', req, { userId: req.userId });
     clearSessionCookie(req, res);
     res.json({ ok: true });
   } catch (err) {

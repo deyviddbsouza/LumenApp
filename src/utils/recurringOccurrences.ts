@@ -46,7 +46,38 @@ import type { Subscription, Transaction } from '../types/lumen.ts';
 /** No máximo 1 ocorrência atrasada por fonte por abertura. */
 export const MAX_CATCHUP_OCCURRENCES = 1;
 
+/**
+ * Faixa de ano sã para datas financeiras do app. Fora dela a data é
+ * tratada como inválida na entrada (400) e ignorada pelos
+ * planejadores de recorrência: uma assinatura com cobrança em
+ * 0001-01-01 (dado legado/corrompido) não pode fazer a geração —
+ * nem a sonda de sync — varrer ~24 mil ciclos mensais a cada
+ * carregamento. 1900 cobre histórico antigo de verdade; 2100 cobre
+ * meta de longo prazo sem aceitar 9999.
+ */
+export const SANE_YEAR_MIN = 1900;
+export const SANE_YEAR_MAX = 2100;
+
+/**
+ * Teto de iterações dos planejadores. Os ciclos vencidos são
+ * calculados por aritmética (sem loop por ciclo); o único laço
+ * restante é a contagem de períodos já existentes, limitada a este
+ * teto — acima dele a contagem varre o conjunto de existentes
+ * (limitado pelo tamanho dos dados), nunca os ciclos.
+ */
+export const MAX_PLANNER_ITERATIONS = 600;
+
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function daysInMonth(year: number, month: number): number {
+  // Aritmética pura: Date.UTC mapeia anos 0–99 para 1900–1999 e
+  // validaria 0001-02-29 contra o calendário de 1901.
+  if (month === 2) {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    return leap ? 29 : 28;
+  }
+  return [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 31;
+}
 
 export function isValidISODateString(value: string): boolean {
   if (!ISO_DATE_REGEX.test(value)) return false;
@@ -56,8 +87,23 @@ export function isValidISODateString(value: string): boolean {
     number,
   ];
   if (month < 1 || month > 12 || day < 1) return false;
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return day <= lastDay;
+  return day <= daysInMonth(year, month);
+}
+
+/** Data ISO real E com ano dentro da faixa sã do app. */
+export function isSaneISODateString(value: unknown): value is string {
+  if (typeof value !== 'string' || !isValidISODateString(value)) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= SANE_YEAR_MIN && year <= SANE_YEAR_MAX;
+}
+
+/** Mês de vigência YYYY-MM com ano dentro da faixa sã. */
+export function isSaneMonthKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+    return false;
+  }
+  const year = Number(value.slice(0, 4));
+  return year >= SANE_YEAR_MIN && year <= SANE_YEAR_MAX;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -75,9 +121,9 @@ export function addMonthsAnchored(
   const totalMonths = Number(yearRaw) * 12 + (Number(monthRaw) - 1) + months;
   const targetYear = Math.floor(totalMonths / 12);
   const targetMonth = (totalMonths % 12) + 1;
-  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  const lastDay = daysInMonth(targetYear, targetMonth);
   const targetDay = Math.min(Math.max(anchorDay, 1), lastDay);
-  return `${targetYear}-${pad(targetMonth)}-${pad(targetDay)}`;
+  return `${String(targetYear).padStart(4, '0')}-${pad(targetMonth)}-${pad(targetDay)}`;
 }
 
 export function cycleMonths(cycle: Subscription['billingCycle']): number {
@@ -153,9 +199,97 @@ export interface SubscriptionOccurrencePlan {
 }
 
 /**
+ * Quantos ciclos inteiros cabem de `startISO` até `todayISO`
+ * (inclusive nas duas pontas quando a data ancorada cai em hoje):
+ * devolve o índice k da última data vencida
+ * (addMonthsAnchored(start, k*months, anchor) <= hoje) ou -1 se a
+ * primeira já é futura. Aritmética pura — nenhum loop por ciclo,
+ * então data antiga não vira varredura longa.
+ */
+function lastDueCycleIndex(
+  startISO: string,
+  todayISO: string,
+  months: number,
+  anchorDay: number
+): number {
+  if (startISO > todayISO) return -1;
+  const startMonths =
+    Number(startISO.slice(0, 4)) * 12 + (Number(startISO.slice(5, 7)) - 1);
+  const todayMonths =
+    Number(todayISO.slice(0, 4)) * 12 + (Number(todayISO.slice(5, 7)) - 1);
+  let k = Math.floor((todayMonths - startMonths) / months);
+  // O ciclo 0 é a própria data inicial (a âncora vale dos próximos
+  // em diante): cobrança dia 10 com âncora 31 vence dia 10 mesmo.
+  const dueAt = (index: number) =>
+    index === 0
+      ? startISO
+      : addMonthsAnchored(startISO, index * months, anchorDay);
+  if (k > 0 && dueAt(k) > todayISO) k -= 1;
+  return k;
+}
+
+/**
+ * Conta quantos períodos vencidos ANTERIORES ao mais recente já
+ * existem (para o backlog pulado não contar o que já foi lançado).
+ * Dois caminhos, ambos limitados: poucos ciclos → sonda direta no
+ * conjunto (no máximo MAX_PLANNER_ITERATIONS); muitos ciclos →
+ * varre os períodos existentes da fonte (limitado pelos dados).
+ * `periodOf` extrai o período (YYYY-MM ou YYYY) de uma data.
+ */
+function countExistingEarlierPeriods(args: {
+  sourceId: string;
+  cycle: Subscription['billingCycle'];
+  startISO: string;
+  months: number;
+  anchorDay: number;
+  /** Índices de ciclo vencidos anteriores ao mais recente: [fromK, toK). */
+  fromK: number;
+  toK: number;
+  existing: ExistingOccurrences;
+}): number {
+  const { sourceId, cycle, startISO, months, anchorDay, fromK, toK, existing } =
+    args;
+  const count = toK - fromK;
+  if (count <= 0) return 0;
+  const periodOf = (iso: string) =>
+    cycle === 'yearly' ? iso.slice(0, 4) : iso.slice(0, 7);
+  if (count <= MAX_PLANNER_ITERATIONS) {
+    let found = 0;
+    for (let k = fromK; k < toK; k += 1) {
+      const due =
+        k === 0
+          ? startISO
+          : addMonthsAnchored(startISO, k * months, anchorDay);
+      if (
+        existing.keys.has(occurrenceKey(sourceId, due)) ||
+        existing.periods.has(occurrencePeriodKey(sourceId, cycle, due))
+      ) {
+        found += 1;
+      }
+    }
+    return found;
+  }
+  const firstPeriod = periodOf(
+    addMonthsAnchored(startISO, fromK * months, anchorDay)
+  );
+  const lastPeriod = periodOf(
+    addMonthsAnchored(startISO, (toK - 1) * months, anchorDay)
+  );
+  const prefix = `${sourceId}|`;
+  let found = 0;
+  for (const key of existing.periods) {
+    if (!key.startsWith(prefix)) continue;
+    const period = key.slice(prefix.length);
+    if (period >= firstPeriod && period <= lastPeriod) found += 1;
+  }
+  return Math.min(found, count);
+}
+
+/**
  * Planeja as ocorrências vencidas de uma assinatura ativa: da
  * `nextBillingDate` até hoje (inclusive), ciclo a ciclo. Assinatura
- * pausada/cancelada ou com data inválida não gera nem avança.
+ * pausada/cancelada ou com data inválida/fora da faixa sã não gera
+ * nem avança (ano 0001 não loopa nem inventa cobrança).
  */
 export function planSubscriptionOccurrences(
   sub: Subscription,
@@ -175,32 +309,46 @@ export function planSubscriptionOccurrences(
     billingDay,
   };
   if (sub.status !== 'active') return plan;
-  if (!isValidISODateString(sub.nextBillingDate)) return plan;
-  if (!isValidISODateString(todayISO)) return plan;
+  if (!isSaneISODateString(sub.nextBillingDate)) return plan;
+  if (!isSaneISODateString(todayISO)) return plan;
 
   const months = cycleMonths(sub.billingCycle);
-  const dueDates: string[] = [];
-  let date = sub.nextBillingDate;
-  while (date <= todayISO) {
-    dueDates.push(date);
-    date = addMonthsAnchored(date, months, billingDay);
-  }
+  const lastK = lastDueCycleIndex(
+    sub.nextBillingDate,
+    todayISO,
+    months,
+    billingDay
+  );
+  if (lastK < 0) return plan;
   // Só a vencida mais recente nasce; as anteriores são backlog
   // pulado (contado para o aviso honesto), nunca uma enxurrada.
-  const latest = dueDates[dueDates.length - 1];
-  for (const due of dueDates) {
-    const exists =
-      existing.keys.has(occurrenceKey(sub.id, due)) ||
-      existing.periods.has(
-        occurrencePeriodKey(sub.id, sub.billingCycle, due)
-      );
-    if (due === latest) {
-      if (!exists) plan.occurrenceDates.push(due);
-    } else if (!exists) {
-      plan.skippedBacklog += 1;
-    }
-  }
-  plan.nextBillingDate = date;
+  const latest =
+    lastK === 0
+      ? sub.nextBillingDate
+      : addMonthsAnchored(sub.nextBillingDate, lastK * months, billingDay);
+  const latestExists =
+    existing.keys.has(occurrenceKey(sub.id, latest)) ||
+    existing.periods.has(
+      occurrencePeriodKey(sub.id, sub.billingCycle, latest)
+    );
+  if (!latestExists) plan.occurrenceDates.push(latest);
+  plan.skippedBacklog =
+    lastK -
+    countExistingEarlierPeriods({
+      sourceId: sub.id,
+      cycle: sub.billingCycle,
+      startISO: sub.nextBillingDate,
+      months,
+      anchorDay: billingDay,
+      fromK: 0,
+      toK: lastK,
+      existing,
+    });
+  plan.nextBillingDate = addMonthsAnchored(
+    sub.nextBillingDate,
+    (lastK + 1) * months,
+    billingDay
+  );
   return plan;
 }
 
@@ -233,7 +381,9 @@ export function isRecurringRoot(tx: Transaction): boolean {
     Boolean(tx.isRecurring) &&
     !tx.recurrenceSourceId &&
     !(tx.installmentTotal && tx.installmentTotal > 1) &&
-    isValidISODateString(tx.date)
+    // Data fora da faixa sã (ex.: ano 0001 legado) não é raiz
+    // geradora: não gera nem faz a sonda varrer milênios de meses.
+    isSaneISODateString(tx.date)
   );
 }
 
@@ -258,25 +408,29 @@ export function planRecurringTransactionOccurrences(
     capped: false,
     skippedBacklog: 0,
   };
-  if (!isRecurringRoot(root) || !isValidISODateString(todayISO)) return plan;
+  if (!isRecurringRoot(root) || !isSaneISODateString(todayISO)) return plan;
   const anchorDay = Number(root.date.slice(8, 10)) || 1;
-  const dueDates: string[] = [];
-  for (let k = 1; ; k += 1) {
-    const date = addMonthsAnchored(root.date, k, anchorDay);
-    if (date > todayISO) break;
-    dueDates.push(date);
-  }
-  const latest = dueDates[dueDates.length - 1];
-  for (const due of dueDates) {
-    const exists =
-      existing.keys.has(occurrenceKey(root.id, due)) ||
-      existing.periods.has(occurrencePeriodKey(root.id, 'monthly', due));
-    if (due === latest) {
-      if (!exists) plan.occurrenceDates.push(due);
-    } else if (!exists) {
-      plan.skippedBacklog += 1;
-    }
-  }
+  // Vencidas são raiz+1 .. raiz+lastK (a raiz é a primeira, real).
+  const lastK = lastDueCycleIndex(root.date, todayISO, 1, anchorDay);
+  if (lastK < 1) return plan;
+  const latest = addMonthsAnchored(root.date, lastK, anchorDay);
+  const latestExists =
+    existing.keys.has(occurrenceKey(root.id, latest)) ||
+    existing.periods.has(occurrencePeriodKey(root.id, 'monthly', latest));
+  if (!latestExists) plan.occurrenceDates.push(latest);
+  plan.skippedBacklog =
+    lastK -
+    1 -
+    countExistingEarlierPeriods({
+      sourceId: root.id,
+      cycle: 'monthly',
+      startISO: root.date,
+      months: 1,
+      anchorDay,
+      fromK: 1,
+      toK: lastK,
+      existing,
+    });
   return plan;
 }
 

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { CreditCard, Transaction } from '../../src/types/lumen.ts';
-import { DbHttpError, throwIfRestError, assertSafeId } from './shared.ts';
+import { DbHttpError, throwIfRestError, assertSafeId, isMissingColumnError } from './shared.ts';
+import { isSaneISODateString } from '../../src/utils/recurringOccurrences.ts';
 import { getCardInvoiceSummary } from '../../src/utils/cardInvoiceCycle.ts';
 import type { DbConstructor } from './base.ts';
 
@@ -32,6 +33,9 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
     ): Promise<Transaction> {
       assertSafeId(cardId, 'Cartão');
       assertSafeId(accountId, 'Conta');
+      if (!isSaneISODateString(todayISO)) {
+        throw new DbHttpError(400, 'Data do pagamento inválida.');
+      }
       const buildPayment = (card: CreditCard, amountCents: number): Transaction => ({
         id: `tx_${crypto.randomUUID()}`,
         title: `Pagamento Fatura ${card.issuer} ${card.name}`,
@@ -64,22 +68,36 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
         );
 
       if (this.isPostgresActive() && this.pool) {
+        // deleted_at (015) pode não existir ainda: confere antes da
+        // transação, porque coluna ausente dentro dela aborta tudo.
+        const colRes = await this.pool.query(
+          `SELECT table_name FROM information_schema.columns
+           WHERE table_schema = 'public' AND column_name = 'deleted_at'
+             AND table_name IN ('lumen_credit_cards', 'lumen_accounts')`
+        );
+        const hasDeletedAt = new Set(
+          colRes.rows.map((r) => String(r.table_name))
+        );
         const client = await this.pool.connect();
         try {
           await client.query('BEGIN');
           const cardRes = await client.query(
-            `SELECT id, name, issuer, last_four, limit_cents, closing_day, due_day, network
+            `SELECT id, name, issuer, last_four, limit_cents, closing_day, due_day, network,
+                    ${hasDeletedAt.has('lumen_credit_cards') ? 'deleted_at' : 'NULL AS deleted_at'}
              FROM public.lumen_credit_cards WHERE id = $1 AND user_id = $2 FOR UPDATE`,
             [cardId, userId]
           );
-          if (cardRes.rows.length === 0) {
+          if (cardRes.rows.length === 0 || cardRes.rows[0].deleted_at) {
             throw new DbHttpError(404, 'Cartão não encontrado.');
           }
           const accRes = await client.query(
-            `SELECT id FROM public.lumen_accounts WHERE id = $1 AND user_id = $2`,
+            `SELECT id, ${hasDeletedAt.has('lumen_accounts') ? 'deleted_at' : 'NULL AS deleted_at'}
+             FROM public.lumen_accounts WHERE id = $1 AND user_id = $2`,
             [accountId, userId]
           );
-          if (accRes.rows.length === 0) {
+          // Conta soft-deleted não debita: o pagamento nasceria
+          // órfão numa conta invisível (saldo some da tela).
+          if (accRes.rows.length === 0 || accRes.rows[0].deleted_at) {
             throw new DbHttpError(404, 'Conta pagadora não encontrada.');
           }
           const r = cardRes.rows[0];
@@ -185,27 +203,58 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
         const admin = this.supabaseAdmin;
-        const cardRes = await admin
-          .from('lumen_credit_cards')
-          .select('id, name, issuer, last_four, limit_cents, closing_day, due_day, network')
-          .eq('id', cardId)
-          .eq('user_id', userId)
-          .limit(1);
-        throwIfRestError(cardRes.error, 'Erro ao buscar cartão');
-        if (!cardRes.data || cardRes.data.length === 0) {
+        // Cartão/conta soft-deleted não paga nem debita (fallback
+        // pré-015 sem a coluna deleted_at).
+        const fetchVisibleRow = async (
+          table: string,
+          columns: string,
+          id: string,
+          label: string
+        ): Promise<Record<string, unknown> | null> => {
+          type RowResult = {
+            data: Array<Record<string, unknown>> | null;
+            error: { code?: string; message?: string } | null;
+          };
+          let attempt = (await admin
+            .from(table)
+            .select(`${columns}, deleted_at`)
+            .eq('id', id)
+            .eq('user_id', userId)
+            .limit(1)) as unknown as RowResult;
+          if (attempt.error && isMissingColumnError(attempt.error)) {
+            attempt = (await admin
+              .from(table)
+              .select(columns)
+              .eq('id', id)
+              .eq('user_id', userId)
+              .limit(1)) as unknown as RowResult;
+          }
+          throwIfRestError(attempt.error, `Erro ao buscar ${label}`);
+          const row = (attempt.data ?? [])[0] as
+            | Record<string, unknown>
+            | undefined;
+          if (!row || row.deleted_at) return null;
+          return row;
+        };
+        const cardRow = await fetchVisibleRow(
+          'lumen_credit_cards',
+          'id, name, issuer, last_four, limit_cents, closing_day, due_day, network',
+          cardId,
+          'cartão'
+        );
+        if (!cardRow) {
           throw new DbHttpError(404, 'Cartão não encontrado.');
         }
-        const accRes = await admin
-          .from('lumen_accounts')
-          .select('id')
-          .eq('id', accountId)
-          .eq('user_id', userId)
-          .limit(1);
-        throwIfRestError(accRes.error, 'Erro ao buscar conta pagadora');
-        if (!accRes.data || accRes.data.length === 0) {
+        const accountRow = await fetchVisibleRow(
+          'lumen_accounts',
+          'id',
+          accountId,
+          'conta pagadora'
+        );
+        if (!accountRow) {
           throw new DbHttpError(404, 'Conta pagadora não encontrada.');
         }
-        const r = cardRes.data[0] as Record<string, unknown>;
+        const r = cardRow;
         const card: CreditCard = {
           id: String(r.id),
           name: String(r.name),
@@ -219,18 +268,31 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
         const nowIso = new Date().toISOString();
         // Ciclo atual pelo fechamento: lê os pendentes e baixa só o
         // conjunto da fatura atual (nunca compras do ciclo seguinte).
-        const pendingRes = await admin
-          .from('lumen_transactions')
-          .select('id, type, amount_cents, date')
-          .eq('user_id', userId)
-          .eq('card_id', cardId)
-          .in('type', ['expense', 'income'])
-          .eq('status', 'pending')
-          .is('deleted_at', null);
-        throwIfRestError(pendingRes.error, 'Erro ao buscar fatura');
+        // Pagina com .range(): sem isso o PostgREST corta em 1.000
+        // linhas e fatura maior que isso liquidaria parcial,
+        // cobrando menos que o exibido e deixando o resto aberto.
+        const pendingRows: Array<Record<string, unknown>> = [];
+        for (let from = 0; ; from += 1000) {
+          const pendingRes = await admin
+            .from('lumen_transactions')
+            .select('id, type, amount_cents, date')
+            .eq('user_id', userId)
+            .eq('card_id', cardId)
+            .in('type', ['expense', 'income'])
+            .eq('status', 'pending')
+            .is('deleted_at', null)
+            .order('id', { ascending: true })
+            .range(from, from + 999);
+          throwIfRestError(pendingRes.error, 'Erro ao buscar fatura');
+          const page = (pendingRes.data ?? []) as Array<
+            Record<string, unknown>
+          >;
+          pendingRows.push(...page);
+          if (page.length < 1000) break;
+        }
         const summary = getCardInvoiceSummary(
           card,
-          (pendingRes.data ?? []).map((row) => ({
+          pendingRows.map((row) => ({
             id: String(row.id),
             cardId,
             status: 'pending' as const,
@@ -245,34 +307,72 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
         }
         // Transição condicional pending->paid só do conjunto do ciclo:
         // só as linhas retornadas foram liquidadas por ESTA requisição
-        // (idempotência sem transação).
-        const transitioned = await admin
-          .from('lumen_transactions')
-          .update({ status: 'paid', updated_at: nowIso })
-          .eq('user_id', userId)
-          .in('id', summary.settleTransactionIds)
-          .eq('status', 'pending')
-          .is('deleted_at', null)
-          .select('id, type, amount_cents');
-        throwIfRestError(transitioned.error, 'Erro ao baixar fatura');
-        const settledRows = transitioned.data ?? [];
+        // (idempotência sem transação). Em lotes de 200 ids: um
+        // .in() único com >1.000 ids estoura o retorno do PostgREST
+        // (e a URL), e a conferência de contagem falharia sempre.
+        const settledRows: Array<Record<string, unknown>> = [];
+        const revertSettled = async (): Promise<boolean> => {
+          // Reverte só o que ESTA requisição baixou (status paid +
+          // updated_at do claim) e devolve se conseguiu — erro de
+          // reversão nunca é ignorado em silêncio.
+          let ok = true;
+          for (let i = 0; i < settledRows.length; i += 200) {
+            const chunk = settledRows.slice(i, i + 200);
+            const { error } = await admin
+              .from('lumen_transactions')
+              .update({
+                status: 'pending',
+                updated_at: new Date().toISOString(),
+              })
+              .in(
+                'id',
+                chunk.map((row) => String(row.id))
+              )
+              .eq('user_id', userId)
+              .eq('status', 'paid')
+              .eq('updated_at', nowIso);
+            if (error) ok = false;
+          }
+          return ok;
+        };
+        const revertOrThrow = async () => {
+          if (!(await revertSettled())) {
+            throw new DbHttpError(
+              500,
+              'Não foi possível reverter a baixa da fatura. Confira os lançamentos do cartão antes de tentar pagar de novo.'
+            );
+          }
+        };
+        for (
+          let i = 0;
+          i < summary.settleTransactionIds.length;
+          i += 200
+        ) {
+          const chunk = summary.settleTransactionIds.slice(i, i + 200);
+          const transitioned = await admin
+            .from('lumen_transactions')
+            .update({ status: 'paid', updated_at: nowIso })
+            .eq('user_id', userId)
+            .in('id', chunk)
+            .eq('status', 'pending')
+            .is('deleted_at', null)
+            .select('id, type, amount_cents');
+          if (transitioned.error) {
+            await revertOrThrow();
+            throwIfRestError(transitioned.error, 'Erro ao baixar fatura');
+          }
+          settledRows.push(
+            ...((transitioned.data ?? []) as Array<
+              Record<string, unknown>
+            >)
+          );
+        }
         const settled = settledRows.map((row) => ({
           type: String(row.type),
           amountCents: Number(row.amount_cents),
         }));
-        const revertSettled = async () => {
-          if (settledRows.length === 0) return;
-          await admin
-            .from('lumen_transactions')
-            .update({ status: 'pending', updated_at: new Date().toISOString() })
-            .in(
-              'id',
-              settledRows.map((row) => String(row.id))
-            )
-            .eq('user_id', userId);
-        };
         if (settledRows.length !== summary.settleTransactionIds.length) {
-          await revertSettled();
+          await revertOrThrow();
           throw new DbHttpError(409, 'A fatura mudou durante o pagamento. Tente de novo.');
         }
         const netCents = netOf(settled);
@@ -319,8 +419,10 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
             .from('lumen_transactions')
             .insert(toInsert);
           if (insertRes.error) {
-            // Compensação: devolve as linhas liquidadas para pending.
-            await revertSettled();
+            // Compensação: devolve as linhas liquidadas para
+            // pending; se nem isso der, o erro diz para conferir
+            // antes de pagar de novo (não finge que nada aconteceu).
+            await revertOrThrow();
             throwIfRestError(insertRes.error, 'Erro ao registrar pagamento da fatura');
           }
         }
@@ -328,9 +430,9 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
       }
 
       const data = this.getLocalData(userId);
-      const card = data.cards.find((c) => c.id === cardId);
+      const card = data.cards.find((c) => c.id === cardId && !c.deletedAt);
       if (!card) throw new DbHttpError(404, 'Cartão não encontrado.');
-      if (!data.accounts.some((a) => a.id === accountId)) {
+      if (!data.accounts.some((a) => a.id === accountId && !a.deletedAt)) {
         throw new DbHttpError(404, 'Conta pagadora não encontrada.');
       }
       const summary = getCardInvoiceSummary(card, data.transactions, todayISO);

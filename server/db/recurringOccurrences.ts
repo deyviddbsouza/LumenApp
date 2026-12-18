@@ -321,18 +321,22 @@ export function withRecurringOccurrences<TBase extends DbConstructor>(
           );
         }
       }
+      // Raízes por série pré-computadas uma vez (antes era uma
+      // varredura completa das transações por raiz geradora).
+      const rootIdsBySeries = new Map<string, string[]>();
+      for (const tx of data.transactions) {
+        if (!tx.isRecurring || tx.recurrenceSourceId) continue;
+        const key = recurringSeriesKey(tx);
+        const list = rootIdsBySeries.get(key) ?? [];
+        list.push(tx.id);
+        rootIdsBySeries.set(key, list);
+      }
       for (const { root, plan } of rootPlans) {
         capped = capped || plan.capped;
         skippedBacklog += plan.skippedBacklog;
         // Excluída gerada por qualquer raiz da série também bloqueia.
-        const seriesRootIds = data.transactions
-          .filter(
-            (tx) =>
-              tx.isRecurring &&
-              !tx.recurrenceSourceId &&
-              recurringSeriesKey(tx) === recurringSeriesKey(root)
-          )
-          .map((tx) => tx.id);
+        const seriesRootIds =
+          rootIdsBySeries.get(recurringSeriesKey(root)) ?? [root.id];
         for (const date of plan.occurrenceDates) {
           if (seriesRootIds.some((id) => isDeleted(id, date))) continue;
           toCreate.push(

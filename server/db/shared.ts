@@ -269,17 +269,25 @@ export function toPublicProfile(u: StoredUserRecord): UserProfile {
   };
 }
 
+/**
+ * Metadados enviados ao Supabase Auth (user_metadata): SOMENTE o
+ * mínimo para exibição (nome + cor do avatar). Telefone, cidade,
+ * ocupação, nascimento, renda, bio e campos personalizados (que
+ * podem conter CPF/CNPJ/PIX) NÃO são copiados: user_metadata é
+ * legível pelo próprio token do usuário e replicado em todo JWT,
+ * então dado sensível ali vaza para qualquer lugar que logue o
+ * token. A fonte única desses campos é lumen_users.
+ *
+ * Atenção: isto só para de ESCREVER. Contas antigas podem ainda ter
+ * os campos gravados em auth.users.raw_user_meta_data — a limpeza
+ * retroativa é passo administrativo (SQL no Supabase removendo as
+ * chaves phone/city/occupation/birth_date/monthly_income_cents/
+ * bio/custom_fields), não feita por este código.
+ */
 export function toUserMetadataPayload(profile: Partial<UserProfile>) {
   return {
     name: profile.name,
     avatar_color: sanitizeAvatarColor(profile.avatarColor),
-    phone: profile.phone ?? null,
-    city: profile.city ?? null,
-    occupation: profile.occupation ?? null,
-    birth_date: profile.birthDate ?? null,
-    monthly_income_cents: profile.monthlyIncomeCents ?? null,
-    bio: profile.bio ?? null,
-    custom_fields: profile.customFields ?? [],
   };
 }
 
@@ -434,40 +442,295 @@ export function mapRowToCategory(r: Record<string, unknown>): CustomCategory {
   };
 }
 
+/*
+ * Hash de senha scrypt versionado.
+ *
+ * Formato atual (v2): `v2:N:r:p:saltHex:hashHex` com os parâmetros
+ * recomendados pela OWASP para scrypt (N=2^17, r=8, p=1, ~128 MiB
+ * por derivação). Medido neste ambiente: ~0,5s por hash/verificação
+ * (o padrão antigo do Node, N=2^14, levava ~0,06s) — bem abaixo de
+ * qualquer timeout serverless, e o custo é justamente a defesa
+ * contra força bruta offline se o banco vazar. O teto de memória
+ * (maxmem) precisa ser explícito: o padrão do Node (32 MiB)
+ * rejeitaria N=2^17.
+ *
+ * Formato legado: `saltHex:hashHex` (padrões antigos do Node
+ * N=2^14, r=8, p=1, keylen 64) continua verificando — ninguém é
+ * trancado fora — e o login faz rehash transparente para v2 quando
+ * a senha confere (needsPasswordRehash). Os parâmetros gravados no
+ * hash são validados com tetos antes de derivar: um hash adulterado
+ * no banco não pode pedir N gigante e virar DoS de CPU/memória.
+ */
+export const PASSWORD_HASH_VERSION = 'v2';
+export const SCRYPT_PARAMS = { N: 131072, r: 8, p: 1, keylen: 64 } as const;
+const LEGACY_SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, keylen: 64 } as const;
+/** Folga sobre os ~128 MiB de N=2^17/r=8; teto, não alocação fixa. */
+const SCRYPT_MAXMEM = 256 * 1024 * 1024;
+
+interface ScryptParams {
+  N: number;
+  r: number;
+  p: number;
+  keylen: number;
+}
+
 function scryptAsync(
   password: string,
   salt: string,
-  keylen: number
+  params: ScryptParams
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    crypto.scrypt(password, salt, keylen, (err, derived) => {
-      if (err) reject(err);
-      else resolve(derived);
-    });
+    crypto.scrypt(
+      password,
+      salt,
+      params.keylen,
+      { N: params.N, r: params.r, p: params.p, maxmem: SCRYPT_MAXMEM },
+      (err, derived) => {
+        if (err) reject(err);
+        else resolve(derived);
+      }
+    );
   });
 }
 
-/** Hash assíncrono (não bloqueia o event loop); formato salt:hash inalterado. */
+interface ParsedPasswordHash {
+  params: ScryptParams;
+  salt: string;
+  keyHex: string;
+  /** true quando já está no formato/custo atuais (sem rehash). */
+  current: boolean;
+}
+
+function parsePasswordHash(storedHash: string): ParsedPasswordHash | null {
+  if (!storedHash || typeof storedHash !== 'string') return null;
+  const parts = storedHash.trim().split(':');
+  if (parts[0] === PASSWORD_HASH_VERSION) {
+    if (parts.length !== 6) return null;
+    const [, nRaw, rRaw, pRaw, salt, keyHex] = parts as [
+      string, string, string, string, string, string,
+    ];
+    const N = Number(nRaw);
+    const r = Number(rRaw);
+    const p = Number(pRaw);
+    // Tetos anti-DoS: N potência de dois entre 2^10 e 2^18 (o dobro
+    // do atual, para um aumento futuro não invalidar hashes), r/p
+    // pequenos, salt/hash em hex de tamanho são.
+    const isPowerOfTwo = Number.isInteger(N) && N > 0 && (N & (N - 1)) === 0;
+    if (
+      !isPowerOfTwo ||
+      N < 1024 ||
+      N > 262144 ||
+      !Number.isInteger(r) || r < 1 || r > 16 ||
+      !Number.isInteger(p) || p < 1 || p > 4 ||
+      !/^[0-9a-f]{16,64}$/i.test(salt) ||
+      !/^[0-9a-f]{64,128}$/i.test(keyHex) ||
+      keyHex.length % 2 !== 0
+    ) {
+      return null;
+    }
+    const keylen = keyHex.length / 2;
+    return {
+      params: { N, r, p, keylen },
+      salt,
+      keyHex,
+      current:
+        N >= SCRYPT_PARAMS.N &&
+        r >= SCRYPT_PARAMS.r &&
+        p >= SCRYPT_PARAMS.p &&
+        keylen >= SCRYPT_PARAMS.keylen,
+    };
+  }
+  // Legado `salt:hash` (salt hex usado como string, como sempre foi).
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [salt, keyHex] = parts as [string, string];
+  if (!/^[0-9a-f]+$/i.test(keyHex) || keyHex.length % 2 !== 0) return null;
+  return {
+    params: { ...LEGACY_SCRYPT_PARAMS, keylen: keyHex.length / 2 },
+    salt,
+    keyHex,
+    current: false,
+  };
+}
+
+/** Hash assíncrono (não bloqueia o event loop), formato v2 versionado. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = (await scryptAsync(password, salt, 64)).toString('hex');
-  return `${salt}:${derived}`;
+  const derived = (await scryptAsync(password, salt, SCRYPT_PARAMS)).toString('hex');
+  return `${PASSWORD_HASH_VERSION}:${SCRYPT_PARAMS.N}:${SCRYPT_PARAMS.r}:${SCRYPT_PARAMS.p}:${salt}:${derived}`;
 }
 
 export async function verifyPassword(
   password: string,
   storedHash: string
 ): Promise<boolean> {
-  if (!storedHash || typeof storedHash !== 'string') return false;
-  const parts = storedHash.trim().split(':');
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  const parsed = parsePasswordHash(storedHash);
+  if (!parsed) return false;
   try {
-    const [salt, keyHex] = parts;
-    const keyBuf = Buffer.from(keyHex, 'hex');
-    const derivedBuf = await scryptAsync(password, salt, 64);
+    const keyBuf = Buffer.from(parsed.keyHex, 'hex');
+    const derivedBuf = await scryptAsync(password, parsed.salt, parsed.params);
     if (keyBuf.length !== derivedBuf.length) return false;
     return crypto.timingSafeEqual(keyBuf, derivedBuf);
   } catch {
     return false;
   }
+}
+
+/**
+ * O hash gravado está abaixo do custo/formato atual? Usado no login
+ * para rehash transparente (só depois de a senha conferir — sem a
+ * senha em texto puro não há como re-derivar). Hash ilegível conta
+ * como "precisa", mas ele nunca verifica, então nunca chega lá.
+ */
+export function needsPasswordRehash(storedHash: string): boolean {
+  const parsed = parsePasswordHash(storedHash);
+  return !parsed || !parsed.current;
+}
+
+/*
+ * Blocklist local de senhas comuns (server-side, sem chamada
+ * externa): as regras de complexidade sozinhas aceitam
+ * "Senha123!", "Flamengo1!" e afins, que são as primeiras que um
+ * ataque de dicionário testa. A comparação normaliza caixa,
+ * acentos e leetspeak básico e ignora dígitos/símbolos das pontas,
+ * então "S3nha123!" cai na mesma entrada que "senha". Também barra
+ * senha contendo o e-mail (parte antes do @), pedaços do nome ou
+ * "lumen" — dados que um atacante conhece ou adivinha.
+ *
+ * A mensagem de erro é única e genérica: não diz QUAL regra pegou
+ * (não vira oráculo para ajustar a senha até passar raspando).
+ */
+export const WEAK_PASSWORD_MESSAGE =
+  'Essa senha é muito comum ou fácil de adivinhar. Escolha outra senha, diferente do seu nome e do seu e-mail.';
+
+const COMMON_PASSWORD_BASES = new Set([
+  // PT-BR
+  'senha', 'senhas', 'minhasenha', 'novasenha', 'senha123', '123senha',
+  'brasil', 'brasileiro', 'futebol', 'flamengo', 'corinthians',
+  'palmeiras', 'saopaulo', 'santos', 'gremio', 'atletico', 'botafogo',
+  'vasco', 'cruzeiro', 'bahia', 'fortaleza', 'ceara', 'sport',
+  'teamo', 'amor', 'deus', 'jesus', 'cristo', 'familia', 'felicidade',
+  'sucesso', 'dinheiro', 'riqueza', 'vitoria', 'campeao', 'guerreiro',
+  'princesa', 'principe', 'gatinha', 'gatinho', 'cachorro', 'gato',
+  'cachorrinho', 'borboleta', 'estrela', 'anjinho', 'anjo', 'vida',
+  'minhavida', 'meuamor', 'querida', 'querido', 'linda', 'lindo',
+  'gostosa', 'gostoso', 'safada', 'safado', 'putaria', 'caralho',
+  'merda', 'porra', 'fodase', 'cuzinho', 'buceta', 'xoxota',
+  'maria', 'joao', 'jose', 'ana', 'pedro', 'paulo', 'lucas', 'gabriel',
+  'rafael', 'felipe', 'bruno', 'carlos', 'fernanda', 'juliana',
+  'amanda', 'beatriz', 'mariana', 'camila', 'larissa', 'vitoria',
+  'admin', 'administrador', 'usuario', 'convidado', 'visitante',
+  'teste', 'testando', 'exemplo', 'padrao', 'mudar', 'trocar',
+  'bemvindo', 'bemvinda', 'acesso', 'entrar', 'login', 'conta',
+  'segredo', 'seguranca', 'protegido', 'privado', 'publico',
+  'janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho',
+  'agosto', 'setembro', 'outubro', 'novembro', 'dezembro', 'verao',
+  'inverno', 'primavera', 'outono', 'segunda', 'terca', 'quarta',
+  'quinta', 'sexta', 'sabado', 'domingo', 'hoje', 'amanha', 'ontem',
+  'cavalo', 'dragao', 'tigre', 'leao', 'aguia', 'lobo', 'urso',
+  'cobra', 'touro', 'cavaleiro', 'samurai', 'ninja', 'pirata',
+  'batman', 'superman', 'homemaranha', 'naruto', 'goku', 'pokemon',
+  'minecraft', 'fortnite', 'roblox', 'freefire', 'fifa', 'pes',
+  'celular', 'computador', 'internet', 'google', 'facebook',
+  'instagram', 'whatsapp', 'youtube', 'netflix', 'spotify',
+  'lumen', 'lumenapp', 'meulumen', 'financas', 'financeiro',
+  'dinheiro123', 'banco', 'nubank', 'itau', 'bradesco', 'santander',
+  'caixa', 'pix', 'cartao', 'credito', 'debito', 'salario',
+  // EN / universais
+  'password', 'passwords', 'passw0rd', 'p@ssw0rd', 'letmein', 'welcome',
+  'admin123', 'administrator', 'root', 'user', 'guest', 'default',
+  'changeme', 'secret', 'master', 'super', 'power', 'strong',
+  'qwerty', 'qwertyuiop', 'asdfgh', 'asdfghjkl', 'zxcvbn', 'zxcvbnm',
+  'qazwsx', 'qweasd', 'qwe123', 'abc123', 'abcd1234', 'a1b2c3',
+  '123456', '1234567', '12345678', '123456789', '1234567890',
+  '098765', '654321', '111111', '000000', '123123', '112233',
+  '121212', '123321', '666666', '777777', '888888', '999999',
+  'iloveyou', 'monkey', 'dragon', 'football', 'baseball', 'sunshine',
+  'princess', 'superman', 'batman', 'shadow', 'michael', 'jennifer',
+  'computer', 'internet', 'soccer', 'hockey', 'killer', 'george',
+  'charlie', 'andrew', 'joshua', 'daniel', 'jessica', 'pepper',
+  'freedom', 'whatever', 'nicole', 'samantha', 'summer', 'winter',
+  'spring', 'autumn', 'hello', 'world', 'love', 'god', 'sex',
+  'starwars', 'pokemon', 'naruto', 'lol123', 'password1', 'senha1',
+]);
+
+/**
+ * Substrings que denunciam senha de dicionário mesmo com enfeite.
+ * "senha"/"password" ficam fora de propósito: como substring
+ * barrariam frases como "SenhaForte..." — o núcleo exato
+ * ("Senha123!" -> "senha") já cai na lista de bases.
+ */
+const COMMON_PASSWORD_SUBSTRINGS = [
+  'qwerty', '123456', '654321', 'abcdef',
+  'asdfgh', 'zxcvbn', 'flamengo', 'corinthians', 'futebol',
+  'iloveyou', 'letmein', 'lumen',
+];
+
+function normalizeForBlocklist(value: string, leet = true): string {
+  const plain = value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/@/g, 'a')
+    .replace(/\$/g, 's')
+    .replace(/[^a-z0-9]/g, '');
+  if (!leet) return plain;
+  return plain
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'i')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/7/g, 't');
+}
+
+/**
+ * Erro pt-BR se a senha nova é comum/adivinhável, ou null se passa.
+ * Roda DEPOIS de validatePassword (complexidade/tamanho) e só no
+ * servidor: a lista não vai para o bundle do front.
+ */
+export function weakPasswordError(
+  password: string,
+  context: { email?: string; name?: string } = {}
+): string | null {
+  const normalized = normalizeForBlocklist(password);
+  const plain = normalizeForBlocklist(password, false);
+  if (!normalized) return WEAK_PASSWORD_MESSAGE;
+  // Núcleo sem dígitos das pontas: "Senha2024!" -> "senha". O núcleo
+  // sai da forma sem leet ("Teamo123!" -> "teamo", não "teamoi").
+  const core = plain.replace(/^[0-9]+/, '').replace(/[0-9]+$/, '');
+  if (
+    COMMON_PASSWORD_BASES.has(normalized) ||
+    COMMON_PASSWORD_BASES.has(plain) ||
+    COMMON_PASSWORD_BASES.has(core) ||
+    // Núcleo com leet desfeito: "S3nha#2024" -> núcleo "s3nha" -> "senha".
+    COMMON_PASSWORD_BASES.has(normalizeForBlocklist(core)) ||
+    COMMON_PASSWORD_SUBSTRINGS.some(
+      (sub) => normalized.includes(sub) || plain.includes(sub)
+    )
+  ) {
+    return WEAK_PASSWORD_MESSAGE;
+  }
+  // Sequências/repetições óbvias que escapam das listas.
+  if (/^(.)\1+$/.test(normalized)) return WEAK_PASSWORD_MESSAGE;
+  const personal: string[] = [];
+  if (context.email) {
+    const local = context.email.split('@')[0] ?? '';
+    personal.push(normalizeForBlocklist(local));
+  }
+  if (context.name) {
+    for (const part of context.name.split(/\s+/)) {
+      personal.push(normalizeForBlocklist(part));
+    }
+  }
+  for (const piece of personal) {
+    // Pedaços de 3 letras (ex.: "ana" dentro de "banana") gerariam
+    // falso positivo demais; 4+ já cobre nome/e-mail adivinhável.
+    if (
+      piece.length >= 4 &&
+      (normalized.includes(piece) || plain.includes(piece))
+    ) {
+      return WEAK_PASSWORD_MESSAGE;
+    }
+  }
+  return null;
 }

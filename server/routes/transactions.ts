@@ -14,6 +14,47 @@ import {
   isInstallmentScope,
 } from '../../src/utils/installments.ts';
 import { expandSplit } from '../../src/utils/transactionSplits.ts';
+import { isSaneISODateString } from '../../src/utils/recurringOccurrences.ts';
+import { isValidReconciledAt } from '../../src/utils/balanceAdjustment.ts';
+
+/**
+ * Validações de integridade que o parse compartilhado não cobre:
+ * ano fora da faixa sã, reconciledAt que só quebraria no banco
+ * (500) e parcela incoerente. Mensagem pt-BR, sempre 400.
+ */
+function validateTransactionBody(
+  b: Record<string, unknown>
+): string | null {
+  if (b.date !== undefined && !isSaneISODateString(b.date)) {
+    return 'Data do lançamento inválida.';
+  }
+  if (
+    b.reconciledAt !== undefined &&
+    b.reconciledAt !== null &&
+    !isValidReconciledAt(b.reconciledAt)
+  ) {
+    return 'Data de conferência inválida.';
+  }
+  const current = b.installmentCurrent;
+  const total = b.installmentTotal;
+  if (current !== undefined && total === undefined) {
+    return 'Parcela atual sem total de parcelas. Informe os dois ou nenhum.';
+  }
+  if (typeof total === 'number' && total < 2) {
+    return 'Parcelas inválidas: o total precisa ser pelo menos 2.';
+  }
+  if (
+    typeof current === 'number' &&
+    typeof total === 'number' &&
+    current > total
+  ) {
+    return 'Parcela atual maior que o total de parcelas.';
+  }
+  if (b.type === 'transfer' && (current !== undefined || total !== undefined)) {
+    return 'Transferência não pode ser parcelada.';
+  }
+  return null;
+}
 
 export function registerTransactionRoutes(app: express.Express): void {
 /* ---------------- TRANSACTIONS CRUD ---------------- */
@@ -21,6 +62,11 @@ app.post(
   '/api/transactions',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const bodyError = validateTransactionBody(req.body ?? {});
+    if (bodyError) {
+      res.status(400).json({ error: bodyError });
+      return;
+    }
     const refs = await loadUserRefs(req.userId!);
     const parsed = parseTransactionInput(req.body ?? {}, refs);
     if (typeof parsed === 'string') {
@@ -88,6 +134,15 @@ app.post(
     const refs = await loadUserRefs(req.userId!);
     const txs: Transaction[] = [];
     for (const item of items) {
+      const bodyError = validateTransactionBody(
+        (item ?? {}) as Record<string, unknown>
+      );
+      if (bodyError) {
+        res.status(400).json({
+          error: `Um dos lançamentos do extrato é inválido: ${bodyError}`,
+        });
+        return;
+      }
       const parsed = parseTransactionInput(
         (item ?? {}) as Record<string, unknown>,
         refs
@@ -124,6 +179,11 @@ app.put(
   '/api/transactions/:id',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
+    const bodyError = validateTransactionBody(req.body ?? {});
+    if (bodyError) {
+      res.status(400).json({ error: bodyError });
+      return;
+    }
     const refs = await loadUserRefs(req.userId!);
     const parsed = parseTransactionInput(req.body ?? {}, refs);
     if (typeof parsed === 'string') {
@@ -189,6 +249,13 @@ app.post(
   '/api/transactions/bulk-action',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    // Teto no array cru, antes de filtrar: lista gigante nem é varrida.
+    if (Array.isArray(req.body?.ids) && req.body.ids.length > 500) {
+      res.status(400).json({
+        error: 'Muitos lançamentos de uma vez (máximo 500).',
+      });
+      return;
+    }
     const ids = Array.isArray(req.body?.ids)
       ? req.body.ids.filter(
           (id: unknown): id is string =>
@@ -209,7 +276,7 @@ app.post(
     }
     const category =
       typeof req.body?.category === 'string' ? req.body.category : undefined;
-    const result = await lumenDb.bulkTransactionAction(
+    const result = await lumenDb.bulkTransactionActionAtomic(
       req.userId!,
       ids,
       action,
@@ -230,7 +297,7 @@ app.patch(
       const members = data.transactions.filter(
         (t) => t.splitGroupId === target.splitGroupId
       );
-      await lumenDb.bulkTransactionAction(
+      await lumenDb.bulkTransactionActionAtomic(
         req.userId!,
         members.map((t) => t.id),
         target.status === 'paid' ? 'pending' : 'paid'
@@ -265,12 +332,24 @@ app.post(
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
     // Desfazer por escopo manda os ids excluídos; sem ids, restaura só
-    // a linha da rota (comportamento antigo).
-    const ids = Array.isArray(req.body?.ids)
-      ? req.body.ids.filter(
-          (id: unknown): id is string =>
-            typeof id === 'string' && id.length > 0 && id.length <= 128
-        )
+    // a linha da rota (comportamento antigo). Teto de 500 ids (o
+    // mesmo da ação em lote que excluiu): sem teto, um restore com
+    // dezenas de milhares de ids virava enxurrada de consultas.
+    if (Array.isArray(req.body?.ids) && req.body.ids.length > 500) {
+      res.status(400).json({
+        error: 'Muitos lançamentos para restaurar de uma vez (máximo 500).',
+      });
+      return;
+    }
+    const ids: string[] = Array.isArray(req.body?.ids)
+      ? [
+          ...new Set<string>(
+            req.body.ids.filter(
+              (id: unknown): id is string =>
+                typeof id === 'string' && id.length > 0 && id.length <= 128
+            )
+          ),
+        ]
       : [];
     if (ids.length > 1) {
       const restored = await lumenDb.restoreTransactions(req.userId!, ids);

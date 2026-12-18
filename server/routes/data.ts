@@ -28,7 +28,13 @@ app.get('/api/data', requireAuth, async (req: AuthenticatedRequest, res: Respons
     // próxima sonda difere e o cliente recarrega — nunca fica preso
     // num 304 de um estado que ele não viu.
     const probe = await lumenDb.getUserDataVersion(req.userId!);
-    res.setHeader('Cache-Control', 'private, no-cache');
+    // no-store (não private/no-cache): o payload financeiro nunca é
+    // gravado no cache de disco do navegador. O 304 segue valendo
+    // porque o cliente guarda o ETag em memória e manda
+    // If-None-Match manualmente — revalidação não é armazenamento.
+    // (O middleware /api já manda no-store; repetir aqui protege a
+    // rota se ela um dia for montada fora dele.)
+    res.setHeader('Cache-Control', 'no-store');
     if (probe) {
       res.setHeader('ETag', `"${probe.version}"`);
       const clientTag = (req.headers['if-none-match'] ?? '')

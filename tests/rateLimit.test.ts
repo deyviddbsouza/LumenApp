@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import {
   AuthRateLimiter,
-  AUTH_EMAIL_DEGRADED_MAX,
-  AUTH_EMAIL_RATE_LIMIT_MAX,
-  AUTH_IP_DEGRADED_MAX,
-  AUTH_IP_RATE_LIMIT_MAX,
-  AUTH_PAIR_DEGRADED_MAX,
-  AUTH_PAIR_RATE_LIMIT_MAX,
+  AUTH_EMAIL_ATTEMPT_DEGRADED_MAX,
+  AUTH_EMAIL_ATTEMPT_MAX,
+  AUTH_IP_ATTEMPT_DEGRADED_MAX,
+  AUTH_IP_ATTEMPT_MAX,
+  AUTH_PAIR_ATTEMPT_DEGRADED_MAX,
+  AUTH_PAIR_ATTEMPT_MAX,
   BREAKER_OPEN_MS,
   DEGRADED_FALLBACK_MAX,
   hashRateLimitKey,
@@ -216,17 +216,18 @@ describe('AuthRateLimiter (três baldes)', () => {
     const calls: Array<[string, number, number]> = [];
     const limiter = new AuthRateLimiter({ secret: 's', rpcCaller: fakeSharedRpc(calls) });
     // Cada e-mail é novo (par e e-mail nunca bloqueiam), mas o IP soma.
-    for (let i = 0; i < AUTH_IP_RATE_LIMIT_MAX; i++) {
+    for (let i = 0; i < AUTH_IP_ATTEMPT_MAX; i++) {
       expect(await limiter.isLimited('203.0.113.7', `vitima${i}@exemplo.com`)).toBe(false);
     }
     expect(await limiter.isLimited('203.0.113.7', 'mais-uma@exemplo.com')).toBe(true);
     // Outro IP não é afetado pelo spraying alheio.
     expect(await limiter.isLimited('198.51.100.9', 'mais-uma@exemplo.com')).toBe(false);
-    // Três baldes por tentativa, limites 10/20/60, chaves só em HMAC.
+    // Três baldes de tentativa, limites 20/40/120 (o dobro dos de
+    // falha: sucesso não conta como falha), chaves só em HMAC.
     expect(calls.slice(0, 3).map(([, , max]) => max)).toEqual([
-      AUTH_PAIR_RATE_LIMIT_MAX,
-      AUTH_EMAIL_RATE_LIMIT_MAX,
-      AUTH_IP_RATE_LIMIT_MAX,
+      AUTH_PAIR_ATTEMPT_MAX,
+      AUTH_EMAIL_ATTEMPT_MAX,
+      AUTH_IP_ATTEMPT_MAX,
     ]);
     for (const [keyHash] of calls) {
       expect(keyHash).toMatch(/^[0-9a-f]{64}$/);
@@ -240,7 +241,7 @@ describe('AuthRateLimiter (três baldes)', () => {
     const limiter = new AuthRateLimiter({ secret: 's', rpcCaller: fakeSharedRpc() });
     // Cada IP é novo (par e IP nunca bloqueiam), mas o e-mail soma.
     // Caixa/espaços variados contam como o mesmo e-mail.
-    for (let i = 0; i < AUTH_EMAIL_RATE_LIMIT_MAX; i++) {
+    for (let i = 0; i < AUTH_EMAIL_ATTEMPT_MAX; i++) {
       const email = i % 2 === 0 ? 'vitima@exemplo.com' : ' Vitima@Exemplo.com ';
       expect(await limiter.isLimited(`203.0.113.${i}`, email)).toBe(false);
     }
@@ -251,7 +252,7 @@ describe('AuthRateLimiter (três baldes)', () => {
 
   test('um IP só não trava a vítima: par bloqueia sem inflar o balde do e-mail', async () => {
     const limiter = new AuthRateLimiter({ secret: 's', rpcCaller: fakeSharedRpc() });
-    for (let i = 0; i < AUTH_PAIR_RATE_LIMIT_MAX; i++) {
+    for (let i = 0; i < AUTH_PAIR_ATTEMPT_MAX; i++) {
       expect(await limiter.isLimited('203.0.113.7', 'vitima@exemplo.com')).toBe(false);
     }
     // Atacante continua martelando do mesmo IP: bloqueado pelo par e
@@ -260,7 +261,7 @@ describe('AuthRateLimiter (três baldes)', () => {
       expect(await limiter.isLimited('203.0.113.7', 'vitima@exemplo.com')).toBe(true);
     }
     // A dona, de outro IP, ainda entra: o balde do e-mail só tem as
-    // 10 contribuições que o par permitiu, abaixo do teto de 20.
+    // contribuições que o par permitiu, abaixo do teto de tentativa.
     expect(await limiter.isLimited('198.51.100.9', 'vitima@exemplo.com')).toBe(false);
   });
 
@@ -272,7 +273,7 @@ describe('AuthRateLimiter (três baldes)', () => {
       expect(await limiter.isLimited('198.51.100.9', 'dona@exemplo.com')).toBe(false);
     }
     // Família/escritório atrás do mesmo IP: várias contas, poucas
-    // tentativas cada — bem abaixo dos 60 do balde por IP.
+    // tentativas cada — bem abaixo do teto do balde por IP.
     for (let pessoa = 0; pessoa < 8; pessoa++) {
       for (let i = 0; i < 3; i++) {
         expect(
@@ -284,7 +285,7 @@ describe('AuthRateLimiter (três baldes)', () => {
 
   test('sem e-mail (reset-password): vale par + IP, sem balde global', async () => {
     const limiter = new AuthRateLimiter({ secret: 's', rpcCaller: null });
-    for (let i = 0; i < AUTH_PAIR_RATE_LIMIT_MAX; i++) {
+    for (let i = 0; i < AUTH_PAIR_ATTEMPT_MAX; i++) {
       expect(await limiter.isLimited('203.0.113.7', null)).toBe(false);
     }
     expect(await limiter.isLimited('203.0.113.7', null)).toBe(true);
@@ -306,23 +307,23 @@ describe('AuthRateLimiter (três baldes)', () => {
         onFallbackError: () => {},
       });
 
-    // Par: mesmo teto estrito de antes.
+    // Par: teto degradado proporcional ao de tentativa.
     const pair = degraded();
-    for (let i = 0; i < AUTH_PAIR_DEGRADED_MAX; i++) {
+    for (let i = 0; i < AUTH_PAIR_ATTEMPT_DEGRADED_MAX; i++) {
       expect(await pair.isLimited('203.0.113.7', 'a@exemplo.com')).toBe(false);
     }
     expect(await pair.isLimited('203.0.113.7', 'a@exemplo.com')).toBe(true);
 
-    // Spraying degradado: teto por IP proporcional (18), não 60.
+    // Spraying degradado: teto por IP proporcional, não o cheio.
     const spraying = degraded();
-    for (let i = 0; i < AUTH_IP_DEGRADED_MAX; i++) {
+    for (let i = 0; i < AUTH_IP_ATTEMPT_DEGRADED_MAX; i++) {
       expect(await spraying.isLimited('203.0.113.7', `v${i}@exemplo.com`)).toBe(false);
     }
     expect(await spraying.isLimited('203.0.113.7', 'mais@exemplo.com')).toBe(true);
 
-    // Distribuído degradado: teto por e-mail proporcional (6), não 20.
+    // Distribuído degradado: teto por e-mail proporcional, não o cheio.
     const distributed = degraded();
-    for (let i = 0; i < AUTH_EMAIL_DEGRADED_MAX; i++) {
+    for (let i = 0; i < AUTH_EMAIL_ATTEMPT_DEGRADED_MAX; i++) {
       expect(await distributed.isLimited(`203.0.113.${i}`, 'vitima@exemplo.com')).toBe(
         false
       );

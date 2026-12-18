@@ -7,11 +7,11 @@ import {
   asyncHandler,
   isNonEmptyString,
   isPositiveCents,
-  isValidISODate,
   requireAuth,
   type AuthenticatedRequest,
 } from '../http.ts';
 import { loadUserRefs } from './shared.ts';
+import { isSaneISODateString } from '../../src/utils/recurringOccurrences.ts';
 
 export function registerSubscriptionRoutes(app: express.Express): void {
 /* ---------------- SUBSCRIPTIONS CRUD ---------------- */
@@ -22,10 +22,15 @@ async function parseSubscriptionInput(
 ): Promise<Subscription | string> {
   if (!isNonEmptyString(b.name)) return 'Dados da assinatura inválidos.';
   if (!isPositiveCents(b.amountCents)) return 'Valor da assinatura inválido.';
-  if (!isValidISODate(b.nextBillingDate)) return 'Data de cobrança inválida.';
+  if (!isSaneISODateString(b.nextBillingDate)) return 'Data de cobrança inválida.';
   const refs = await loadUserRefs(userId);
   const cardId = isNonEmptyString(b.cardId) ? b.cardId : undefined;
   const accountId = isNonEmptyString(b.accountId) ? b.accountId : undefined;
+  // Conta XOR cartão: com os dois, a ocorrência gerada debitaria
+  // dos dois mundos (conta e fatura) ao mesmo tempo.
+  if (cardId && accountId) {
+    return 'Escolha só a conta ou só o cartão da assinatura, não os dois.';
+  }
   if (cardId && !refs.cardIds.has(cardId)) return 'Cartão não encontrado.';
   if (accountId && !refs.accountIds.has(accountId)) return 'Conta não encontrada.';
   return {

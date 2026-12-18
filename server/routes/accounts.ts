@@ -7,11 +7,11 @@ import {
   asyncHandler,
   isBoundedCents,
   isNonEmptyString,
-  isValidISODate,
   requireAuth,
   resolveClientTodayISO,
   type AuthenticatedRequest,
 } from '../http.ts';
+import { isValidBalanceAdjustmentDate } from '../../src/utils/balanceAdjustment.ts';
 
 export function registerAccountRoutes(app: express.Express): void {
 /* ---------------- ACCOUNTS CRUD ---------------- */
@@ -98,10 +98,14 @@ app.post(
       res.status(400).json({ error: 'Saldo alvo inválido.' });
       return;
     }
+    // Data informada inválida é 400, não um ajuste silencioso
+    // para hoje: o lançamento datado precisa ser o que foi pedido.
+    if (b.date !== undefined && !isValidBalanceAdjustmentDate(b.date)) {
+      res.status(400).json({ error: 'Data do ajuste de saldo inválida.' });
+      return;
+    }
     const date =
-      b.date !== undefined && isValidISODate(b.date)
-        ? b.date
-        : resolveClientTodayISO(b.today);
+      b.date !== undefined ? b.date : resolveClientTodayISO(b.today);
     const result = await lumenDb.adjustAccountBalance(
       req.userId!,
       req.params.id,

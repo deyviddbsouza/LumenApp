@@ -18,9 +18,29 @@ export function sanitizeLogMessage(raw: string): string {
     // Chaves de provedor conhecidas (ex.: xsmtpsib-..., sk-...)
     .replace(/\bxsmtpsib-[A-Za-z0-9-]+/g, '[key-redacted]')
     .replace(/\bsk-[A-Za-z0-9_-]{16,}/g, '[key-redacted]')
+    // Chaves novas do Supabase: sb_secret_... é credencial plena;
+    // sb_publishable_... não é segredo, mas identifica o projeto e
+    // não ajuda diagnóstico nenhum — as duas fora do log. sbp_... é
+    // o token pessoal da Management API.
+    .replace(/\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+/g, '[key-redacted]')
+    .replace(/\bsbp_[A-Za-z0-9]{16,}/g, '[key-redacted]')
+    // E-mail do usuário (ex.: detalhe do Postgres
+    // 'Key (email)=(alguem@exemplo.com) already exists.'): o
+    // diagnóstico útil é a constraint/coluna, não quem é a pessoa.
+    .replace(
+      /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g,
+      '[email-redacted]'
+    )
+    // CPF/CNPJ formatados. Número solto de 11 dígitos NÃO é apagado:
+    // pode ser id/valor/timestamp útil ao diagnóstico; sem máscara,
+    // só sai quando vem rotulado (par cpf=... logo abaixo).
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[cpf-redacted]')
+    .replace(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, '[cnpj-redacted]')
+    // CPF/CNPJ sem máscara, mas rotulado ("cpf 12345678901").
+    .replace(/\b(cpf|cnpj)(\s*[:=]?\s+|\s*[:=]\s*)\d{11,14}\b/gi, '$1 [redacted]')
     // pares chave=valor / "chave": "valor" de campos sensíveis
     .replace(
-      /\b(password|passwd|pwd|secret|token|api[_-]?key|service[_-]?role[_-]?key|authorization)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi,
+      /\b(password|passwd|pwd|secret|token|api[_-]?key|service[_-]?role[_-]?key|authorization|cpf|cnpj|e-?mail)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi,
       '$1$2[redacted]'
     )
     .slice(0, MAX_LOG_MESSAGE);

@@ -27,8 +27,49 @@ export interface ParsedStatement {
   statementBalance?: StatementBalance;
 }
 
+/*
+ * Tetos de importação (arquivo malicioso/gigante não pode travar o
+ * aparelho nem estourar a memória com cópias do conteúdo):
+ * - Arquivo até 10 MiB: extrato OFX/CSV de anos são poucos MB de
+ *   texto; PDF mensal costuma ter < 2 MB e um anual detalhado,
+ *   poucos MB. 10 MiB é folga larga sem deixar um arquivo de
+ *   centenas de MB entrar no arrayBuffer/decode/parse.
+ * - Até 50.000 linhas/lançamentos por importação: ~500 lançamentos
+ *   por mês (uso intenso) por mais de 8 anos. Acima disso, importar
+ *   em partes por período — a prévia também renderiza uma linha por
+ *   lançamento, então o teto protege a tela, não só o parser.
+ */
+export const MAX_STATEMENT_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_STATEMENT_LINES = 50_000;
+
+export const STATEMENT_FILE_TOO_LARGE_MESSAGE =
+  'Esse arquivo é grande demais para importar (limite de 10 MB). Exporte um período menor do extrato, ou em OFX/CSV, e tente de novo.';
+
+export const STATEMENT_TOO_MANY_LINES_MESSAGE = `Esse extrato tem linhas demais para importar de uma vez (limite de ${MAX_STATEMENT_LINES.toLocaleString('pt-BR')} linhas). Exporte um período menor e importe em partes.`;
+
+/** Erro de teto de importação: a mensagem já é a final, em pt-BR. */
+export class StatementImportTooLargeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StatementImportTooLargeError';
+  }
+}
+
+function assertStatementLineCount(count: number): void {
+  if (count > MAX_STATEMENT_LINES) {
+    throw new StatementImportTooLargeError(
+      STATEMENT_TOO_MANY_LINES_MESSAGE
+    );
+  }
+}
+
 /** Decodes statement bytes, falling back to windows-1252 (common in BR OFX). */
 export function decodeStatementBytes(bytes: ArrayBuffer): string {
+  if (bytes.byteLength > MAX_STATEMENT_FILE_BYTES) {
+    throw new StatementImportTooLargeError(
+      STATEMENT_FILE_TOO_LARGE_MESSAGE
+    );
+  }
   const utf8 = new TextDecoder('utf-8').decode(bytes);
   const replacements = (utf8.match(/\uFFFD/g) ?? []).length;
   if (replacements > 2) {
@@ -119,6 +160,7 @@ export function parseOfx(content: string): ParsedStatement {
   const entries: StatementEntry[] = [];
   let skipped = 0;
   const blocks = content.split(/<STMTTRN>/i).slice(1);
+  assertStatementLineCount(blocks.length);
 
   for (const block of blocks) {
     const posted = ofxTag(block, 'DTPOSTED') ?? '';
@@ -248,6 +290,7 @@ export function parseCsv(content: string): ParsedStatement {
     .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
     .filter((line) => line.trim().length > 0);
+  assertStatementLineCount(lines.length);
   if (lines.length === 0) return { format: 'csv', entries: [], skipped: 0 };
 
   // Find the header row, trying each common delimiter. Some banks prepend
@@ -466,6 +509,14 @@ function pickCsvStatementBalance(
 
 /** Detects OFX vs CSV by content and parses accordingly. */
 export function parseStatement(content: string): ParsedStatement {
+  // Defesa além do teto de arquivo do modal: bytes UTF-8 são sempre
+  // >= nº de code units, então texto acima do teto veio de arquivo
+  // acima do teto (ex.: uma linha única gigante, sem quebra).
+  if (content.length > MAX_STATEMENT_FILE_BYTES) {
+    throw new StatementImportTooLargeError(
+      STATEMENT_FILE_TOO_LARGE_MESSAGE
+    );
+  }
   if (/<OFX>|<STMTTRN>|OFXHEADER/i.test(content)) return parseOfx(content);
   return parseCsv(content);
 }
@@ -658,6 +709,7 @@ export function parsePdfStatementText(text: string): ParsedStatement {
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
+  assertStatementLineCount(lines.length);
 
   // Ano de referência para datas sem ano: o ano mais citado no documento.
   const years = [...text.matchAll(/\b(20\d{2})\b/g)].map((m) => Number(m[1]));

@@ -23,6 +23,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!res.headersSent) {
       res.statusCode = 500;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
       res.end(JSON.stringify({ error: 'Erro interno ao inicializar servidor.' }));
     }
   }

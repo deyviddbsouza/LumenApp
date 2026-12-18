@@ -2,8 +2,17 @@ import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { resolveClientIp } from './clientIp.ts';
 import { isProductionRuntime, lumenDb, verifyPassword } from './db.ts';
-import { AuthRateLimiter } from './rateLimit.ts';
-import { getSupabaseRuntimeConfig } from './supabaseConfig.ts';
+import { logNotice } from './logError.ts';
+import {
+  AuthRateLimiter,
+  type AuthRateLimitAction,
+} from './rateLimit.ts';
+import {
+  createSupabaseAdminClient,
+  createSupabaseAnonClient,
+  getSupabaseRuntimeConfig,
+} from './supabaseConfig.ts';
+import { PASSWORD_INPUT_MAX_LENGTH } from '../src/utils/authValidation.ts';
 import { shouldUseSecureCookie } from './sessionCookie.ts';
 import { getSessionSecret } from './sessionSecret.ts';
 
@@ -344,31 +353,80 @@ export function isNonEmptyString(val: unknown): val is string {
   return typeof val === 'string' && val.trim().length > 0;
 }
 
+/** Ação sensível pela rota, para rate limit/audit da reautenticação. */
+function reauthActionOf(req: Request): string {
+  const route = `${req.method} ${req.path}`;
+  switch (route) {
+    case 'POST /api/auth/password':
+      return 'password_change';
+    case 'PATCH /api/auth/profile':
+      return 'email_change';
+    case 'POST /api/auth/logout-all':
+      return 'logout_all';
+    case 'DELETE /api/auth/profile':
+      return 'account_delete';
+    case 'POST /api/data/clear':
+      return 'data_clear';
+    default:
+      return 'reauth';
+  }
+}
+
 /**
  * Reautenticação para ações destrutivas/irreversíveis (excluir conta,
- * limpar dados): sessão ativa não basta — quem pegar um aparelho
- * desbloqueado não apaga tudo sem a senha. Sem senha = 400; senha
- * errada = 403, nunca 401 (o cliente trata 401 como sessão expirada
- * e deslogaria quem só digitou a senha errada; a sessão continua viva).
- * Retorna true só quando a senha confere; caso contrário já respondeu.
+ * limpar dados, trocar senha/e-mail, sair de todos): sessão ativa
+ * não basta — quem pegar um aparelho desbloqueado não apaga tudo sem
+ * a senha, e as tentativas são limitadas por usuário+IP (falhas
+ * contam, sucessos não) para a sessão roubada não virar oráculo
+ * ilimitado de senha. Sem senha = 400; senha errada = 403, nunca 401
+ * (o cliente trata 401 como sessão expirada e deslogaria quem só
+ * digitou a senha errada; a sessão continua viva); tentativas demais
+ * = 429 genérico. Retorna true só quando a senha confere; caso
+ * contrário já respondeu.
  */
 export async function requireCurrentPassword(
   req: AuthenticatedRequest,
   res: Response,
   missingMessage: string
 ): Promise<boolean> {
+  const action = reauthActionOf(req);
   const currentPassword = (req.body ?? {}).currentPassword;
   if (!isNonEmptyString(currentPassword)) {
     res.status(400).json({ error: missingMessage });
     return false;
   }
-  const stored = await lumenDb.findUserWithHashById(req.userId!);
-  if (!stored || !(await verifyPassword(currentPassword, stored.passwordHash))) {
+  if (await authRateLimiter.isReauthLimited(req.userId!, clientIp(req))) {
+    logAuthAudit('rate_limited', req, { userId: req.userId, action });
+    sendRateLimited(res);
+    return false;
+  }
+  // Teto de tamanho: senha gigante não gasta scrypt; a resposta é a
+  // mesma de senha incorreta (e conta como falha no rate limit).
+  const tooLong = currentPassword.length > PASSWORD_INPUT_MAX_LENGTH;
+  const stored = tooLong
+    ? null
+    : await lumenDb.findUserWithHashById(req.userId!);
+  if (
+    tooLong ||
+    !stored ||
+    !(await verifyPassword(currentPassword, stored.passwordHash))
+  ) {
+    const crossed = await authRateLimiter.recordReauthFailure(
+      req.userId!,
+      clientIp(req)
+    );
+    logAuthAudit('reauth_failure', req, { userId: req.userId, action });
+    if (crossed) {
+      logAuthAudit('rate_limited', req, { userId: req.userId, action });
+      sendRateLimited(res);
+      return false;
+    }
     res.status(403).json({
       error: 'Senha atual incorreta. Confira e tente de novo.',
     });
     return false;
   }
+  logAuthAudit('reauth_success', req, { userId: req.userId, action });
   return true;
 }
 
@@ -426,12 +484,13 @@ export function asyncHandler<
 }
 
 /*
- * Rate limit de login/registro/forgot/reset em três baldes por 15 min:
- * IP+e-mail 10, e-mail 20 (ataque distribuído a uma conta) e IP 60
- * (password spraying em muitos e-mails) — números e justificativa em
- * rateLimit.ts (AuthRateLimiter). A contagem é compartilhada entre
- * instâncias via RPC no Supabase (migração 004), com fallback local
- * estrito proporcional se a RPC falhar. As chaves são hasheadas com o
+ * Rate limit por ação (login/register/forgot/reset/reauth) em três
+ * baldes por 15 min — números e justificativa em rateLimit.ts
+ * (AuthRateLimiter). Login e reauth contam falhas (sucesso não
+ * bloqueia uso legítimo); register/forgot/reset contam tentativas,
+ * forgot mais estrito. A contagem é compartilhada entre instâncias
+ * via RPC no Supabase (migração 004), com fallback local estrito
+ * proporcional se a RPC falhar. As chaves são hasheadas com o
  * segredo de sessão antes de sair do processo.
  */
 const authRateLimiter = new AuthRateLimiter({ secret: SESSION_SECRET });
@@ -453,9 +512,60 @@ function clientIp(req: Request): string {
  */
 export async function isAuthRateLimited(
   req: Request,
+  email: string | null,
+  action: AuthRateLimitAction = 'login'
+): Promise<boolean> {
+  return authRateLimiter.isLimited(clientIp(req), email, action);
+}
+
+/**
+ * Registra uma falha de login (senha errada) e retorna true se ela
+ * cruzou o teto — a resposta passa a ser 429. Sucesso nunca chama
+ * isto, então logins certos não bloqueiam o próximo.
+ */
+export async function recordAuthFailure(
+  req: Request,
   email: string | null
 ): Promise<boolean> {
-  return authRateLimiter.isLimited(clientIp(req), email);
+  return authRateLimiter.recordFailure(clientIp(req), email, 'login');
+}
+
+/* ---------------- Audit log de ações sensíveis ----------------
+ * Uma linha JSON estruturada por evento (login sucesso/falha, 429,
+ * reauth, troca de senha/e-mail, reset, exclusão, limpar dados,
+ * logout-all) no console — é o que a Vercel coleta. IP, e-mail e
+ * userId vão SOMENTE como HMAC com o segredo de sessão: dá para
+ * correlacionar eventos do mesmo ator sem gravar PII no log.
+ */
+export function hashAuditIdentifier(value: string): string {
+  return crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(`lumen-audit-v1:${value.trim().toLowerCase()}`)
+    .digest('hex');
+}
+
+export function logAuthAudit(
+  event: string,
+  req: Request,
+  opts: { email?: string | null; userId?: string | null; action?: string } = {}
+): void {
+  try {
+    console.log(
+      JSON.stringify({
+        type: 'lumen_auth_audit',
+        event,
+        ...(opts.action ? { action: opts.action } : {}),
+        at: new Date().toISOString(),
+        ipHash: hashAuditIdentifier(clientIp(req)),
+        ...(opts.email ? { emailHash: hashAuditIdentifier(opts.email) } : {}),
+        ...(opts.userId
+          ? { userIdHash: hashAuditIdentifier(opts.userId) }
+          : {}),
+      })
+    );
+  } catch {
+    // Audit nunca derruba a requisição.
+  }
 }
 
 /**
@@ -470,11 +580,123 @@ export function resetAuthRateLimiterForTests(): void {
   authRateLimiter.resetMemory();
 }
 
-/** Mesma mensagem genérica qualquer que seja o balde que bloqueou. */
-export function sendRateLimited(res: Response): void {
+/**
+ * Mesma mensagem genérica qualquer que seja o balde que bloqueou.
+ * Com req/ação, registra o 429 no audit log (identificadores
+ * hasheados, sem PII).
+ */
+export function sendRateLimited(
+  res: Response,
+  req?: Request,
+  action?: string,
+  email?: string | null
+): void {
+  if (req) logAuthAudit('rate_limited', req, { action, email });
   res.status(429).json({
     error: 'Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.',
   });
+}
+
+/**
+ * Revoga TODAS as sessões do usuário no Supabase Auth (GoTrue,
+ * scope global), best-effort: troca de senha, reset, logout-all e
+ * exclusão já revogam a sessão local (session_version), mas sem isto
+ * um refresh token do Auth capturado continuaria renovável.
+ *
+ * A API admin signOut(jwt, 'global') exige um JWT válido DO usuário
+ * (não aceita userId): usa o token informado (ex.: o de recovery no
+ * reset) ou a sessão persistida do usuário; se o access token
+ * estiver vencido, tenta renovar com o refresh token guardado e
+ * repete. Falha só loga (sem token no log) — a revogação local já
+ * aconteceu e travar a ação por causa do GoTrue seria pior.
+ */
+export async function signOutSupabaseGlobal(
+  userId: string,
+  accessToken?: string | null
+): Promise<boolean> {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return false;
+  try {
+    const stored = accessToken
+      ? null
+      : await lumenDb.getUserSupabaseSession(userId).catch(() => null);
+    const jwt = accessToken ?? stored?.accessToken;
+    if (jwt) {
+      const { error } = await admin.auth.admin.signOut(jwt, 'global');
+      if (!error) return true;
+    }
+    // Access token vencido/ausente: renova com o refresh guardado.
+    const refreshToken = stored?.refreshToken;
+    if (refreshToken) {
+      const anon = createSupabaseAnonClient();
+      if (anon) {
+        const { data, error: refreshErr } = await anon.auth.refreshSession({
+          refresh_token: refreshToken,
+        });
+        const freshJwt = data.session?.access_token;
+        if (!refreshErr && freshJwt) {
+          const { error } = await admin.auth.admin.signOut(freshJwt, 'global');
+          if (!error) return true;
+        }
+      }
+    }
+    logNotice(
+      '[Lumen Auth] signOut global no Supabase não confirmado (best-effort):',
+      new Error('sem JWT válido para revogar')
+    );
+    return false;
+  } catch (err) {
+    logNotice('[Lumen Auth] signOut global no Supabase falhou (best-effort):', err);
+    return false;
+  }
+}
+
+/**
+ * Métodos de autenticação (claim `amr`) de um access token do
+ * GoTrue, ou null se o claim não existir/for ilegível. NÃO verifica
+ * assinatura — quem valida o token é o próprio Supabase (GET /user);
+ * isto só lê o claim de um token já validado para decidir se ele
+ * prova posse do e-mail (recovery/otp/magiclink) ou é uma sessão
+ * comum de senha/OAuth, que não pode redefinir a senha sem a atual.
+ */
+export function accessTokenAmrMethods(token: string): string[] | null {
+  try {
+    const payloadPart = token.split('.')[1];
+    if (!payloadPart) return null;
+    const payload = JSON.parse(
+      Buffer.from(payloadPart, 'base64url').toString('utf8')
+    ) as { amr?: unknown };
+    if (!Array.isArray(payload.amr)) return null;
+    const methods = payload.amr
+      .map((entry) =>
+        typeof entry === 'string'
+          ? entry
+          : entry && typeof entry === 'object'
+            ? (entry as { method?: unknown }).method
+            : null
+      )
+      .filter((m): m is string => typeof m === 'string')
+      .map((m) => m.toLowerCase());
+    return methods.length > 0 ? methods : null;
+  } catch {
+    return null;
+  }
+}
+
+const EMAIL_PROOF_AMR_METHODS = new Set(['recovery', 'otp', 'magiclink', 'email']);
+
+/**
+ * O token prova posse do e-mail (link de recuperação/OTP/magic
+ * link)? Claim ausente/ilegível devolve true para não quebrar o
+ * fluxo se o GoTrue mudar o formato — mas claim presente SEM método
+ * de e-mail (sessão comum de senha/OAuth) devolve false: token de
+ * login roubado não redefine senha. O chamador audita o caso
+ * "sem claim" para a decisão ser revisável com dado real.
+ */
+export function isEmailProofAccessToken(token: string): boolean {
+  const methods = accessTokenAmrMethods(token);
+  if (!methods) return true;
+  return methods.some((m) => EMAIL_PROOF_AMR_METHODS.has(m));
 }
 
 /* ---------------- Recuperação de senha (Supabase Auth) ---------------- */

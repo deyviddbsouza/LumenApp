@@ -234,7 +234,26 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
           await client.query('BEGIN');
           await client.query(`DELETE FROM public.lumen_transactions WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_subscriptions WHERE user_id = $1`, [userId]);
-          await client.query(`DELETE FROM public.lumen_goal_contributions WHERE user_id = $1`, [userId]).catch(() => {});
+          // Tabelas opcionais (migração 014): confere existência
+          // antes — DELETE em tabela ausente abortaria a transação
+          // inteira mesmo com .catch no cliente. Inclui o backup de
+          // orçamentos duplicados: excluir a conta apaga também as
+          // cópias guardadas lá, senão sobra dado financeiro órfão.
+          for (const table of [
+            'lumen_goal_contributions',
+            'lumen_budgets_duplicates_backup',
+          ]) {
+            const exists = await client.query(
+              `SELECT to_regclass($1) AS reg`,
+              [`public.${table}`]
+            );
+            if (exists.rows[0]?.reg) {
+              await client.query(
+                `DELETE FROM public.${table} WHERE user_id = $1`,
+                [userId]
+              );
+            }
+          }
           await client.query(`DELETE FROM public.lumen_budgets WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_goals WHERE user_id = $1`, [userId]);
           await client.query(`DELETE FROM public.lumen_categories WHERE user_id = $1`, [userId]);
@@ -256,6 +275,9 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
         for (const table of [
           'lumen_goal_contributions',
+          // Backup da migração 014 também é dado do usuário:
+          // excluir a conta não pode deixar cópia órfã para trás.
+          'lumen_budgets_duplicates_backup',
           'lumen_transactions',
           'lumen_subscriptions',
           'lumen_budgets',
@@ -268,7 +290,15 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
             .from(table)
             .delete()
             .eq('user_id', userId);
-          if (table === 'lumen_goal_contributions' && error) continue;
+          // Tabelas da migração 014 podem não existir ainda.
+          if (
+            (table === 'lumen_goal_contributions' ||
+              table === 'lumen_budgets_duplicates_backup') &&
+            error &&
+            (error.code === 'PGRST205' || error.code === '42P01')
+          ) {
+            continue;
+          }
           throwIfRestError(error, `Erro ao excluir dados de ${table}`);
         }
         const { error: userDeleteErr } = await this.supabaseAdmin
@@ -281,6 +311,8 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
         return;
       }
 
+      // Local não tem tabela de backup separada: apagar o usuário e
+      // os dados dele cobre tudo o que existe neste modo.
       const db = this.loadLocal();
       delete db.users[userId];
       delete db.dataByUser[userId];

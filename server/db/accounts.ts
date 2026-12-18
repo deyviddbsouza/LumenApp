@@ -2,6 +2,7 @@ import type { Account } from '../../src/types/lumen.ts';
 import crypto from 'crypto';
 import type { Transaction } from '../../src/types/lumen.ts';
 import { DbHttpError, throwIfRestError, assertSafeId, isMissingColumnError, cascadeDeletedAt } from './shared.ts';
+import { isValidBalanceAdjustmentDate } from '../../src/utils/balanceAdjustment.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Repositório de contas (inclui ajuste de saldo via transação). */
@@ -117,6 +118,13 @@ export function withAccounts<TBase extends DbConstructor>(Base: TBase) {
      * excluída (sem lançamento órfão). Purge definitivo após 30
      * dias (purgeExpiredDeletedTransactions). Pré-migração 015
      * (sem a coluna), cai para a exclusão dura antiga.
+     *
+     * Ordem pensada para o retry curar: a conta é marcada PRIMEIRO
+     * e o timestamp dela é a identidade da cascata. Se a marcação
+     * dos lançamentos falhar no meio (REST sem transação), repetir
+     * a exclusão encontra a conta já excluída, reusa o MESMO
+     * deleted_at e marca os lançamentos que faltaram — o Desfazer
+     * continua restaurando exatamente o conjunto inteiro.
      */
     async deleteAccount(userId: string, accountId: string): Promise<void> {
       assertSafeId(accountId, 'Conta');
@@ -124,27 +132,39 @@ export function withAccounts<TBase extends DbConstructor>(Base: TBase) {
         const client = await this.pool.connect();
         try {
           await client.query('BEGIN');
-          const maxDeleted = await client.query(
-            `SELECT MAX(deleted_at) AS max_deleted
-             FROM public.lumen_transactions
-             WHERE user_id = $1 AND (account_id = $2 OR target_account_id = $2)`,
-            [userId, accountId]
+          const existing = await client.query(
+            `SELECT deleted_at FROM public.lumen_accounts
+             WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+            [accountId, userId]
           );
-          const nowIso = cascadeDeletedAt(
-            maxDeleted.rows[0]?.max_deleted as string | Date | null
-          );
-          const acc = await client.query(
-            `UPDATE public.lumen_accounts SET deleted_at = $3, updated_at = NOW()
-             WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-             RETURNING id`,
-            [accountId, userId, nowIso]
-          );
-          if ((acc.rowCount ?? 0) > 0) {
+          if (existing.rows.length > 0) {
+            let cascadeAt = existing.rows[0].deleted_at as
+              | string
+              | Date
+              | null;
+            if (!cascadeAt) {
+              const maxDeleted = await client.query(
+                `SELECT MAX(deleted_at) AS max_deleted
+                 FROM public.lumen_transactions
+                 WHERE user_id = $1 AND (account_id = $2 OR target_account_id = $2)`,
+                [userId, accountId]
+              );
+              cascadeAt = cascadeDeletedAt(
+                maxDeleted.rows[0]?.max_deleted as string | Date | null
+              );
+              await client.query(
+                `UPDATE public.lumen_accounts SET deleted_at = $3, updated_at = NOW()
+                 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+                [accountId, userId, cascadeAt]
+              );
+            }
+            // Roda também quando a conta já estava excluída: é o
+            // que torna o retry curativo para cascata parcial.
             await client.query(
               `UPDATE public.lumen_transactions SET deleted_at = $3, updated_at = NOW()
                WHERE user_id = $1 AND (account_id = $2 OR target_account_id = $2)
                  AND deleted_at IS NULL`,
-              [userId, accountId, nowIso]
+              [userId, accountId, cascadeAt]
             );
           }
           await client.query('COMMIT');
@@ -160,7 +180,39 @@ export function withAccounts<TBase extends DbConstructor>(Base: TBase) {
       }
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-        const maxDeleted = await this.supabaseAdmin
+        const admin = this.supabaseAdmin;
+        const cascadeTransactions = async (cascadeAt: string) => {
+          const tx = await admin
+            .from('lumen_transactions')
+            .update({ deleted_at: cascadeAt, updated_at: cascadeAt })
+            .eq('user_id', userId)
+            .or(`account_id.eq.${accountId},target_account_id.eq.${accountId}`)
+            .is('deleted_at', null);
+          throwIfRestError(tx.error, 'Erro ao excluir lançamentos da conta');
+        };
+        const existing = await admin
+          .from('lumen_accounts')
+          .select('id, deleted_at')
+          .eq('id', accountId)
+          .eq('user_id', userId)
+          .limit(1);
+        if (existing.error && isMissingColumnError(existing.error)) {
+          await this.hardDeleteAccount(userId, accountId);
+          return;
+        }
+        throwIfRestError(existing.error, 'Erro ao excluir conta');
+        const existingRow = (existing.data ?? [])[0] as
+          | Record<string, unknown>
+          | undefined;
+        if (!existingRow) return;
+        if (existingRow.deleted_at) {
+          // Retry curativo: conta já excluída numa tentativa que
+          // falhou no meio — completa a cascata com o MESMO
+          // timestamp, para o Desfazer restaurar tudo junto.
+          await cascadeTransactions(String(existingRow.deleted_at));
+          return;
+        }
+        const maxDeleted = await admin
           .from('lumen_transactions')
           .select('deleted_at')
           .eq('user_id', userId)
@@ -176,45 +228,55 @@ export function withAccounts<TBase extends DbConstructor>(Base: TBase) {
         const nowIso = cascadeDeletedAt(
           (maxDeleted.data?.[0]?.deleted_at as string | undefined) ?? null
         );
-        const acc = await this.supabaseAdmin
+        const acc = await admin
           .from('lumen_accounts')
           .update({ deleted_at: nowIso, updated_at: nowIso })
           .eq('id', accountId)
           .eq('user_id', userId)
           .is('deleted_at', null)
-          .select('id');
+          .select('id, deleted_at');
         if (acc.error && isMissingColumnError(acc.error)) {
           await this.hardDeleteAccount(userId, accountId);
           return;
         }
         throwIfRestError(acc.error, 'Erro ao excluir conta');
         if (acc.data && acc.data.length > 0) {
-          const tx = await this.supabaseAdmin
-            .from('lumen_transactions')
-            .update({ deleted_at: nowIso, updated_at: nowIso })
+          await cascadeTransactions(nowIso);
+        } else {
+          // Outra requisição excluiu primeiro: completa a cascata
+          // dela com o timestamp que ela gravou.
+          const again = await admin
+            .from('lumen_accounts')
+            .select('deleted_at')
+            .eq('id', accountId)
             .eq('user_id', userId)
-            .or(`account_id.eq.${accountId},target_account_id.eq.${accountId}`)
-            .is('deleted_at', null);
-          throwIfRestError(tx.error, 'Erro ao excluir lançamentos da conta');
+            .limit(1);
+          throwIfRestError(again.error, 'Erro ao excluir conta');
+          const deletedAt = (again.data ?? [])[0]?.deleted_at;
+          if (deletedAt) await cascadeTransactions(String(deletedAt));
         }
         return;
       }
 
       const data = this.getLocalData(userId);
       const account = data.accounts.find((a) => a.id === accountId);
-      if (account && !account.deletedAt) {
-        const nowIso = cascadeDeletedAt(
-          data.transactions
-            .filter(
-              (tx) =>
-                tx.deletedAt &&
-                (tx.accountId === accountId ||
-                  tx.targetAccountId === accountId)
-            )
-            .map((tx) => tx.deletedAt as string)
-            .sort()
-            .at(-1) ?? null
-        );
+      if (account) {
+        // Já excluída: reusa o timestamp e completa a cascata
+        // (retry curativo, igual ao REST).
+        const nowIso =
+          account.deletedAt ??
+          cascadeDeletedAt(
+            data.transactions
+              .filter(
+                (tx) =>
+                  tx.deletedAt &&
+                  (tx.accountId === accountId ||
+                    tx.targetAccountId === accountId)
+              )
+              .map((tx) => tx.deletedAt as string)
+              .sort()
+              .at(-1) ?? null
+          );
         account.deletedAt = nowIso;
         for (const tx of data.transactions) {
           if (
@@ -407,6 +469,9 @@ export function withAccounts<TBase extends DbConstructor>(Base: TBase) {
       dateISO: string
     ): Promise<{ transaction: Transaction | null; balanceCents: number }> {
       assertSafeId(accountId, 'Conta');
+      if (!isValidBalanceAdjustmentDate(dateISO)) {
+        throw new DbHttpError(400, 'Data do ajuste de saldo inválida.');
+      }
       const data = await this.getUserData(userId);
       const account = data.accounts.find((a) => a.id === accountId);
       if (!account) throw new DbHttpError(404, 'Conta não encontrada.');

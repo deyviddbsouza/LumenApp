@@ -17,6 +17,15 @@ export const AUTH_FIELD_LIMITS = {
   password: 128,
 } as const;
 
+/**
+ * Teto de ENTRADA para senha já existente (login e reautenticação):
+ * bem acima do teto de senha nova para não trancar conta legada com
+ * senha longa, mas finito — sem teto, um campo de megabytes faria o
+ * servidor gastar CPU/memória no scrypt a cada tentativa. Acima
+ * disto a resposta é a mesma de senha incorreta, sem derivar hash.
+ */
+export const PASSWORD_INPUT_MAX_LENGTH = 1024;
+
 export interface PasswordChecks {
   minLength: boolean;
   hasLowercase: boolean;

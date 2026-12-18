@@ -98,7 +98,7 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
 
       const data = this.getLocalData(userId);
       if (isEdit) {
-        if (!data.cards.some((c) => c.id === card.id)) {
+        if (!data.cards.some((c) => c.id === card.id && !c.deletedAt)) {
           throw new DbHttpError(404, 'Cartão não encontrado.');
         }
         data.cards = data.cards.map((c) => (c.id === card.id ? card : c));
@@ -117,6 +117,9 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
      * pois são linhas do cartão). Assinaturas vinculadas mantêm o
      * vínculo e a geração pausa enquanto o cartão estiver
      * excluído. Purge após 30 dias. Pré-015: exclusão dura antiga.
+     * Cartão marcado primeiro e timestamp reusado no retry: se a
+     * cascata falhar no meio, repetir a exclusão completa os
+     * lançamentos que faltaram com o mesmo deleted_at.
      */
     async deleteCard(userId: string, cardId: string): Promise<void> {
       assertSafeId(cardId, 'Cartão');
@@ -124,26 +127,36 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
         const client = await this.pool.connect();
         try {
           await client.query('BEGIN');
-          const maxDeleted = await client.query(
-            `SELECT MAX(deleted_at) AS max_deleted
-             FROM public.lumen_transactions
-             WHERE user_id = $1 AND card_id = $2`,
-            [userId, cardId]
+          const existing = await client.query(
+            `SELECT deleted_at FROM public.lumen_credit_cards
+             WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+            [cardId, userId]
           );
-          const nowIso = cascadeDeletedAt(
-            maxDeleted.rows[0]?.max_deleted as string | Date | null
-          );
-          const card = await client.query(
-            `UPDATE public.lumen_credit_cards SET deleted_at = $3, updated_at = NOW()
-             WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-             RETURNING id`,
-            [cardId, userId, nowIso]
-          );
-          if ((card.rowCount ?? 0) > 0) {
+          if (existing.rows.length > 0) {
+            let cascadeAt = existing.rows[0].deleted_at as
+              | string
+              | Date
+              | null;
+            if (!cascadeAt) {
+              const maxDeleted = await client.query(
+                `SELECT MAX(deleted_at) AS max_deleted
+                 FROM public.lumen_transactions
+                 WHERE user_id = $1 AND card_id = $2`,
+                [userId, cardId]
+              );
+              cascadeAt = cascadeDeletedAt(
+                maxDeleted.rows[0]?.max_deleted as string | Date | null
+              );
+              await client.query(
+                `UPDATE public.lumen_credit_cards SET deleted_at = $3, updated_at = NOW()
+                 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+                [cardId, userId, cascadeAt]
+              );
+            }
             await client.query(
               `UPDATE public.lumen_transactions SET deleted_at = $3, updated_at = NOW()
                WHERE user_id = $1 AND card_id = $2 AND deleted_at IS NULL`,
-              [userId, cardId, nowIso]
+              [userId, cardId, cascadeAt]
             );
           }
           await client.query('COMMIT');
@@ -158,7 +171,36 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
       }
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
-        const maxDeleted = await this.supabaseAdmin
+        const admin = this.supabaseAdmin;
+        const cascadeTransactions = async (cascadeAt: string) => {
+          const tx = await admin
+            .from('lumen_transactions')
+            .update({ deleted_at: cascadeAt, updated_at: cascadeAt })
+            .eq('user_id', userId)
+            .eq('card_id', cardId)
+            .is('deleted_at', null);
+          throwIfRestError(tx.error, 'Erro ao excluir lançamentos do cartão');
+        };
+        const existing = await admin
+          .from('lumen_credit_cards')
+          .select('id, deleted_at')
+          .eq('id', cardId)
+          .eq('user_id', userId)
+          .limit(1);
+        if (existing.error && isMissingColumnError(existing.error)) {
+          await this.hardDeleteCard(userId, cardId);
+          return;
+        }
+        throwIfRestError(existing.error, 'Erro ao excluir cartão');
+        const existingRow = (existing.data ?? [])[0] as
+          | Record<string, unknown>
+          | undefined;
+        if (!existingRow) return;
+        if (existingRow.deleted_at) {
+          await cascadeTransactions(String(existingRow.deleted_at));
+          return;
+        }
+        const maxDeleted = await admin
           .from('lumen_transactions')
           .select('deleted_at')
           .eq('user_id', userId)
@@ -174,40 +216,46 @@ export function withCardsCrud<TBase extends DbConstructor>(Base: TBase) {
         const nowIso = cascadeDeletedAt(
           (maxDeleted.data?.[0]?.deleted_at as string | undefined) ?? null
         );
-        const card = await this.supabaseAdmin
+        const card = await admin
           .from('lumen_credit_cards')
           .update({ deleted_at: nowIso, updated_at: nowIso })
           .eq('id', cardId)
           .eq('user_id', userId)
           .is('deleted_at', null)
-          .select('id');
+          .select('id, deleted_at');
         if (card.error && isMissingColumnError(card.error)) {
           await this.hardDeleteCard(userId, cardId);
           return;
         }
         throwIfRestError(card.error, 'Erro ao excluir cartão');
         if (card.data && card.data.length > 0) {
-          const tx = await this.supabaseAdmin
-            .from('lumen_transactions')
-            .update({ deleted_at: nowIso, updated_at: nowIso })
+          await cascadeTransactions(nowIso);
+        } else {
+          const again = await admin
+            .from('lumen_credit_cards')
+            .select('deleted_at')
+            .eq('id', cardId)
             .eq('user_id', userId)
-            .eq('card_id', cardId)
-            .is('deleted_at', null);
-          throwIfRestError(tx.error, 'Erro ao excluir lançamentos do cartão');
+            .limit(1);
+          throwIfRestError(again.error, 'Erro ao excluir cartão');
+          const deletedAt = (again.data ?? [])[0]?.deleted_at;
+          if (deletedAt) await cascadeTransactions(String(deletedAt));
         }
         return;
       }
 
       const data = this.getLocalData(userId);
       const card = data.cards.find((c) => c.id === cardId);
-      if (card && !card.deletedAt) {
-        const nowIso = cascadeDeletedAt(
-          data.transactions
-            .filter((tx) => tx.deletedAt && tx.cardId === cardId)
-            .map((tx) => tx.deletedAt as string)
-            .sort()
-            .at(-1) ?? null
-        );
+      if (card) {
+        const nowIso =
+          card.deletedAt ??
+          cascadeDeletedAt(
+            data.transactions
+              .filter((tx) => tx.deletedAt && tx.cardId === cardId)
+              .map((tx) => tx.deletedAt as string)
+              .sort()
+              .at(-1) ?? null
+          );
         card.deletedAt = nowIso;
         for (const tx of data.transactions) {
           if (!tx.deletedAt && tx.cardId === cardId) tx.deletedAt = nowIso;

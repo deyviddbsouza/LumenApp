@@ -5,9 +5,9 @@ import { lumenDb } from '../db.ts';
 import type { Budget } from '../../src/types/lumen.ts';
 import {
   copyBudgetsFromPreviousMonth,
-  isValidMonthKey,
   TOTAL_BUDGET_CATEGORY,
 } from '../../src/utils/planningInsights.ts';
+import { isSaneMonthKey } from '../../src/utils/recurringOccurrences.ts';
 import {
   asyncHandler,
   isNonEmptyString,
@@ -33,7 +33,7 @@ function parseBudgetInput(
   ) {
     return 'Dados do orçamento inválidos.';
   }
-  if (b.month !== undefined && !isValidMonthKey(b.month)) {
+  if (b.month !== undefined && !isSaneMonthKey(b.month)) {
     return 'Mês de vigência inválido.';
   }
   if (b.rollover !== undefined && typeof b.rollover !== 'boolean') {
@@ -86,7 +86,7 @@ app.post(
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const month = (req.body ?? {}).month;
-    if (!isValidMonthKey(month)) {
+    if (!isSaneMonthKey(month)) {
       res.status(400).json({ error: 'Mês de destino inválido.' });
       return;
     }
