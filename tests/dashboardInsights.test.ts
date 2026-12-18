@@ -6,6 +6,8 @@ import {
   computeAccountBalancesCents,
   monthComparisonLabel,
   monthNamePt,
+  monthResultVariation,
+  pendingAccountTotalsCents,
   previousMonthKey,
 } from '../src/utils/dashboardInsights';
 import { getAccountBalanceCents } from '../src/data/lumenRepository';
@@ -37,6 +39,69 @@ describe('comparação com o mês anterior', () => {
     expect(monthComparisonLabel('despesas', 11000, 10000, '2026-12')).toBe(
       'despesas 10% maiores que em dezembro'
     );
+  });
+});
+
+describe('variação do resultado do mês (fluxo, não saldo)', () => {
+  test('base positiva: delta e percentual', () => {
+    expect(monthResultVariation(135000, 100000)).toEqual({
+      deltaCents: 35000,
+      pct: 35,
+    });
+    expect(monthResultVariation(80000, 100000)).toEqual({
+      deltaCents: -20000,
+      pct: -20,
+    });
+  });
+
+  test('base zerada ou negativa: só delta, sem percentual enganoso', () => {
+    expect(monthResultVariation(50000, 0)).toEqual({
+      deltaCents: 50000,
+      pct: null,
+    });
+    expect(monthResultVariation(50000, -40000)).toEqual({
+      deltaCents: 90000,
+      pct: null,
+    });
+    expect(monthResultVariation(-10000, -40000)).toEqual({
+      deltaCents: 30000,
+      pct: null,
+    });
+  });
+
+  test('igual e variação gigante não mostram percentual', () => {
+    expect(monthResultVariation(100000, 100000)).toEqual({
+      deltaCents: 0,
+      pct: null,
+    });
+    expect(monthResultVariation(1000000, 100)).toEqual({
+      deltaCents: 999900,
+      pct: null,
+    });
+  });
+});
+
+describe('pendências em conta (contexto do saldo)', () => {
+  test('só pendentes fora do cartão, por tipo', () => {
+    const tx = (partial: Partial<Transaction>): Transaction =>
+      ({
+        id: Math.random().toString(),
+        type: 'expense',
+        amountCents: 0,
+        accountId: 'a1',
+        status: 'pending',
+        date: '2026-12-10',
+        ...partial,
+      }) as Transaction;
+    expect(
+      pendingAccountTotalsCents([
+        tx({ amountCents: 150000 }),
+        tx({ type: 'income', amountCents: 20000 }),
+        tx({ amountCents: 7000, cardId: 'c1' }),
+        tx({ amountCents: 9000, status: 'paid' }),
+        tx({ type: 'transfer', amountCents: 5000 }),
+      ])
+    ).toEqual({ expenseCents: 150000, incomeCents: 20000 });
   });
 });
 

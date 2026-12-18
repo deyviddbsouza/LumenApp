@@ -72,6 +72,56 @@ export function monthComparisonLabel(
   return `${kind} ${Math.abs(pct)}% ${adjective} que em ${month}`;
 }
 
+export interface MonthResultVariation {
+  /** Diferença do resultado (receitas − despesas) vs mês anterior. */
+  deltaCents: number;
+  /**
+   * Variação percentual; null sem base sã: resultado anterior
+   * zerado/negativo (percentual sobre base negativa engana) ou
+   * variação tão grande que o percentual vira ruído (>999%).
+   * Nesses casos quem informa é o delta em reais.
+   */
+  pct: number | null;
+}
+
+/**
+ * Variação do resultado do mês selecionado contra o mês anterior.
+ * É fluxo contra fluxo — não é variação do saldo (estoque), que
+ * também depende de pendentes, cartão e transferências.
+ */
+export function monthResultVariation(
+  currentNetCents: number,
+  previousNetCents: number
+): MonthResultVariation {
+  const deltaCents = currentNetCents - previousNetCents;
+  if (previousNetCents <= 0 || deltaCents === 0) {
+    return { deltaCents, pct: null };
+  }
+  const pct = Math.round((deltaCents / previousNetCents) * 100);
+  return { deltaCents, pct: pct === 0 || Math.abs(pct) > 999 ? null : pct };
+}
+
+export interface PendingAccountTotals {
+  /** Despesas pendentes em contas (fora do cartão): ainda não saíram do saldo. */
+  expenseCents: number;
+  /** Receitas pendentes em contas: ainda não entraram no saldo. */
+  incomeCents: number;
+}
+
+/** Pendências que afetam as contas (cartão fica na fatura, fora daqui). */
+export function pendingAccountTotalsCents(
+  transactions: Transaction[]
+): PendingAccountTotals {
+  let expenseCents = 0;
+  let incomeCents = 0;
+  for (const tx of transactions) {
+    if (tx.status !== 'pending' || tx.cardId) continue;
+    if (tx.type === 'expense') expenseCents += tx.amountCents;
+    else if (tx.type === 'income') incomeCents += tx.amountCents;
+  }
+  return { expenseCents, incomeCents };
+}
+
 export interface MonthlyEvolutionPoint {
   monthKey: string;
   incomeCents: number;

@@ -132,7 +132,9 @@ describe('Coluna lateral estreita (320–400px) sem sobreposição', () => {
   });
 
   test('coluna principal no lg (~360px): saldo menor e lançamento empilhado', () => {
-    expect(overview).toContain('sm:text-5xl lg:text-4xl xl:text-5xl');
+    // Saldo em destaque onde cabe (celular grande/tablet 6xl), menor
+    // na coluna principal estreita do lg para não estourar o card.
+    expect(overview).toContain('sm:text-6xl lg:text-4xl xl:text-5xl');
     expect(overview).not.toContain('lg:flex-row lg:items-center');
     expect(quickEntry).toContain('lg:flex-col lg:items-stretch xl:flex-row');
   });
