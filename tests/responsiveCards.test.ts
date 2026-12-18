@@ -38,7 +38,7 @@ describe('Cards por breakpoint (celular/tablet/desktop)', () => {
 
   test('Principal: tablet em 2 colunas, largura cheia só onde faz sentido', () => {
     expect(overview).toContain('md:grid md:grid-cols-2 md:items-start');
-    // Indicadores, saldo, onboarding, ações rápidas e alertas
+    // Saldo, indicadores, onboarding, ações rápidas e alertas
     // ocupam a linha; planejamento+categorias, evolução+balanço,
     // contas+cartões em pares — leitura por linha na ordem 1→7.
     expect(overview.match(/md:col-span-2/g)?.length).toBe(5);

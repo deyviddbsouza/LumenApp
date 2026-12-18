@@ -176,10 +176,11 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
       : 'Dentro do limite';
 
   return (
-    <div role="region" aria-label="Indicadores do mês" className="md:col-span-2">
-      {/* 2x2 no celular; 4 em linha do tablet em diante, sempre em
-          largura cheia (a faixa fica fora das duas colunas). */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+    <div role="region" aria-label="Indicadores do mês" className="order-2 md:col-span-2">
+      {/* 2x2 no celular; 4 em linha no tablet (largura cheia) e no
+          desktop largo. No lg a coluna principal é estreita demais
+          para 4 tiles sem apertar os valores, então volta a 2x2. */}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <button
           type="button"
           onClick={() => onNavigate('budgets')}

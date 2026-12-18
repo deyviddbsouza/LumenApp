@@ -174,48 +174,49 @@ describe('Dashboard — ordem de leitura 1→7', () => {
       />
     );
 
-    // Faixa de indicadores primeiro, sem classe de ordem e fora
-    // das colunas; o primeiro <section> continua sendo o hero.
+    // Faixa de indicadores logo abaixo do saldo (hero primeiro);
+    // raiz é div e o primeiro <section> continua sendo o hero.
     const kpi = container.querySelector('[aria-label="Indicadores do mês"]');
     expect(kpi?.tagName).toBe('DIV');
-    expect(kpi?.className).not.toMatch(/order-/);
+    expect(kpi?.className).toContain('order-2');
     expect(
-      kpi!.compareDocumentPosition(byOrderEl(container, 1)) &
+      byOrderEl(container, 1).compareDocumentPosition(kpi!) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(container.querySelector('section')?.textContent).toContain(
       'Saldo atual em contas'
     );
 
-    // order-2 é o banner de primeiros passos, ausente com registros.
+    // Banner de primeiros passos ausente com registros.
     const byOrder = (n: number) => container.querySelector(`.order-${n}`);
-    expect(byOrder(2)).toBeNull();
+    expect(byOrder(3)).toBeNull();
     const expected: Array<[number, string]> = [
       [1, 'Saldo atual em contas'],
-      [4, 'Avisos'],
-      [5, 'Planejamento mensal'],
-      [6, 'Despesas por Categoria'],
-      [7, 'Evolução mensal'],
-      [8, 'Balanço mensal'],
-      [9, 'Contas'],
-      [10, 'Cartões de crédito'],
+      [2, 'Orçamento do mês'],
+      [5, 'Avisos'],
+      [6, 'Planejamento mensal'],
+      [7, 'Despesas por Categoria'],
+      [8, 'Evolução mensal'],
+      [9, 'Balanço mensal'],
+      [10, 'Contas'],
+      [11, 'Cartões de crédito'],
     ];
     for (const [order, marker] of expected) {
       expect(byOrder(order)?.textContent).toContain(marker);
     }
     // Ações rápidas (lançamento rápido) logo depois do saldo.
     expect(
-      byOrder(3)?.querySelector('[aria-label="Lançamento rápido por texto"]')
+      byOrder(4)?.querySelector('[aria-label="Lançamento rápido por texto"]')
     ).not.toBeNull();
 
     // Resultado do mês só no hero: o Balanço não repete a linha.
     const occurrences =
       container.textContent?.split('Resultado do mês').length ?? 0;
     expect(occurrences - 1).toBe(1);
-    expect(byOrder(8)?.textContent).not.toContain('Resultado do mês');
+    expect(byOrder(9)?.textContent).not.toContain('Resultado do mês');
     // O que o Balanço mantém: barras e comparação com o mês anterior.
-    expect(byOrder(8)?.textContent).toContain('Receitas');
-    expect(byOrder(8)?.textContent).toContain('Despesas');
+    expect(byOrder(9)?.textContent).toContain('Receitas');
+    expect(byOrder(9)?.textContent).toContain('Despesas');
   });
 });
 

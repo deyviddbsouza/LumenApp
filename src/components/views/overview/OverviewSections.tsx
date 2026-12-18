@@ -37,7 +37,7 @@ export const PlanningSummary: React.FC<PlanningSummaryProps> = ({
   onNavigateBudgets,
 }) => {
   return (
-        <section className="order-5">
+        <section className="order-6">
           <div className="flex items-center justify-between px-1 mb-2.5">
             <h2 className="text-[15px] font-bold text-ink-secondary">
               Planejamento mensal
@@ -210,7 +210,7 @@ export const MonthlyBalance: React.FC<MonthlyBalanceProps> = ({
   onOpenNewTransaction,
 }) => {
   return (
-        <section className="order-8">
+        <section className="order-9">
           <div className="flex items-center justify-between px-1 mb-2.5">
             <h2 className="text-[15px] font-bold text-ink-secondary">
               Balanço mensal
@@ -328,7 +328,7 @@ export const AccountsSummary: React.FC<AccountsSummaryProps> = ({
   onOpenNewAccount,
 }) => {
   return (
-        <section className="order-9">
+        <section className="order-10">
           <div className="flex items-center justify-between px-1 mb-2.5">
             <h2 className="text-[15px] font-bold text-ink-secondary">Contas</h2>
             <button
@@ -416,7 +416,7 @@ export const CardsSummary: React.FC<CardsSummaryProps> = ({
   onOpenNewCard,
 }) => {
   return (
-        <section className="order-10">
+        <section className="order-11">
           <div className="flex items-center justify-between px-1 mb-2.5">
             <h2 className="text-[15px] font-bold text-ink-secondary">
               Cartões de crédito
