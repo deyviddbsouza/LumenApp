@@ -16,6 +16,7 @@ const overviewView = readOverview('../src/components/views/OverviewView.tsx');
 const overview = [
   overviewView,
   readOverview('../src/components/views/overview/BalanceHero.tsx'),
+  readOverview('../src/components/views/overview/KpiStrip.tsx'),
   readOverview('../src/components/views/overview/OverviewSections.tsx'),
 ].join('\n');
 
@@ -31,28 +32,30 @@ describe('Dashboard desktop (duas colunas)', () => {
     ).toBe(2);
   });
 
-  test('ordem mobile 1→7 pelos order-* (1 a 10, sem repetir)', () => {
-    const orders = [...overview.matchAll(/[\" ]order-(10|[1-9])[\" ]/g)].map((m) =>
+  test('ordem mobile 1→7 pelos order-* (1 a 11, sem repetir)', () => {
+    const orders = [...overview.matchAll(/[\" ]order-(11|10|[1-9])[\" ]/g)].map((m) =>
       Number(m[1])
     );
     expect([...orders].sort((a, b) => a - b)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
     ]);
-    // Sequência do celular: saldo/resumo, onboarding (só sem
-    // registros), ações rápidas, alertas, planejamento, categorias,
-    // evolução, balanço (detalhe da evolução), contas, cartões.
+    // Sequência do celular: saldo, indicadores (resumo do item 1),
+    // onboarding (só sem registros), ações rápidas, alertas,
+    // planejamento, categorias, evolução, balanço (detalhe da
+    // evolução), contas, cartões.
     // Cada marcador existe e o order-* dele está no conjunto.
     const byMarker: Array<[string, number]> = [
       ['Saldo atual em contas', 1],
-      ['Comece cadastrando', 2],
-      ['<RemindersCard', 4],
-      ['<QuickEntryBar', 3],
-      ['Planejamento mensal', 5],
-      ['Despesas por categoria', 6],
-      ['Balanço mensal', 8],
-      ['MonthlyEvolutionChart', 7],
-      ['>Contas</h2>', 9],
-      ['Cartões de crédito', 10],
+      ['Indicadores do mês', 2],
+      ['Comece cadastrando', 3],
+      ['<RemindersCard', 5],
+      ['<QuickEntryBar', 4],
+      ['Planejamento mensal', 6],
+      ['Despesas por categoria', 7],
+      ['Balanço mensal', 9],
+      ['MonthlyEvolutionChart', 8],
+      ['>Contas</h2>', 10],
+      ['Cartões de crédito', 11],
     ];
     for (const [marker, order] of byMarker) {
       expect(overview).toContain(marker);
@@ -63,6 +66,7 @@ describe('Dashboard desktop (duas colunas)', () => {
     // cartões na lateral (ordem visual vem dos order-* acima).
     const usage = [
       '<BalanceHero',
+      '<KpiStrip',
       '<QuickEntryBar',
       '<PlanningSummary',
       '<MonthlyEvolutionChart',
@@ -85,6 +89,7 @@ describe('Dashboard desktop (duas colunas)', () => {
     const [main, side] = overviewView.split('contents lg:flex').slice(1);
     for (const marker of [
       'BalanceHero',
+      'KpiStrip',
       'QuickEntryBar',
       'PlanningSummary',
       'MonthlyEvolutionChart',

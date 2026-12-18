@@ -76,6 +76,7 @@ describe('tokens de design', () => {
       'components/views/OverviewView.tsx',
       'components/views/overview/BalanceHero.tsx',
       'components/views/overview/OverviewSections.tsx',
+      'components/views/overview/KpiStrip.tsx',
       'components/views/TransactionsView.tsx',
       'components/views/transactions/TransactionsToolbar.tsx',
       'components/views/AccountsAndCardsView.tsx',

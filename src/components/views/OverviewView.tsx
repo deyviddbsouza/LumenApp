@@ -26,6 +26,7 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import { useCountUp } from '../useCountUp';
 import { isBalanceAdjustmentTx } from '../../utils/balanceAdjustment';
 import { BalanceHero } from './overview/BalanceHero';
+import { KpiStrip } from './overview/KpiStrip';
 import {
   AccountsSummary,
   CardsSummary,
@@ -189,21 +190,22 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   });
 
   return (
-    // Ordem de leitura pedida: 1 saldo e resumo, 2 ações rápidas
+    // Ordem de leitura pedida: 1 saldo e resumo (hero + faixa de
+    // indicadores order-2), 2 ações rápidas
     // (lançamento rápido; Novo lançamento/Transferir já estão no
     // hero), 3 alertas (avisos), 4 planejamento, 5 despesas por
     // categoria, 6 evolução (com o balanço como detalhe logo depois,
     // sem repetir o resultado que já está no hero), 7 contas e
-    // cartões. O banner de primeiros passos (order-2, só sem nenhum
-    // registro) fica entre o saldo e as ações: para quem já usa, a
-    // sequência é exatamente 1→7.
+    // cartões. O banner de primeiros passos (order-3, só sem nenhum
+    // registro) fica entre os indicadores e as ações: para quem já
+    // usa, a sequência é exatamente 1→7.
     // Mobile: coluna única nessa ordem (wrappers em
     // display:contents + order-* nos cards). Tablet (md): grade de
-    // 2 colunas lida por linha na mesma ordem (saldo, ações rápidas
-    // e alertas em largura cheia; planejamento+categorias,
+    // 2 colunas lida por linha na mesma ordem (saldo, indicadores,
+    // ações rápidas e alertas em largura cheia; planejamento+categorias,
     // evolução+balanço e contas+cartões em pares).
     // A partir de lg: duas colunas rebalanceadas — principal com
-    // saldo, ações rápidas, planejamento e evolução (gráfico largo);
+    // saldo, indicadores, ações rápidas, planejamento e evolução;
     // lateral com alertas no topo (visíveis sem rolar), categorias,
     // balanço, contas e cartões. Sem mudar cor/raio/fonte.
     <div className="flex flex-col gap-4 sm:gap-6 md:grid md:grid-cols-2 md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
@@ -234,9 +236,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           onOpenNewTransaction={onOpenNewTransaction}
           mask={mask}
         />
+        {/* Indicadores do mês: resumo do item 1, logo após o saldo.
+            Sem nenhum registro a faixa seria só estados vazios e o
+            banner de primeiros passos já guia — ela aparece com o
+            primeiro registro. */}
+        {hasAnyRecord && (
+        <KpiStrip
+          effectiveBudgets={effectiveBudgets}
+          cardInvoices={cardInvoices}
+          goals={state.goals}
+          goalContributions={state.goalContributions ?? []}
+          accountBalances={accountBalances}
+          accountsCount={state.accounts.length}
+          reminders={reminders}
+          todayISO={getTodayISO()}
+          privacyHidden={privacyHidden}
+          mask={mask}
+          onNavigate={onNavigate}
+        />
+        )}
         {/* Onboarding Banner: automatically disappears when any account, card, or record is added */}
         {showOnboarding && (
-          <section className="order-2 md:col-span-2 lumen-card relative rounded-control border-2 border-border-ink-soft bg-card p-card sm:p-card-md shadow-xs">
+          <section className="order-3 md:col-span-2 lumen-card relative rounded-control border-2 border-border-ink-soft bg-card p-card sm:p-card-md shadow-xs">
             <IconButton shape="rounded"
               type="button"
               onClick={() => setBannerDismissed(true)}
@@ -282,7 +303,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           cards={state.cards}
           onCommit={onQuickCommit}
           onRequireAccount={onOpenNewAccount}
-          className="order-3 md:col-span-2"
+          className="order-4 md:col-span-2"
         />
         <PlanningSummary
           effectiveBudgets={effectiveBudgets}
@@ -291,7 +312,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           onNavigateBudgets={() => onNavigate('budgets')}
         />
         {/* Evolução histórica de 6 meses (realizado, sem projeção) */}
-        <section className="order-7 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
+        <section className="order-8 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
           <ErrorBoundary
             variant="compact"
             label="gráfico de evolução mensal"
@@ -313,10 +334,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           privacyHidden={privacyHidden}
           onAction={onReminderAction}
           onPayCardInvoice={onPayCardInvoiceRequest}
-          className="order-4 md:col-span-2"
+          className="order-5 md:col-span-2"
         />
         {/* Despesas por categoria */}
-        <section className="order-6 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
+        <section className="order-7 lumen-card rounded-panel bg-card p-card-md sm:p-card-lg shadow-card">
           {/* Gráfico com boundary próprio: se ele falhar, o resto do
               dashboard continua; trocar de mês tenta de novo sozinho. */}
           <ErrorBoundary
