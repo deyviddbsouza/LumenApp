@@ -14,8 +14,8 @@ export interface ParsedPgDiagnostic {
 
 export function parsePostgresConnectionString(rawUrl: string): ParsedPgDiagnostic {
   let cleaned = rawUrl.trim();
-  if (/^(?:SUPABASE_DB_URL|DATABASE_URL|POSTGRES_URL)\s*=/i.test(cleaned)) {
-    cleaned = cleaned.replace(/^(?:SUPABASE_DB_URL|DATABASE_URL|POSTGRES_URL)\s*=/i, '').trim();
+  if (/^SUPABASE_DB_URL\s*=/i.test(cleaned)) {
+    cleaned = cleaned.replace(/^SUPABASE_DB_URL\s*=/i, '').trim();
   }
   if (/^psql\s+/i.test(cleaned)) {
     cleaned = cleaned.replace(/^psql\s+/i, '').trim();

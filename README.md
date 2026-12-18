@@ -91,23 +91,28 @@ Outros scripts (`package.json`):
 ## Variáveis de ambiente
 
 Todas são **do servidor** (`.env` local ou Environment Variables na
-Vercel). Nunca prefixe segredo com `VITE_` — isso vazaria para o
-bundle do cliente — e nunca commite um `.env` real (o `.gitignore`
-cobre `.env*`, exceto o exemplo).
+Vercel). Um nome canônico por credencial, sem apelidos: variáveis
+criadas pela integração da Vercel (`NEXT_PUBLIC_*`, `POSTGRES_*`,
+`VITE_*` etc.) são ignoradas pelo código e podem ser apagadas. Nunca
+prefixe segredo com `VITE_` — isso vazaria para o bundle do cliente —
+e nunca commite um `.env` real (o `.gitignore` cobre `.env*`, exceto
+o exemplo).
 
 | Variável                     | Obrigatória | Uso |
 | ---------------------------- | ----------- | --- |
 | `SUPABASE_URL`               | Sempre      | URL do projeto Supabase |
 | `SUPABASE_PUBLISHABLE_KEY`   | Sempre      | Chave pública, usada só no servidor para o Auth |
-| `SESSION_SECRET`             | Sempre      | Segredo de sessão: 32+ caracteres aleatórios, independente das outras chaves |
+| `SESSION_SECRET`             | Produção    | Segredo de sessão: 32+ caracteres aleatórios, independente das outras chaves |
 | `SUPABASE_SERVICE_ROLE_KEY`  | Modo REST   | Service role (acesso total via backend; segredo mais crítico) |
-| `SUPABASE_DB_URL`            | Modo Postgres | URL de conexão do banco (contém a senha) |
+| `SUPABASE_DB_URL`            | Só local    | URL de conexão do banco (contém a senha); alternativa local ao REST |
 
-Escolha **um** caminho de acesso ao banco em produção — REST
-(atual) ou Postgres direto. Não configure service role e `DB_URL`
-juntas: seriam duas credenciais de acesso total ao mesmo tempo.
-Sem segredo forte configurado, o servidor falha fechado em produção
-em vez de derivar um fraco.
+Produção roda **só via REST**: não configure `SUPABASE_DB_URL` na
+Vercel — seriam duas credenciais de acesso total ao mesmo tempo.
+`SESSION_SECRET` é obrigatório em produção e nunca é derivado de
+outra credencial: sem ele (ou com menos de 32 caracteres), o servidor
+falha fechado em vez de derivar um segredo da service role ou da URL
+do banco. Em dev local, sem `SESSION_SECRET`, vale um segredo
+aleatório por processo.
 
 ## Banco de dados
 

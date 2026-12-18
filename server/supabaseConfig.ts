@@ -9,27 +9,13 @@ export interface SupabaseRuntimeConfig {
 }
 
 export function getSupabaseRuntimeConfig(): SupabaseRuntimeConfig {
+  // Um nome canônico por credencial, sem apelidos: variáveis criadas
+  // pela integração da Vercel (NEXT_PUBLIC_*, POSTGRES_*, VITE_* etc.)
+  // são ignoradas de propósito para não manter credenciais duplicadas.
   const url = process.env.SUPABASE_URL?.trim() || '';
-  const publishableKey =
-    (
-      process.env.SUPABASE_PUBLISHABLE_KEY ||
-      process.env.SUPABASE_ANON_KEY ||
-      ''
-    ).trim();
-  const serviceRoleKey =
-    (
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_SECRET_KEY ||
-      ''
-    ).trim();
-  const dbUrl = (
-    process.env.SUPABASE_DB_URL ||
-    process.env.SUPABASE_DATABASE_URL ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.POSTGRESQL_URL ||
-    ''
-  ).trim();
+  const publishableKey = (process.env.SUPABASE_PUBLISHABLE_KEY || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const dbUrl = (process.env.SUPABASE_DB_URL || '').trim();
 
   const source = url || publishableKey || serviceRoleKey || dbUrl ? 'env' : 'none';
 

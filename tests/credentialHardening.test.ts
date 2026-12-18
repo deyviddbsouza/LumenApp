@@ -5,6 +5,8 @@ import {
   sanitizeLogMessage,
 } from '../server/logError.ts';
 import { shouldUseSecureCookie } from '../server/sessionCookie.ts';
+import { resolveSessionSecret } from '../server/sessionSecret.ts';
+import { getSupabaseRuntimeConfig } from '../server/supabaseConfig.ts';
 
 describe('erro REST não vaza detalhe interno ao cliente', () => {
   test('500 vira mensagem genérica por contexto, sem tabela/coluna/constraint', () => {
@@ -125,5 +127,142 @@ describe('cookie Secure', () => {
         forwardedProto: 'https, http',
       })
     ).toBe(true);
+  });
+});
+
+describe('credenciais canônicas, sem apelidos', () => {
+  const KEYS = [
+    'NODE_ENV',
+    'VERCEL',
+    'SESSION_SECRET',
+    'SUPABASE_URL',
+    'SUPABASE_PUBLISHABLE_KEY',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'SUPABASE_DB_URL',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_SECRET_KEY',
+    'SUPABASE_DATABASE_URL',
+    'DATABASE_URL',
+    'POSTGRES_URL',
+    'POSTGRESQL_URL',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'VITE_SUPABASE_URL',
+    'VITE_SUPABASE_ANON_KEY',
+  ] as const;
+
+  function withEnv(
+    env: Record<string, string>,
+    run: () => void
+  ): void {
+    const saved = new Map<string, string | undefined>();
+    for (const key of KEYS) {
+      saved.set(key, process.env[key]);
+      delete process.env[key];
+    }
+    Object.assign(process.env, env);
+    try {
+      run();
+    } finally {
+      for (const key of KEYS) {
+        const value = saved.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+
+  test('só apelidos configurados = config vazia', () => {
+    withEnv(
+      {
+        SUPABASE_ANON_KEY: 'anon',
+        SUPABASE_SECRET_KEY: 'secret',
+        SUPABASE_DATABASE_URL: 'postgres://a',
+        DATABASE_URL: 'postgres://b',
+        POSTGRES_URL: 'postgres://c',
+        POSTGRESQL_URL: 'postgres://d',
+        NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co',
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon',
+        VITE_SUPABASE_URL: 'https://x.supabase.co',
+        VITE_SUPABASE_ANON_KEY: 'anon',
+      },
+      () => {
+        expect(getSupabaseRuntimeConfig()).toEqual({
+          url: '',
+          publishableKey: '',
+          serviceRoleKey: '',
+          dbUrl: '',
+          source: 'none',
+        });
+      }
+    );
+  });
+
+  test('nomes canônicos são lidos', () => {
+    withEnv(
+      {
+        SUPABASE_URL: ' https://x.supabase.co ',
+        SUPABASE_PUBLISHABLE_KEY: 'pub',
+        SUPABASE_SERVICE_ROLE_KEY: 'svc',
+        SUPABASE_DB_URL: 'postgres://local',
+      },
+      () => {
+        expect(getSupabaseRuntimeConfig()).toEqual({
+          url: 'https://x.supabase.co',
+          publishableKey: 'pub',
+          serviceRoleKey: 'svc',
+          dbUrl: 'postgres://local',
+          source: 'env',
+        });
+      }
+    );
+  });
+
+  test('produção sem SESSION_SECRET falha, mesmo com service role/DB_URL', () => {
+    withEnv(
+      {
+        NODE_ENV: 'production',
+        SUPABASE_URL: 'https://x.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'svc',
+        SUPABASE_DB_URL: 'postgres://local',
+      },
+      () => {
+        expect(() => resolveSessionSecret()).toThrow(
+          'SESSION_SECRET não configurado em produção'
+        );
+      }
+    );
+  });
+
+  test('produção com SESSION_SECRET curto falha; com 32+ usa o explícito', () => {
+    withEnv(
+      { NODE_ENV: 'production', SESSION_SECRET: 'curto' },
+      () => {
+        expect(() => resolveSessionSecret()).toThrow('muito curto');
+      }
+    );
+    const strong = 'a'.repeat(32);
+    withEnv(
+      { NODE_ENV: 'production', SESSION_SECRET: strong },
+      () => {
+        expect(resolveSessionSecret()).toBe(strong);
+      }
+    );
+  });
+
+  test('dev sem SESSION_SECRET usa aleatório, nunca derivado de outra chave', () => {
+    withEnv(
+      {
+        SUPABASE_URL: 'https://x.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'svc',
+        SUPABASE_DB_URL: 'postgres://local',
+      },
+      () => {
+        const a = resolveSessionSecret();
+        const b = resolveSessionSecret();
+        expect(a).toHaveLength(64);
+        expect(a).not.toBe(b);
+      }
+    );
   });
 });

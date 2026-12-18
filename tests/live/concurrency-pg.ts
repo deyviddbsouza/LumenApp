@@ -107,9 +107,7 @@ async function main(): Promise<void> {
   process.env.SUPABASE_DB_URL = url;
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_PUBLISHABLE_KEY;
-  delete process.env.SUPABASE_ANON_KEY;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  delete process.env.SUPABASE_SECRET_KEY;
 
   const { lumenDb } = await import('../../server/db.ts');
   const { getAccountBalanceCents } = await import(
