@@ -9,6 +9,13 @@ import type {
   Transaction,
 } from '../types/lumen';
 import { addDaysISO, formatDateBR, getTodayISO } from '../utils/formatters';
+import { getCardInvoiceSummary } from '../utils/cardInvoiceCycle';
+
+export { getCardInvoiceSummary } from '../utils/cardInvoiceCycle';
+export type {
+  CardInvoiceCycle,
+  CardInvoiceSummary,
+} from '../utils/cardInvoiceCycle';
 
 export interface LumenState {
   accounts: Account[];
@@ -61,60 +68,32 @@ export function getAccountBalanceCents(
 }
 
 /**
- * Computes the open invoice amount for a credit card: pending expenses
- * due up to the reference date, minus pending credits/refunds (income
- * posted to the card) due up to the same date. Future-dated purchases
- * (next cycles/installments) are not part of the open invoice yet.
- * Never negative. This is exactly what payCardInvoice charges (net), so
- * displayed == charged.
+ * Fatura atual do cartão pelo ciclo de fechamento/vencimento
+ * (utils/cardInvoiceCycle): compra depois do fechamento pertence à
+ * próxima fatura, não a esta. É exatamente o líquido que
+ * payCardInvoice cobra — exibido == cobrado.
  */
 export function getCardOpenInvoiceCents(
   card: CreditCard,
   transactions: Transaction[],
   referenceDate: string = getTodayISO()
 ): number {
-  const total = transactions
-    .filter(
-      (tx) =>
-        tx.cardId === card.id &&
-        tx.status === 'pending' &&
-        tx.date <= referenceDate &&
-        (tx.type === 'expense' || tx.type === 'income')
-    )
-    .reduce(
-      (sum, tx) =>
-        sum + (tx.type === 'expense' ? tx.amountCents : -tx.amountCents),
-      0
-    );
-  return Math.max(0, total);
+  return getCardInvoiceSummary(card, transactions, referenceDate).openCents;
 }
 
 /**
- * Parcelas futuras do cartão: pendentes com data depois da referência
- * (próximas faturas). Não entram na fatura aberta nem no pagamento,
- * mas comprometem o limite — por isso aparecem separadas na tela de
- * cartões. Líquido de créditos futuros, nunca negativo.
+ * Próximas faturas: ciclos seguintes ao atual (compras após o
+ * fechamento e parcelas futuras). Não entram na fatura atual nem no
+ * pagamento, mas comprometem o limite. Líquido de créditos, nunca
+ * negativo.
  */
 export function getCardFutureInstallments(
   card: CreditCard,
   transactions: Transaction[],
   referenceDate: string = getTodayISO()
 ): { totalCents: number; count: number } {
-  let totalCents = 0;
-  let count = 0;
-  for (const tx of transactions) {
-    if (
-      tx.cardId !== card.id ||
-      tx.status !== 'pending' ||
-      tx.date <= referenceDate ||
-      (tx.type !== 'expense' && tx.type !== 'income')
-    ) {
-      continue;
-    }
-    totalCents += tx.type === 'expense' ? tx.amountCents : -tx.amountCents;
-    if (tx.type === 'expense') count += 1;
-  }
-  return { totalCents: Math.max(0, totalCents), count };
+  const summary = getCardInvoiceSummary(card, transactions, referenceDate);
+  return { totalCents: summary.nextCents, count: summary.nextCount };
 }
 
 /**

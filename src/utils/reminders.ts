@@ -4,6 +4,10 @@ import type {
   SectionId,
   Transaction,
 } from '../types/lumen';
+import {
+  getCardInvoiceSummary,
+  hasValidCardCycleDays,
+} from './cardInvoiceCycle';
 
 /**
  * Lembretes (central de avisos) — lógica pura, calculada dos dados
@@ -113,12 +117,33 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
   const reminders: Reminder[] = [];
 
   for (const card of cards) {
+    const cardLabel = `${card.issuer} ${card.name}`.trim();
+
+    if (hasValidCardCycleDays(card)) {
+      // Vencimento do ciclo da fatura atual: compra depois do
+      // fechamento é da próxima fatura e não infla nem antecipa o aviso.
+      const summary = getCardInvoiceSummary(card, transactions, today);
+      if (!summary.cycle || summary.openCents <= 0) continue;
+      const daysUntilDue = diffDaysISO(today, summary.cycle.dueDate);
+      if (daysUntilDue > 3) continue;
+      reminders.push({
+        id: `card-due:${card.id}`,
+        kind: 'card-due',
+        severity: daysUntilDue <= 0 ? 'danger' : 'warning',
+        target: 'accounts',
+        amountCents: summary.openCents,
+        cardLabel,
+        daysUntilDue,
+        dueDate: summary.cycle.dueDate,
+      });
+      continue;
+    }
+
+    // Fallback sem fechamento/vencimento válidos: regra antiga por dueDay.
     const dueThisMonth = dueDateInMonth(year, month, card.dueDay);
     const daysThisMonth = diffDaysISO(today, dueThisMonth);
 
     if (daysThisMonth < 0) {
-      // Vencimento deste mês já passou: só é fatura vencida se havia
-      // saldo pendente lançado até o dia do vencimento.
       const overdueCents = cardInvoiceCentsUntil(
         card.id,
         transactions,
@@ -131,7 +156,7 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
           severity: 'danger',
           target: 'accounts',
           amountCents: overdueCents,
-          cardLabel: `${card.issuer} ${card.name}`.trim(),
+          cardLabel,
           daysUntilDue: daysThisMonth,
           dueDate: dueThisMonth,
         });
@@ -139,7 +164,6 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
       }
     }
 
-    // Próximo vencimento (este mês se ainda não passou, senão o próximo).
     const nextDue =
       daysThisMonth >= 0
         ? dueThisMonth
@@ -151,7 +175,6 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
     const daysUntilDue = diffDaysISO(today, nextDue);
     if (daysUntilDue > 3) continue;
 
-    // Fatura aberta: pendentes até o fim do mês atual (regra existente).
     const endOfMonth = dueDateInMonth(year, month, 31);
     const invoiceCents = cardInvoiceCentsUntil(card.id, transactions, endOfMonth);
     if (invoiceCents <= 0) continue;
@@ -162,7 +185,7 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
       severity: daysUntilDue === 0 ? 'danger' : 'warning',
       target: 'accounts',
       amountCents: invoiceCents,
-      cardLabel: `${card.issuer} ${card.name}`.trim(),
+      cardLabel,
       daysUntilDue,
       dueDate: nextDue,
     });

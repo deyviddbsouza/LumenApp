@@ -20,7 +20,7 @@ import { ModalPortal } from '../ModalPortal';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
 import {
   getAccountBalanceCents,
-  getCardFutureInstallments,
+  getCardInvoiceSummary,
   getCardOpenInvoiceCents,
   type LumenState,
 } from '../../data/lumenRepository';
@@ -299,10 +299,11 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
         ) : (
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
             {state.cards.map((card) => {
-              const openInvoiceCents = getCardOpenInvoiceCents(card, state.transactions);
-              const future = getCardFutureInstallments(card, state.transactions);
-              // Limite comprometido = fatura aberta + parcelas futuras.
-              const committedCents = openInvoiceCents + future.totalCents;
+              const invoice = getCardInvoiceSummary(card, state.transactions);
+              const openInvoiceCents = invoice.openCents;
+              const future = { totalCents: invoice.nextCents, count: invoice.nextCount };
+              // Limite comprometido = soma de todos os ciclos em aberto.
+              const committedCents = invoice.committedCents;
               const utilization = Math.min(
                 100,
                 Math.round((committedCents / Math.max(1, card.limitCents)) * 100)
@@ -364,6 +365,18 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         de limite
                       </span>
                     </p>
+                    {invoice.cycle && openInvoiceCents > 0 && (
+                      <p className="mt-1 text-xs text-ink-muted">
+                        Fecha em{' '}
+                        <span className="font-numbers">
+                          {formatFullDateBR(invoice.cycle.closingDate)}
+                        </span>{' '}
+                        · vence em{' '}
+                        <span className="font-numbers font-semibold text-ink">
+                          {formatFullDateBR(invoice.cycle.dueDate)}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -407,7 +420,7 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                         </span>{' '}
                         em{' '}
                         <span className="font-numbers">{future.count}</span>{' '}
-                        {future.count === 1 ? 'parcela' : 'parcelas'} futuras
+                        {future.count === 1 ? 'lançamento' : 'lançamentos'}
                       </p>
                     )}
                   </div>

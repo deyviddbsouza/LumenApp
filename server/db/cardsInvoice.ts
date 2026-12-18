@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { CreditCard, Transaction } from '../../src/types/lumen.ts';
 import { DbHttpError, throwIfRestError, assertSafeId } from './shared.ts';
+import { getCardInvoiceSummary } from '../../src/utils/cardInvoiceCycle.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Cartões: pagamento de fatura pelo líquido exibido. */
@@ -8,9 +9,10 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
   return class extends Base {
 
     /**
-     * Paga a fatura pelo LÍQUIDO exibido (getCardOpenInvoiceCents):
-     * despesas pending vencidas (data <= hoje; parcelas futuras fora)
-     * menos créditos/estornos pending vencidos do mesmo ciclo. Despesas
+     * Paga a fatura pelo LÍQUIDO exibido (getCardOpenInvoiceCents),
+     * pelo ciclo de fechamento/vencimento: só os lançamentos já
+     * ocorridos até o ciclo atual (compra depois do fechamento é da
+     * próxima fatura e fica fora; parcelas futuras também). Despesas
      * e créditos consumidos são baixados juntos (paid) numa transição
      * condicional — clique duplo/concorrente não paga duas vezes.
      *
@@ -60,8 +62,6 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
           (sum, r) => sum + (r.type === 'expense' ? r.amountCents : -r.amountCents),
           0
         );
-      const hasDueExpense = (rows: Array<{ type: string }>) =>
-        rows.some((r) => r.type === 'expense');
 
       if (this.isPostgresActive() && this.pool) {
         const client = await this.pool.connect();
@@ -93,23 +93,47 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
             dueDay: Number(r.due_day),
             network: r.network,
           };
-          // Baixa despesas E créditos vencidos na mesma transição.
+          // Ciclo atual pelo fechamento: lê os pendentes do cartão e
+          // baixa só o conjunto da fatura atual (nunca o ciclo seguinte).
+          const pendingRes = await client.query(
+            `SELECT id, type, amount_cents, date::text AS date
+             FROM public.lumen_transactions
+             WHERE user_id = $1 AND card_id = $2 AND type IN ('expense', 'income')
+               AND status = 'pending' AND deleted_at IS NULL
+             FOR UPDATE`,
+            [userId, cardId]
+          );
+          const summary = getCardInvoiceSummary(
+            card,
+            pendingRes.rows.map((row) => ({
+              id: String(row.id),
+              cardId,
+              status: 'pending' as const,
+              type: String(row.type) as 'expense' | 'income',
+              amountCents: Number(row.amount_cents),
+              date: String(row.date).slice(0, 10),
+            })),
+            todayISO
+          );
+          if (!summary.hasSettleExpense) {
+            // Sem despesa da fatura atual nada é cobrado; créditos
+            // isolados continuam pending p/ abater o próximo ciclo.
+            throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
+          }
           const transitioned = await client.query(
             `UPDATE public.lumen_transactions
              SET status = 'paid', updated_at = NOW()
-             WHERE user_id = $1 AND card_id = $2 AND type IN ('expense', 'income')
-               AND status = 'pending' AND date <= $3 AND deleted_at IS NULL
+             WHERE user_id = $1 AND id = ANY($2::text[])
+               AND status = 'pending' AND deleted_at IS NULL
              RETURNING type, amount_cents`,
-            [userId, cardId, todayISO]
+            [userId, summary.settleTransactionIds]
           );
           const settled = transitioned.rows.map((row) => ({
             type: String(row.type),
             amountCents: Number(row.amount_cents),
           }));
-          if (!hasDueExpense(settled)) {
-            // Sem despesa vencida nada foi cobrado; desfaz a baixa de
-            // créditos isolados (continuam pending p/ o próximo ciclo).
-            throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
+          if (settled.length !== summary.settleTransactionIds.length) {
+            throw new DbHttpError(409, 'A fatura mudou durante o pagamento. Tente de novo.');
           }
           const netCents = netOf(settled);
           const paymentTx = buildPayment(card, Math.max(0, netCents));
@@ -193,18 +217,42 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
           network: r.network as CreditCard['network'],
         };
         const nowIso = new Date().toISOString();
-        // Transição condicional pending->paid de despesas E créditos:
+        // Ciclo atual pelo fechamento: lê os pendentes e baixa só o
+        // conjunto da fatura atual (nunca compras do ciclo seguinte).
+        const pendingRes = await admin
+          .from('lumen_transactions')
+          .select('id, type, amount_cents, date')
+          .eq('user_id', userId)
+          .eq('card_id', cardId)
+          .in('type', ['expense', 'income'])
+          .eq('status', 'pending')
+          .is('deleted_at', null);
+        throwIfRestError(pendingRes.error, 'Erro ao buscar fatura');
+        const summary = getCardInvoiceSummary(
+          card,
+          (pendingRes.data ?? []).map((row) => ({
+            id: String(row.id),
+            cardId,
+            status: 'pending' as const,
+            type: String(row.type) as 'expense' | 'income',
+            amountCents: Number(row.amount_cents),
+            date: String(row.date).slice(0, 10),
+          })),
+          todayISO
+        );
+        if (!summary.hasSettleExpense) {
+          throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
+        }
+        // Transição condicional pending->paid só do conjunto do ciclo:
         // só as linhas retornadas foram liquidadas por ESTA requisição
         // (idempotência sem transação).
         const transitioned = await admin
           .from('lumen_transactions')
           .update({ status: 'paid', updated_at: nowIso })
           .eq('user_id', userId)
-          .eq('card_id', cardId)
-          .in('type', ['expense', 'income'])
+          .in('id', summary.settleTransactionIds)
           .eq('status', 'pending')
           .is('deleted_at', null)
-          .lte('date', todayISO)
           .select('id, type, amount_cents');
         throwIfRestError(transitioned.error, 'Erro ao baixar fatura');
         const settledRows = transitioned.data ?? [];
@@ -223,9 +271,9 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
             )
             .eq('user_id', userId);
         };
-        if (!hasDueExpense(settled)) {
+        if (settledRows.length !== summary.settleTransactionIds.length) {
           await revertSettled();
-          throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
+          throw new DbHttpError(409, 'A fatura mudou durante o pagamento. Tente de novo.');
         }
         const netCents = netOf(settled);
         const paymentTx = buildPayment(card, Math.max(0, netCents));
@@ -285,15 +333,10 @@ export function withCardsInvoice<TBase extends DbConstructor>(Base: TBase) {
       if (!data.accounts.some((a) => a.id === accountId)) {
         throw new DbHttpError(404, 'Conta pagadora não encontrada.');
       }
-      const due = data.transactions.filter(
-        (t) =>
-          !t.deletedAt &&
-          t.cardId === cardId &&
-          (t.type === 'expense' || t.type === 'income') &&
-          t.status === 'pending' &&
-          t.date <= todayISO
-      );
-      if (!hasDueExpense(due)) {
+      const summary = getCardInvoiceSummary(card, data.transactions, todayISO);
+      const settleIds = new Set(summary.settleTransactionIds);
+      const due = data.transactions.filter((t) => settleIds.has(t.id));
+      if (!summary.hasSettleExpense) {
         throw new DbHttpError(400, 'Não há fatura em aberto para este cartão.');
       }
       const dueIds = new Set(due.map((t) => t.id));

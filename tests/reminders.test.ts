@@ -80,7 +80,7 @@ describe('fatura vencendo', () => {
   test('avisa 3 dias antes com o valor da fatura aberta', () => {
     const r = must(
       buildReminders(
-        input({ cards: [card({ dueDay: 17 })], transactions: [purchase] })
+        input({ cards: [card({ closingDay: 10, dueDay: 17 })], transactions: [purchase] })
       )[0],
       'lembrete esperado'
     );
@@ -94,7 +94,7 @@ describe('fatura vencendo', () => {
   test('não avisa com 4 dias de antecedência', () => {
     expect(
       buildReminders(
-        input({ cards: [card({ dueDay: 18 })], transactions: [purchase] })
+        input({ cards: [card({ closingDay: 10, dueDay: 18 })], transactions: [purchase] })
       )
     ).toHaveLength(0);
   });
@@ -102,7 +102,7 @@ describe('fatura vencendo', () => {
   test('no dia do vencimento é perigo', () => {
     const r = must(
       buildReminders(
-        input({ cards: [card({ dueDay: 14 })], transactions: [purchase] })
+        input({ cards: [card({ closingDay: 7, dueDay: 14 })], transactions: [purchase] })
       )[0],
       'lembrete esperado'
     );
@@ -113,7 +113,7 @@ describe('fatura vencendo', () => {
   test('fatura vencida com saldo lançado até o vencimento', () => {
     const r = must(
       buildReminders(
-        input({ cards: [card({ dueDay: 10 })], transactions: [purchase] })
+        input({ cards: [card({ closingDay: 7, dueDay: 10 })], transactions: [purchase] })
       )[0],
       'lembrete esperado'
     );
@@ -137,7 +137,7 @@ describe('fatura vencendo', () => {
   });
 
   test('sem fatura aberta não avisa; crédito abate o valor', () => {
-    expect(buildReminders(input({ cards: [card({ dueDay: 15 })] }))).toHaveLength(0);
+    expect(buildReminders(input({ cards: [card({ closingDay: 8, dueDay: 15 })] }))).toHaveLength(0);
     const refund = tx({
       id: 'p3',
       cardId: 'card-1',
@@ -147,7 +147,7 @@ describe('fatura vencendo', () => {
     const r = must(
       buildReminders(
         input({
-          cards: [card({ dueDay: 15 })],
+          cards: [card({ closingDay: 8, dueDay: 15 })],
           transactions: [purchase, refund],
         })
       )[0],
@@ -161,7 +161,7 @@ describe('fatura vencendo', () => {
       buildReminders(
         input({
           today: '2026-12-30',
-          cards: [card({ dueDay: 2 })],
+          cards: [card({ closingDay: 25, dueDay: 2 })],
           transactions: [tx({ id: 'p4', cardId: 'card-1', date: '2026-12-20' })],
         })
       )[0],

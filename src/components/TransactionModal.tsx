@@ -21,6 +21,7 @@ import {
   INCOME_CATEGORIES,
   formatCentsToInput,
   formatCurrencyInputLive,
+  formatFullDateBR,
   formatTitleCaseBR,
   getTodayISO,
   parseBRLInputToCents,
@@ -29,6 +30,7 @@ import { categoryNamesForKind } from '../utils/categories';
 import { categoryColorStyle, categoryIcon } from './categoryIcons';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
 import type { InstallmentScope } from '../utils/installments';
+import { cardInvoiceCycleForDate } from '../utils/cardInvoiceCycle';
 import type { SaveTransactionInput } from '../data/apiClient';
 
 interface TransactionModalProps {
@@ -607,6 +609,31 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </option>
               </select>
             </div>
+
+            {mode === 'card' &&
+              (() => {
+                const selectedCard = cards.find((c) => c.id === cardId);
+                const cycle = selectedCard
+                  ? cardInvoiceCycleForDate(
+                      selectedCard.closingDay,
+                      selectedCard.dueDay,
+                      date
+                    )
+                  : null;
+                return cycle ? (
+                  <p className="sm:col-span-2 text-xs leading-relaxed text-ink-muted">
+                    Pela data, cai na fatura que fecha em{' '}
+                    <span className="font-numbers font-semibold text-ink">
+                      {formatFullDateBR(cycle.closingDate)}
+                    </span>{' '}
+                    e vence em{' '}
+                    <span className="font-numbers font-semibold text-ink">
+                      {formatFullDateBR(cycle.dueDate)}
+                    </span>
+                    .
+                  </p>
+                ) : null;
+              })()}
 
             {mode === 'card' && (
               <div className="grid grid-cols-2 gap-2 [&>*]:min-w-0">

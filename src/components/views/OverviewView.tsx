@@ -27,7 +27,7 @@ import type {
 import type { AuthUser } from '../../data/apiClient';
 import {
   getBudgetSpentCents,
-  getCardOpenInvoiceCents,
+  getCardInvoiceSummary,
   type LumenState,
 } from '../../data/lumenRepository';
 import {
@@ -39,7 +39,11 @@ import {
   pendingAccountTotalsCents,
   previousMonthKey,
 } from '../../utils/dashboardInsights';
-import { formatBRL, formatMonthLabel } from '../../utils/formatters';
+import {
+  formatBRL,
+  formatDateBR,
+  formatMonthLabel,
+} from '../../utils/formatters';
 import { QuickEntryBar } from '../QuickEntryBar';
 import { RemindersCard } from '../RemindersCard';
 import type { Reminder } from '../../utils/reminders';
@@ -149,7 +153,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       new Map(
         state.cards.map((card) => [
           card.id,
-          getCardOpenInvoiceCents(card, state.transactions),
+          getCardInvoiceSummary(card, state.transactions),
         ])
       ),
     [state.cards, state.transactions]
@@ -843,13 +847,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       <span className="block text-xs text-ink-muted">
                         Fatura atual:{' '}
                         <span className="font-numbers font-semibold text-expense-text">
-                          {mask(formatBRL(-(cardInvoices.get(card.id) ?? 0)))}
+                          {mask(formatBRL(-(cardInvoices.get(card.id)?.openCents ?? 0)))}
                         </span>
                       </span>
                       <span className="block text-xs text-ink-muted">
-                        vence dia {card.dueDay}
+                        {cardInvoices.get(card.id)?.cycle
+                          ? `vence ${formatDateBR(cardInvoices.get(card.id)?.cycle?.dueDate ?? '')}`
+                          : `vence dia ${card.dueDay}`}
                         {!privacyHidden &&
-                          ` · ${cardLimitUsagePct(cardInvoices.get(card.id) ?? 0, card.limitCents)}% do limite`}
+                          ` · ${cardLimitUsagePct(cardInvoices.get(card.id)?.committedCents ?? 0, card.limitCents)}% do limite`}
                       </span>
                     </span>
                     <ChevronRight className="h-4 w-4 text-ink-faint shrink-0" aria-hidden="true" />
