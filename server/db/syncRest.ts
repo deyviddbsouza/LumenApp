@@ -88,6 +88,7 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             is_recurring: Boolean(t.isRecurring),
             installment_current: t.installmentCurrent ?? null,
             installment_total: t.installmentTotal ?? null,
+            installment_group_id: t.installmentGroupId ?? null,
             notes: t.notes ?? null,
             external_id:
               t.externalId ??

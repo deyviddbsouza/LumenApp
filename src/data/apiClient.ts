@@ -10,6 +10,22 @@ import type {
 } from '../types/lumen';
 import type { LumenState } from './lumenRepository';
 import type {
+  InstallmentAmountMode,
+  InstallmentScope,
+} from '../utils/installments';
+
+/** Entrada de salvamento: lançamento + instruções de parcela/escopo. */
+export type SaveTransactionInput = Omit<Transaction, 'id'> & {
+  installmentAmountMode?: InstallmentAmountMode;
+  installmentScope?: InstallmentScope;
+};
+
+/** Resposta normalizada: linha tocada + grupo afetado, se houver. */
+export interface SavedTransactionResult {
+  transaction: Transaction;
+  installments?: Transaction[];
+}
+import type {
   UserPreferences,
   UserPreferencesPatch,
 } from '../utils/preferences';
@@ -380,17 +396,20 @@ export const lumenApi = {
     });
   },
 
-  async saveTransaction(input: Omit<Transaction, 'id'>, existingId?: string): Promise<Transaction> {
-    if (existingId) {
-      return apiRequest<Transaction>(`/api/transactions/${encodeURIComponent(existingId)}`, {
-        method: 'PUT',
-        body: JSON.stringify(input),
-      });
-    }
-    return apiRequest<Transaction>('/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
+  async saveTransaction(
+    input: SaveTransactionInput,
+    existingId?: string
+  ): Promise<SavedTransactionResult> {
+    const res = existingId
+      ? await apiRequest<Transaction | SavedTransactionResult>(
+          `/api/transactions/${encodeURIComponent(existingId)}`,
+          { method: 'PUT', body: JSON.stringify(input) }
+        )
+      : await apiRequest<Transaction | SavedTransactionResult>(
+          '/api/transactions',
+          { method: 'POST', body: JSON.stringify(input) }
+        );
+    return 'transaction' in res ? res : { transaction: res };
   },
 
   async importTransactions(
@@ -412,18 +431,27 @@ export const lumenApi = {
     });
   },
 
-  async deleteTransaction(id: string): Promise<void> {
-    await apiRequest(`/api/transactions/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
+  async deleteTransaction(
+    id: string,
+    scope: InstallmentScope = 'single'
+  ): Promise<string[]> {
+    const res = await apiRequest<{ ok: boolean; deletedIds?: string[] }>(
+      `/api/transactions/${encodeURIComponent(id)}?scope=${scope}`,
+      { method: 'DELETE' }
+    );
+    return res.deletedIds ?? [id];
   },
 
-  /** Desfaz o soft delete: restaura a transação com o mesmo id. */
-  async restoreTransaction(id: string): Promise<Transaction> {
-    return apiRequest<Transaction>(
+  /** Desfaz o soft delete: restaura com o mesmo id (grupo: vários). */
+  async restoreTransaction(
+    id: string,
+    ids?: string[]
+  ): Promise<SavedTransactionResult> {
+    const res = await apiRequest<Transaction | SavedTransactionResult>(
       `/api/transactions/${encodeURIComponent(id)}/restore`,
-      { method: 'POST' }
+      { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) }
     );
+    return 'transaction' in res ? res : { transaction: res };
   },
 
   async saveSubscription(input: Omit<Subscription, 'id'>, existingId?: string): Promise<Subscription> {

@@ -121,10 +121,10 @@ const api = {
     return body;
   }),
   loadData: mock(async (): Promise<LumenState> => makeState()),
-  deleteTransaction: mock(async () => {}),
-  restoreTransaction: mock(async (id: string) =>
-    makeState().transactions.find((t) => t.id === id)
-  ),
+  deleteTransaction: mock(async (id: string) => [id]),
+  restoreTransaction: mock(async (id: string) => ({
+    transaction: makeState().transactions.find((t) => t.id === id),
+  })),
   contributeGoal: mock(async () => 0),
   deleteBudget: mock(async () => {}),
   saveBudget: mock(async (input: { category: string; limitCents: number }) => ({
@@ -216,7 +216,7 @@ describe('Desfazer no toast (interface)', () => {
     expect(
       hook.result.current.state.transactions.some((t) => t.id === 'tx-cafe')
     ).toBe(false);
-    expect(api.deleteTransaction).toHaveBeenCalledWith('tx-cafe');
+    expect(api.deleteTransaction).toHaveBeenCalledWith('tx-cafe', 'single');
 
     const toast = must(toasts[toasts.length - 1], 'toast esperado');
     expect(toast.message).toBe('Transação excluída');
@@ -229,7 +229,7 @@ describe('Desfazer no toast (interface)', () => {
     });
     await flush();
 
-    expect(api.restoreTransaction).toHaveBeenCalledWith('tx-cafe');
+    expect(api.restoreTransaction).toHaveBeenCalledWith('tx-cafe', ['tx-cafe']);
     const restored = hook.result.current.state.transactions.find(
       (t) => t.id === 'tx-cafe'
     );

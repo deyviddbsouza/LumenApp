@@ -4,7 +4,12 @@ import {
   getAccountBalanceCents,
   type LumenState,
 } from '../data/lumenRepository';
-import { lumenApi } from '../data/apiClient';
+import { lumenApi, type SaveTransactionInput } from '../data/apiClient';
+import {
+  expandInstallments,
+  installmentScopeTargets,
+  type InstallmentScope,
+} from '../utils/installments';
 import type { ConfirmRequest } from '../components/ConfirmDialog';
 import type {
   Account,
@@ -134,38 +139,106 @@ export function useData({
   );
 
   const handleSaveTransaction = async (
-    txInput: Omit<Transaction, 'id'>,
+    txInput: SaveTransactionInput,
     existingId?: string
   ) => {
+    const { installmentAmountMode, installmentScope, ...input } = txInput;
     const tempId = existingId ?? makeTempId();
     const previous = existingId
       ? state.transactions.find((t) => t.id === existingId)
       : undefined;
-    const optimistic = { ...txInput, id: tempId } as Transaction;
-    applyLocal((prev) => ({
-      ...prev,
-      transactions: existingId
-        ? prev.transactions.map((t) => (t.id === existingId ? optimistic : t))
-        : [optimistic, ...prev.transactions],
-    }));
+    // Otimista já com as parcelas futuras: fatura/planejamento veem o
+    // grupo na hora; o servidor devolve as linhas definitivas.
+    const optimisticGroup = !existingId
+      ? expandInstallments({
+          base: input,
+          mode: installmentAmountMode ?? 'installment',
+          groupId: `temp-group-${tempId}`,
+          makeId: () => makeTempId(),
+        })
+      : null;
+    const optimistic = { ...input, id: tempId } as Transaction;
+    const scopeTargets =
+      existingId && previous && installmentScope && installmentScope !== 'single'
+        ? installmentScopeTargets(state.transactions, previous, installmentScope)
+        : [];
+    const previousScoped = scopeTargets.map((t) => ({ ...t }));
+    applyLocal((prev) => {
+      if (existingId) {
+        const scopedIds = new Set(scopeTargets.map((t) => t.id));
+        return {
+          ...prev,
+          transactions: prev.transactions.map((t) => {
+            if (t.id === existingId) return optimistic;
+            if (!scopedIds.has(t.id)) return t;
+            return {
+              ...t,
+              title: input.title,
+              amountCents: input.amountCents,
+              category: input.category,
+              accountId: input.accountId,
+              cardId: input.cardId,
+              notes: input.notes,
+            };
+          }),
+        };
+      }
+      return {
+        ...prev,
+        transactions: [...(optimisticGroup ?? [optimistic]), ...prev.transactions],
+      };
+    });
     try {
       const saved = await lumenApi.saveTransaction(txInput, existingId);
-      applyLocal((prev) => ({
-        ...prev,
-        transactions: prev.transactions.map((t) =>
-          t.id === tempId ? saved : t
-        ),
-      }));
-      showToast('Lançamento salvo');
+      applyLocal((prev) => {
+        if (saved.installments && saved.installments.length > 0) {
+          const savedIds = new Set(saved.installments.map((t) => t.id));
+          const tempIds = new Set(
+            (optimisticGroup ?? [optimistic]).map((t) => t.id)
+          );
+          return {
+            ...prev,
+            transactions: [
+              ...saved.installments,
+              ...prev.transactions.filter(
+                (t) => !tempIds.has(t.id) && !savedIds.has(t.id)
+              ),
+            ],
+          };
+        }
+        return {
+          ...prev,
+          transactions: prev.transactions.map((t) =>
+            t.id === tempId ? saved.transaction : t
+          ),
+        };
+      });
+      showToast(
+        saved.installments && saved.installments.length > 1
+          ? existingId
+            ? `${saved.installments.length} parcelas atualizadas`
+            : `Compra parcelada salva: ${saved.installments.length} parcelas`
+          : 'Lançamento salvo'
+      );
     } catch (err) {
-      // Roll back: restore the previous object on edit, remove only
-      // brand-new optimistic items.
-      applyLocal((prev) => ({
-        ...prev,
-        transactions: previous
-          ? prev.transactions.map((t) => (t.id === tempId ? previous : t))
-          : prev.transactions.filter((t) => t.id !== tempId),
-      }));
+      applyLocal((prev) => {
+        if (previousScoped.length > 0) {
+          const byId = new Map(previousScoped.map((t) => [t.id, t]));
+          return {
+            ...prev,
+            transactions: prev.transactions.map((t) => byId.get(t.id) ?? t),
+          };
+        }
+        const tempIds = new Set(
+          (optimisticGroup ?? [optimistic]).map((t) => t.id)
+        );
+        return {
+          ...prev,
+          transactions: previous
+            ? prev.transactions.map((t) => (t.id === tempId ? previous : t))
+            : prev.transactions.filter((t) => !tempIds.has(t.id)),
+        };
+      });
       void refreshData(true);
       showToast(saveErrorMessage(err, 'Não foi possível salvar. Tente de novo.'), 'error');
     }
@@ -187,6 +260,7 @@ export function useData({
       isRecurring: entry.isRecurring,
       installmentCurrent: entry.installmentTotal ? 1 : undefined,
       installmentTotal: entry.installmentTotal,
+      installmentAmountMode: entry.installmentAmountMode,
     });
   };
 
@@ -252,23 +326,28 @@ export function useData({
    * Desfazer espera a exclusão terminar — se ela falhar, o lançamento
    * continua visível no servidor e nada é restaurado (sem duplicar).
    */
-  const deleteTransactionWithUndo = (txId: string) => {
+  const deleteTransactionWithUndo = (
+    txId: string,
+    scope: InstallmentScope = 'single'
+  ) => {
     if (guardTempItem(txId) || !beginInFlight(`delete-tx:${txId}`)) return;
     const tx = state.transactions.find((t) => t.id === txId);
     if (!tx) {
       endInFlight(`delete-tx:${txId}`);
       return;
     }
+    const targets = installmentScopeTargets(state.transactions, tx, scope);
+    const targetIds = new Set(targets.map((t) => t.id));
     applyLocal((prev) => ({
       ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== txId),
+      transactions: prev.transactions.filter((t) => !targetIds.has(t.id)),
     }));
 
-    let deleted = false;
+    let deletedIds: string[] = [];
     const deletion = (async () => {
       try {
-        await lumenApi.deleteTransaction(txId);
-        deleted = true;
+        deletedIds =
+          (await lumenApi.deleteTransaction(txId, scope)) ?? [txId];
       } catch (err) {
         showToast(saveErrorMessage(err, 'Não foi possível excluir. Tente de novo.'), 'error');
         void refreshData(true);
@@ -279,25 +358,36 @@ export function useData({
 
     const restore = async () => {
       await deletion;
-      if (!deleted) return; // exclusão falhou: original segue visível
-      applyLocal((prev) =>
-        prev.transactions.some((t) => t.id === txId)
-          ? prev
-          : { ...prev, transactions: [tx, ...prev.transactions] }
-      );
+      if (deletedIds.length === 0) return; // exclusão falhou
+      applyLocal((prev) => ({
+        ...prev,
+        transactions: [
+          ...targets.filter(
+            (target) => !prev.transactions.some((t) => t.id === target.id)
+          ),
+          ...prev.transactions,
+        ],
+      }));
       try {
-        const saved = await lumenApi.restoreTransaction(txId);
+        const saved = await lumenApi.restoreTransaction(txId, deletedIds);
+        const restoredRows = saved.installments ?? [saved.transaction];
+        const restoredIds = new Set(restoredRows.map((t) => t.id));
         applyLocal((prev) => ({
           ...prev,
-          transactions: prev.transactions.map((t) =>
-            t.id === txId ? saved : t
-          ),
+          transactions: [
+            ...restoredRows,
+            ...prev.transactions.filter((t) => !restoredIds.has(t.id)),
+          ],
         }));
-        showToast('Transação restaurada');
+        showToast(
+          restoredRows.length > 1
+            ? `${restoredRows.length} parcelas restauradas`
+            : 'Transação restaurada'
+        );
       } catch (err) {
         applyLocal((prev) => ({
           ...prev,
-          transactions: prev.transactions.filter((t) => t.id !== txId),
+          transactions: prev.transactions.filter((t) => !targetIds.has(t.id)),
         }));
         showToast(
           saveErrorMessage(err, 'Não foi possível restaurar a transação. Confira a lista e recrie se precisar.'),
@@ -307,10 +397,16 @@ export function useData({
       }
     };
 
-    showToast('Transação excluída', 'success', {
-      label: 'Desfazer',
-      onClick: () => void restore(),
-    });
+    showToast(
+      targets.length > 1
+        ? `${targets.length} parcelas excluídas`
+        : 'Transação excluída',
+      'success',
+      {
+        label: 'Desfazer',
+        onClick: () => void restore(),
+      }
+    );
   };
 
 

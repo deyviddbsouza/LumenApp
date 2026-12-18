@@ -601,6 +601,7 @@ export function parseNaturalEntry(
 
   // ---------- Parcelas ----------
   let installmentTotal: number | undefined;
+  let installmentSpan: { start: number; end: number } | undefined;
   const installmentMatch = lower.match(
     /(?:parcelado\s+em|em)?\s*(\d{1,3})\s*(?:x\b|vezes\b|parcelas?\b)/
   );
@@ -615,6 +616,7 @@ export function parseNaturalEntry(
       warning ??= `Parcelas acima de 60 não são aceitas (${total}x).`;
     } else if (total >= 2) {
       installmentTotal = total;
+      installmentSpan = span;
     }
   }
 
@@ -991,6 +993,18 @@ export function parseNaturalEntry(
     title = title.charAt(0).toUpperCase() + title.slice(1);
   }
 
+  // Semântica do valor parcelado: "3600 em 12x" (valor antes) é o
+  // total da compra; "3x de 500" / "48x 100" (valor logo depois do
+  // Nx, com ou sem "de") é o valor de cada parcela.
+  let installmentAmountMode: ParsedQuickEntry['installmentAmountMode'];
+  if (installmentTotal && installmentSpan) {
+    const between = plain.slice(installmentSpan.end, amountCandidate.start);
+    installmentAmountMode =
+      amountCandidate.start >= installmentSpan.end && /^\s*(de\s*)?$/.test(between)
+        ? 'installment'
+        : 'total';
+  }
+
   const isFuture = entryDate > todayISO;
   const status =
     isPending || isFuture || matchedCard ? 'pending' : 'paid';
@@ -1008,6 +1022,7 @@ export function parseNaturalEntry(
     dateLabel,
     status,
     installmentTotal,
+    installmentAmountMode,
     isRecurring,
     warning,
   };

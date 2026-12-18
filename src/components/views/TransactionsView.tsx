@@ -29,6 +29,12 @@ import {
   TRANSACTIONS_PAGE_SIZE,
 } from '../../utils/transactionsList';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
+import { ModalPortal } from '../ModalPortal';
+import { useModalA11y } from '../useModalA11y';
+import {
+  installmentGroupSize,
+  type InstallmentScope,
+} from '../../utils/installments';
 
 // Modal pesado (parser de extrato): só baixa ao abrir a importação.
 // O chunk fica no precache do PWA, então abrir offline continua ok;
@@ -50,7 +56,7 @@ interface TransactionsViewProps {
   onAddTransaction: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onTogglePaid: (id: string) => void;
-  onDeleteTransaction: (id: string) => void;
+  onDeleteTransaction: (id: string, scope?: InstallmentScope) => void;
   onImportTransactions: (
     inputs: Array<Omit<Transaction, 'id'>>
   ) => Promise<number>;
@@ -95,6 +101,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     categoryFilter !== 'all'
   );
   const [importOpen, setImportOpen] = useState(false);
+  const [deleteScopeTx, setDeleteScopeTx] = useState<Transaction | null>(
+    null
+  );
+  const deleteScopeRef = useModalA11y<HTMLDivElement>(
+    Boolean(deleteScopeTx),
+    () => setDeleteScopeTx(null)
+  );
   const [visibleCount, setVisibleCount] = useState(TRANSACTIONS_PAGE_SIZE);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const menuTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -396,7 +409,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 role="menuitem"
                 onClick={() => {
                   setOpenMenuId(null);
-                  onDeleteTransaction(tx.id);
+                  if (installmentGroupSize(state.transactions, tx) > 1) {
+                    setDeleteScopeTx(tx);
+                  } else {
+                    onDeleteTransaction(tx.id);
+                  }
                 }}
                 className={`${itemClass} text-danger-text hover:bg-danger-tint-hover focus-visible:bg-danger-tint-hover`}
               >
@@ -859,6 +876,68 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         )}
       </div>
+
+      {deleteScopeTx && (
+        <ModalPortal>
+          <div
+            className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-scrim-60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-scope-title"
+          >
+            <div
+              ref={deleteScopeRef}
+              className="w-full min-w-0 max-w-md animate-sheet-in lumen-modal-card rounded-sheet bg-card p-card-md sm:p-card-xl shadow-sheet"
+            >
+              <h2
+                id="delete-scope-title"
+                className="text-base font-bold text-ink"
+              >
+                Excluir parcela {deleteScopeTx.installmentCurrent ?? 1}/
+                {deleteScopeTx.installmentTotal} de {deleteScopeTx.title}?
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                Esta compra tem{' '}
+                {installmentGroupSize(state.transactions, deleteScopeTx)}{' '}
+                parcelas lançadas. Escolha o alcance — dá para desfazer
+                logo depois.
+              </p>
+              <div className="mt-4 grid gap-2">
+                {(
+                  [
+                    ['single', 'Só esta parcela'],
+                    ['future', 'Esta e as futuras'],
+                    ['all', 'Todas as parcelas'],
+                  ] as Array<[InstallmentScope, string]>
+                ).map(([scope, label]) => (
+                  <Button
+                    key={scope}
+                    variant="secondary"
+                    size="md"
+                    type="button"
+                    className="justify-start text-danger-text"
+                    onClick={() => {
+                      const id = deleteScopeTx.id;
+                      setDeleteScopeTx(null);
+                      onDeleteTransaction(id, scope);
+                    }}
+                  >
+                    {label}
+                  </Button>
+                ))}
+                <Button
+                  variant="ghost"
+                  size="md"
+                  type="button"
+                  onClick={() => setDeleteScopeTx(null)}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
 
       {importOpen && (
         // Importação protegida: erro no modal não trava a tela de

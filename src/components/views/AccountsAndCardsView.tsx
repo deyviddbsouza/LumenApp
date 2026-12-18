@@ -20,6 +20,7 @@ import { ModalPortal } from '../ModalPortal';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
 import {
   getAccountBalanceCents,
+  getCardFutureInstallments,
   getCardOpenInvoiceCents,
   type LumenState,
 } from '../../data/lumenRepository';
@@ -299,11 +300,14 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
             {state.cards.map((card) => {
               const openInvoiceCents = getCardOpenInvoiceCents(card, state.transactions);
+              const future = getCardFutureInstallments(card, state.transactions);
+              // Limite comprometido = fatura aberta + parcelas futuras.
+              const committedCents = openInvoiceCents + future.totalCents;
               const utilization = Math.min(
                 100,
-                Math.round((openInvoiceCents / Math.max(1, card.limitCents)) * 100)
+                Math.round((committedCents / Math.max(1, card.limitCents)) * 100)
               );
-              const availableCents = Math.max(0, card.limitCents - openInvoiceCents);
+              const availableCents = Math.max(0, card.limitCents - committedCents);
               const isNearLimit = utilization >= 90;
               const isHighUse = !isNearLimit && utilization >= 75;
 
@@ -395,6 +399,17 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
                       · <span className="font-numbers">{utilization}%</span> do
                       limite usado
                     </p>
+                    {future.totalCents > 0 && (
+                      <p className="mt-1 text-xs text-ink-muted">
+                        Próximas faturas{' '}
+                        <span className="font-numbers font-semibold text-ink">
+                          {mask(formatBRL(future.totalCents))}
+                        </span>{' '}
+                        em{' '}
+                        <span className="font-numbers">{future.count}</span>{' '}
+                        {future.count === 1 ? 'parcela' : 'parcelas'} futuras
+                      </p>
+                    )}
                   </div>
 
                   {payingCardId === card.id ? (

@@ -90,6 +90,34 @@ export function getCardOpenInvoiceCents(
 }
 
 /**
+ * Parcelas futuras do cartão: pendentes com data depois da referência
+ * (próximas faturas). Não entram na fatura aberta nem no pagamento,
+ * mas comprometem o limite — por isso aparecem separadas na tela de
+ * cartões. Líquido de créditos futuros, nunca negativo.
+ */
+export function getCardFutureInstallments(
+  card: CreditCard,
+  transactions: Transaction[],
+  referenceDate: string = getTodayISO()
+): { totalCents: number; count: number } {
+  let totalCents = 0;
+  let count = 0;
+  for (const tx of transactions) {
+    if (
+      tx.cardId !== card.id ||
+      tx.status !== 'pending' ||
+      tx.date <= referenceDate ||
+      (tx.type !== 'expense' && tx.type !== 'income')
+    ) {
+      continue;
+    }
+    totalCents += tx.type === 'expense' ? tx.amountCents : -tx.amountCents;
+    if (tx.type === 'expense') count += 1;
+  }
+  return { totalCents: Math.max(0, totalCents), count };
+}
+
+/**
  * Computes spent amount for a category budget within a specific YYYY-MM month.
  */
 export function getBudgetSpentCents(

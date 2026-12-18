@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { CornerDownLeft, Sparkles } from 'lucide-react';
 import type { Account, CreditCard, ParsedQuickEntry } from '../types/lumen';
 import { formatBRL, parseNaturalEntry } from '../utils/formatters';
+import { installmentAmountsCents } from '../utils/installments';
 
 interface QuickEntryBarProps {
   accounts: Account[];
@@ -143,7 +144,17 @@ export const QuickEntryBar: React.FC<QuickEntryBarProps> = ({
               {parsed.installmentTotal && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-numbers">{parsed.installmentTotal}x</span>
+                  <span className="font-numbers">
+                    {parsed.installmentTotal}x de{' '}
+                    {formatBRL(
+                      installmentAmountsCents({
+                        amountCents: parsed.amountCents,
+                        current: 1,
+                        total: parsed.installmentTotal,
+                        mode: parsed.installmentAmountMode ?? 'installment',
+                      })[0] ?? parsed.amountCents
+                    )}
+                  </span>
                 </>
               )}
               {parsed.isRecurring && (

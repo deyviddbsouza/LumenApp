@@ -1,5 +1,5 @@
 import type { Transaction } from '../../src/types/lumen.ts';
-import { DbHttpError, throwIfRestError } from './shared.ts';
+import { DbHttpError, throwIfRestError, isMissingColumnError } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 import { effectiveExternalId, withEffectiveExternalId, duplicateExternalIdError, isUniqueViolation, transactionPayload } from './transactionsShared.ts';
 
@@ -19,9 +19,9 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
               `UPDATE public.lumen_transactions
                SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
                    target_account_id = $6, card_id = $7, date = $8, status = $9,
-                   is_recurring = $10, installment_current = $11, installment_total = $12, notes = $13,
-                   external_id = COALESCE($14, external_id), updated_at = NOW()
-               WHERE id = $15 AND user_id = $16 AND deleted_at IS NULL`,
+                   is_recurring = $10, installment_current = $11, installment_total = $12, installment_group_id = COALESCE($13, installment_group_id), notes = $14,
+                   external_id = COALESCE($15, external_id), updated_at = NOW()
+               WHERE id = $16 AND user_id = $17 AND deleted_at IS NULL`,
               [
                 tx.title,
                 tx.amountCents,
@@ -35,6 +35,7 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                 Boolean(tx.isRecurring),
                 tx.installmentCurrent ?? null,
                 tx.installmentTotal ?? null,
+                tx.installmentGroupId ?? null,
                 tx.notes ?? null,
                 tx.externalId ?? null,
                 tx.id,
@@ -47,8 +48,8 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
           } else {
             await this.pool.query(
               `INSERT INTO public.lumen_transactions
-               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW())`,
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW())`,
               [
                 tx.id,
                 userId,
@@ -64,6 +65,7 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                 Boolean(tx.isRecurring),
                 tx.installmentCurrent ?? null,
                 tx.installmentTotal ?? null,
+                tx.installmentGroupId ?? null,
                 tx.notes ?? null,
                 tx.externalId ?? null,
               ]
@@ -77,26 +79,39 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
       }
 
       if (this.isSupabaseRestActive() && this.supabaseAdmin) {
+        const admin = this.supabaseAdmin;
         const payload = transactionPayload(userId, tx);
-        if (isEdit) {
-          // Editar sem externalId preserva o FITID já gravado.
-          if (!tx.externalId) delete (payload as Record<string, unknown>).external_id;
-          const { data, error } = await this.supabaseAdmin
-            .from('lumen_transactions')
-            .update(payload)
-            .eq('id', tx.id)
-            .eq('user_id', userId)
-            .is('deleted_at', null)
-            .select('id');
-          throwIfRestError(error, 'Erro ao atualizar transação');
-          if (!data || data.length === 0) {
-            throw new DbHttpError(404, 'Transação não encontrada.');
-          }
-        } else {
-          const { error } = await this.supabaseAdmin
-            .from('lumen_transactions')
-            .insert(payload);
-          throwIfRestError(error, 'Erro ao criar transação');
+        // Editar sem externalId preserva o FITID já gravado.
+        if (isEdit && !tx.externalId) {
+          delete (payload as Record<string, unknown>).external_id;
+        }
+        // Editar sem grupo preserva o vínculo já gravado.
+        if (isEdit && !tx.installmentGroupId) {
+          delete (payload as Record<string, unknown>).installment_group_id;
+        }
+        const attempt = (body: typeof payload) =>
+          isEdit
+            ? admin
+                .from('lumen_transactions')
+                .update(body)
+                .eq('id', tx.id)
+                .eq('user_id', userId)
+                .is('deleted_at', null)
+                .select('id')
+            : admin.from('lumen_transactions').insert(body).select('id');
+        let { data, error } = await attempt(payload);
+        if (error && isMissingColumnError(error)) {
+          // Migração 011 pendente: grava sem o grupo (não persiste).
+          const legacy = { ...payload } as Record<string, unknown>;
+          delete legacy.installment_group_id;
+          ({ data, error } = await attempt(legacy as typeof payload));
+        }
+        throwIfRestError(
+          error,
+          isEdit ? 'Erro ao atualizar transação' : 'Erro ao criar transação'
+        );
+        if (isEdit && (!data || data.length === 0)) {
+          throw new DbHttpError(404, 'Transação não encontrada.');
         }
         return tx;
       }
@@ -107,8 +122,13 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
         throw new DbHttpError(404, 'Transação não encontrada.');
       }
       const saved: Transaction =
-        isEdit && existing && !tx.externalId
-          ? { ...tx, externalId: effectiveExternalId(existing) }
+        isEdit && existing
+          ? {
+              ...tx,
+              externalId: tx.externalId ?? effectiveExternalId(existing),
+              installmentGroupId:
+                tx.installmentGroupId ?? existing.installmentGroupId,
+            }
           : tx;
       if (saved.externalId) {
         const duplicate = data.transactions.some(

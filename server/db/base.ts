@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CustomCategory } from '../../src/types/lumen.ts';
+import type { CustomCategory, Transaction } from '../../src/types/lumen.ts';
 import type {
   DatabaseProvider,
   LocalDatabaseFile,
@@ -76,6 +76,18 @@ export interface DbBase {
   getUserData(userId: string): Promise<UserFinancialData>;
   purgeExpiredDeletedTransactions(userId: string): Promise<number>;
   listCategories(userId: string): Promise<CustomCategory[]>;
+  // transactionsCrud/Bulk/Delete (chamadas do grupo de parcelas)
+  upsertTransaction(
+    userId: string,
+    tx: Transaction,
+    isEdit: boolean
+  ): Promise<Transaction>;
+  insertTransactionsBulk(
+    userId: string,
+    txs: Transaction[]
+  ): Promise<{ created: Transaction[]; skipped: number }>;
+  deleteTransaction(userId: string, txId: string): Promise<void>;
+  restoreTransaction(userId: string, txId: string): Promise<Transaction>;
 }
 
 export type DbConstructor<T = DbBase> = new (...args: any[]) => T;

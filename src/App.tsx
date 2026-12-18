@@ -33,6 +33,7 @@ import { TopBar } from './components/TopBar';
 import { OverviewView } from './components/views/OverviewView';
 import { ViewSkeleton } from './components/ViewSkeleton';
 import { buildReminders, type Reminder } from './utils/reminders';
+import { installmentGroupSize } from './utils/installments';
 import { useAuth } from './hooks/useAuth';
 import { useData } from './hooks/useData';
 import { useModals } from './hooks/useModals';
@@ -735,6 +736,11 @@ export default function App() {
         cards={state.cards}
         customCategories={state.categories}
         editingTransaction={editingTx}
+        installmentGroupSize={
+          editingTx
+            ? installmentGroupSize(state.transactions, editingTx)
+            : 1
+        }
         defaultMode={txModalMode}
         onClose={() => {
           setTxModalOpen(false);

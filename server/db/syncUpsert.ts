@@ -123,8 +123,8 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
             for (const tx of d.transactions) {
               await client.query(
                 `INSERT INTO public.lumen_transactions
-                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id, deleted_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW())
+                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, deleted_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    title = EXCLUDED.title,
                    amount_cents = EXCLUDED.amount_cents,
@@ -138,6 +138,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                    is_recurring = EXCLUDED.is_recurring,
                    installment_current = EXCLUDED.installment_current,
                    installment_total = EXCLUDED.installment_total,
+                   installment_group_id = EXCLUDED.installment_group_id,
                    notes = EXCLUDED.notes,
                    external_id = EXCLUDED.external_id,
                    deleted_at = EXCLUDED.deleted_at,
@@ -157,6 +158,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                   Boolean(tx.isRecurring),
                   tx.installmentCurrent ?? null,
                   tx.installmentTotal ?? null,
+                  tx.installmentGroupId ?? null,
                   tx.notes ?? null,
                   tx.externalId ??
                     tx.notes?.match(/FITID:([^\s·]+)/)?.[1]?.slice(0, 255) ??

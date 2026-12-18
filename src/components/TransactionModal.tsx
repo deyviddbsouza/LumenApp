@@ -28,6 +28,8 @@ import {
 import { categoryNamesForKind } from '../utils/categories';
 import { categoryColorStyle, categoryIcon } from './categoryIcons';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
+import type { InstallmentScope } from '../utils/installments';
+import type { SaveTransactionInput } from '../data/apiClient';
 
 interface TransactionModalProps {
   open: boolean;
@@ -35,9 +37,11 @@ interface TransactionModalProps {
   cards: CreditCard[];
   customCategories?: CustomCategory[];
   editingTransaction?: Transaction | null;
+  /** Parcelas do grupo da linha editada (>1 mostra o escopo). */
+  installmentGroupSize?: number;
   defaultMode?: 'expense' | 'income' | 'card' | 'transfer';
   onClose: () => void;
-  onSave: (tx: Omit<Transaction, 'id'>, existingId?: string) => void;
+  onSave: (tx: SaveTransactionInput, existingId?: string) => void;
 }
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
@@ -46,6 +50,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   cards,
   customCategories,
   editingTransaction,
+  installmentGroupSize = 1,
   defaultMode = 'expense',
   onClose,
   onSave,
@@ -62,6 +67,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [isRecurring, setIsRecurring] = useState(false);
   const [installmentCurrent, setInstallmentCurrent] = useState('1');
   const [installmentTotal, setInstallmentTotal] = useState('');
+  const [installmentScope, setInstallmentScope] =
+    useState<InstallmentScope>('single');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [categorySheetOpen, setCategorySheetOpen] = useState(false);
@@ -88,6 +95,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         installmentCurrent,
         installmentTotal,
         notes,
+        installmentScope,
       ]);
   const guard = useDiscardGuard({ active: open, dirty, onClose });
   const dialogRef = useModalA11y<HTMLDivElement>(open, guard.requestClose);
@@ -143,6 +151,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           ? String(editingTransaction.installmentTotal)
           : '',
         notes: editingTransaction.notes ?? '',
+        installmentScope: 'single' as InstallmentScope,
       };
       setMode(initial.mode);
       setTitle(initial.title);
@@ -157,6 +166,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setInstallmentCurrent(initial.installmentCurrent);
       setInstallmentTotal(initial.installmentTotal);
       setNotes(initial.notes);
+    setInstallmentScope(initial.installmentScope);
+      setInstallmentScope(initial.installmentScope);
       initialSnapshotRef.current = JSON.stringify(Object.values(initial));
       setError('');
       return;
@@ -181,6 +192,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       installmentCurrent: '1',
       installmentTotal: '',
       notes: '',
+      installmentScope: 'single' as InstallmentScope,
     };
     setMode(initial.mode);
     setTitle(initial.title);
@@ -286,6 +298,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         isRecurring,
         installmentCurrent: parsedCurrent,
         installmentTotal: parsedTotal,
+        // No modal o valor é o de CADA parcela.
+        installmentAmountMode: parsedTotal ? 'installment' : undefined,
+        installmentScope:
+          editingTransaction?.installmentGroupId && installmentGroupSize > 1
+            ? installmentScope
+            : undefined,
         notes: notes.trim() || undefined,
       },
       editingTransaction?.id
@@ -633,6 +651,45 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </div>
               </div>
             )}
+
+            {mode === 'card' && installmentTotal && !editingTransaction && (
+              <p className="sm:col-span-2 text-xs leading-relaxed text-ink-muted">
+                O valor acima é o de cada parcela. Ao salvar, criamos as
+                parcelas {installmentCurrent || '1'} a {installmentTotal} com
+                datas mensais — as futuras ficam pendentes e entram nas
+                próximas faturas.
+              </p>
+            )}
+
+            {editingTransaction?.installmentGroupId &&
+              installmentGroupSize > 1 && (
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="tx-inst-scope"
+                    className="block text-[13px] font-semibold text-ink-secondary mb-2"
+                  >
+                    Aplicar alteração em
+                  </label>
+                  <select
+                    id="tx-inst-scope"
+                    value={installmentScope}
+                    onChange={(e) =>
+                      setInstallmentScope(e.target.value as InstallmentScope)
+                    }
+                    className="w-full rounded-card border border-border bg-surface-subtle px-4 py-3 text-sm text-ink focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+                  >
+                    <option value="single">Só esta parcela</option>
+                    <option value="future">Esta e as futuras</option>
+                    <option value="all">
+                      Todas as {installmentGroupSize} parcelas
+                    </option>
+                  </select>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                    Título, valor, categoria e cartão valem para o escopo;
+                    data e situação mudam só nesta parcela.
+                  </p>
+                </div>
+              )}
 
             <div className="sm:col-span-2 flex items-center justify-between pt-1">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-ink-strong cursor-pointer">

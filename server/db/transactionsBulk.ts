@@ -1,5 +1,5 @@
 import type { Transaction } from '../../src/types/lumen.ts';
-import { throwIfRestError } from './shared.ts';
+import { throwIfRestError, isMissingColumnError } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 import { effectiveExternalId, withEffectiveExternalId, transactionPayload } from './transactionsShared.ts';
 
@@ -41,8 +41,8 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
           for (const tx of txs) {
             const res = await client.query(
               `INSERT INTO public.lumen_transactions
-               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW())
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW())
                ON CONFLICT DO NOTHING
                RETURNING id`,
               [
@@ -60,6 +60,7 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
                 Boolean(tx.isRecurring),
                 tx.installmentCurrent ?? null,
                 tx.installmentTotal ?? null,
+                tx.installmentGroupId ?? null,
                 tx.notes ?? null,
                 tx.externalId ?? null,
               ]
@@ -106,10 +107,26 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
           });
         }
         if (toInsert.length === 0) return { created: [], skipped };
-        const bulk = await admin
+        let bulk = await admin
           .from('lumen_transactions')
           .insert(toInsert.map((tx) => transactionPayload(userId, tx)))
           .select('id');
+        if (bulk.error && isMissingColumnError(bulk.error)) {
+          // Migração 011 pendente: insere sem o grupo (não persiste).
+          bulk = await admin
+            .from('lumen_transactions')
+            .insert(
+              toInsert.map((tx) => {
+                const payload = transactionPayload(userId, tx) as Record<
+                  string,
+                  unknown
+                >;
+                delete payload.installment_group_id;
+                return payload;
+              })
+            )
+            .select('id');
+        }
         if (!bulk.error) {
           const insertedIds = new Set((bulk.data ?? []).map((r) => String(r.id)));
           return {

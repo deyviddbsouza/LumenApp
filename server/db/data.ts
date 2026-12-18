@@ -1,6 +1,6 @@
 import type { Account, CreditCard, Subscription } from '../../src/types/lumen.ts';
 import { visibleTransactions } from '../../src/utils/softDelete.ts';
-import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, mapRowToTransaction, mapRowToCategory } from './shared.ts';
+import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Leitura consolidada dos dados financeiros e limpeza total. */
@@ -171,11 +171,15 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
               true
             );
           } catch (err) {
-            if (
-              err instanceof DbHttpError &&
-              (err.code === '42703' || err.code === 'PGRST204')
-            ) {
-              return fetchAll('lumen_transactions', TRANSACTION_COLUMNS, 'date', false);
+            if (isMissingColumnError(err)) {
+              // Migração 003 (deleted_at) e/ou 011 (installment_group_id)
+              // pendentes: lista sem filtro e sem a coluna nova.
+              return fetchAll(
+                'lumen_transactions',
+                TRANSACTION_COLUMNS_LEGACY,
+                'date',
+                false
+              );
             }
             throw err;
           }

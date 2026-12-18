@@ -16,10 +16,17 @@ export async function loadUserRefs(userId: string) {
   };
 }
 
+export type ParsedTransactionInput = Omit<Transaction, 'id'> & {
+  /** Semântica do valor parcelado (só na criação; não é gravada). */
+  installmentAmountMode?: 'total' | 'installment';
+  /** Escopo de edição de parcela em grupo (só no PUT; não é gravado). */
+  installmentScope?: 'single' | 'future' | 'all';
+};
+
 export function parseTransactionInput(
   b: Record<string, unknown>,
   refs: { accountIds: Set<string>; cardIds: Set<string> }
-): Omit<Transaction, 'id'> | string {
+): ParsedTransactionInput | string {
   if (!isNonEmptyString(b.title)) return 'Informe o título do lançamento.';
   if (!isPositiveCents(b.amountCents)) {
     return 'Valor inválido: informe um valor maior que zero.';
@@ -75,6 +82,21 @@ export function parseTransactionInput(
   ) {
     return 'Parcela atual maior que o total de parcelas.';
   }
+  if (
+    b.installmentAmountMode !== undefined &&
+    b.installmentAmountMode !== 'total' &&
+    b.installmentAmountMode !== 'installment'
+  ) {
+    return 'Modo de valor da parcela inválido.';
+  }
+  if (
+    b.installmentScope !== undefined &&
+    b.installmentScope !== 'single' &&
+    b.installmentScope !== 'future' &&
+    b.installmentScope !== 'all'
+  ) {
+    return 'Escopo de parcelas inválido.';
+  }
 
   const notes = isNonEmptyString(b.notes)
     ? b.notes.trim().slice(0, 500)
@@ -109,6 +131,17 @@ export function parseTransactionInput(
       typeof installmentCurrent === 'number' ? installmentCurrent : undefined,
     installmentTotal:
       typeof installmentTotal === 'number' ? installmentTotal : undefined,
+    installmentAmountMode:
+      b.installmentAmountMode === 'total' ||
+      b.installmentAmountMode === 'installment'
+        ? b.installmentAmountMode
+        : undefined,
+    installmentScope:
+      b.installmentScope === 'single' ||
+      b.installmentScope === 'future' ||
+      b.installmentScope === 'all'
+        ? b.installmentScope
+        : undefined,
     notes,
     externalId,
   };

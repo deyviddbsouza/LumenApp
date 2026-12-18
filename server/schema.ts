@@ -122,6 +122,9 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS installment_current INTEGER;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS installment_total INTEGER;`,
+  // Grupo de parcelas (migração 011): liga as linhas de uma compra
+  // parcelada. NULL = avulso ou registro antigo sem grupo.
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS installment_group_id TEXT;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS notes TEXT;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
   // Soft delete: excluir marca deleted_at; o Desfazer limpa e restaura o

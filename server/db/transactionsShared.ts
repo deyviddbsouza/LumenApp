@@ -47,6 +47,7 @@ export function transactionPayload(userId: string, tx: Transaction) {
     is_recurring: Boolean(tx.isRecurring),
     installment_current: tx.installmentCurrent ?? null,
     installment_total: tx.installmentTotal ?? null,
+    installment_group_id: tx.installmentGroupId ?? null,
     notes: tx.notes ?? null,
     external_id: effectiveExternalId(tx) ?? null,
     updated_at: new Date().toISOString(),

@@ -53,6 +53,13 @@ export interface Transaction {
   isRecurring?: boolean;
   installmentCurrent?: number;
   installmentTotal?: number;
+  /**
+   * Liga as linhas de uma mesma compra parcelada (uma linha por
+   * parcela, criadas ao salvar). Ausente em lançamento avulso e em
+   * registros antigos com installmentTotal sem grupo — esses não são
+   * migrados em silêncio e seguem valendo como linha única.
+   */
+  installmentGroupId?: string;
   notes?: string;
   /**
    * Identificador externo estável (FITID do extrato), quando importado.
@@ -130,6 +137,12 @@ export interface ParsedQuickEntry {
   dateLabel: string;
   status: TransactionStatus;
   installmentTotal?: number;
+  /**
+   * Semântica do valor quando parcelado: 'total' ("3600 em 12x" — o
+   * valor é o total da compra) ou 'installment' ("3x de 500" — o
+   * valor é o de cada parcela). Sem parcelamento, ausente.
+   */
+  installmentAmountMode?: 'total' | 'installment';
   isRecurring: boolean;
   /**
    * Algo no texto não pôde ser interpretado com segurança (data inválida,

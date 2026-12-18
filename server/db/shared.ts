@@ -271,7 +271,22 @@ export function createEmptyUserData(): UserFinancialData {
 
 /** Colunas de transação devolvidas ao cliente (sem deleted_at). */
 export const TRANSACTION_COLUMNS =
+  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id';
+
+/**
+ * Colunas sem installment_group_id: fallback de leitura/escrita se a
+ * migração 011 ainda não foi aplicada (deploy fora de ordem não
+ * derruba o app; o grupo só não persiste até a migração rodar).
+ */
+export const TRANSACTION_COLUMNS_LEGACY =
   'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, notes, external_id';
+
+/** Erro de coluna inexistente (Postgres 42703 / PostgREST PGRST204). */
+export function isMissingColumnError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const code = (err as { code?: unknown }).code;
+  return code === '42703' || code === 'PGRST204';
+}
 
 export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
   return {
@@ -294,6 +309,9 @@ export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
       r.installment_total !== null && r.installment_total !== undefined
         ? Number(r.installment_total)
         : undefined,
+    installmentGroupId: r.installment_group_id
+      ? String(r.installment_group_id)
+      : undefined,
     notes: r.notes ? String(r.notes) : undefined,
     externalId: r.external_id ? String(r.external_id) : undefined,
   };
