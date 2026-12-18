@@ -234,8 +234,10 @@
 
   body {
     overflow-x: clip;
-    /* Sem zoom de toque duplo acidental; a pinça manual continua livre */
-    touch-action: manipulation;
+    /* Sem zoom de toque duplo nem pinça: pan-x/pan-y mantém a rolagem
+       e exclui pinch-zoom (que recortava o layout fixo no iPhone;
+       trade-off documentado em utils/pinchZoomGuard). */
+    touch-action: pan-x pan-y;
     overflow-wrap: break-word;
   }
 

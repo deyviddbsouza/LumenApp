@@ -2,7 +2,9 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- maximum-scale=1: pinça quebrava o layout fixo (barra inferior/safe
+         areas) no iPhone/PWA; ver utils/pinchZoomGuard p/ o trade-off. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
     <title>Lumen — Clareza em cada centavo</title>
     <meta name="description" content="Plataforma de controle financeiro pessoal para gestão de contas, cartões, planejamento mensal, evolução de receitas e despesas e metas." />
     <meta name="theme-color" content="#F7F7F4" />

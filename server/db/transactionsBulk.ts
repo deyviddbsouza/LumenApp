@@ -41,8 +41,8 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
           for (const tx of txs) {
             const res = await client.query(
               `INSERT INTO public.lumen_transactions
-               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, recurrence_source_id, recurrence_occurrence_date, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW())
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, recurrence_source_id, recurrence_occurrence_date, split_group_id, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW())
                ON CONFLICT DO NOTHING
                RETURNING id`,
               [
@@ -65,6 +65,7 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
                 tx.externalId ?? null,
                 tx.recurrenceSourceId ?? null,
                 tx.recurrenceOccurrenceDate ?? null,
+                tx.splitGroupId ?? null,
               ]
             );
             if ((res.rowCount ?? 0) > 0) created.push(tx);
@@ -126,6 +127,7 @@ export function withTransactionsBulk<TBase extends DbConstructor>(Base: TBase) {
                 delete payload.installment_group_id;
                 delete payload.recurrence_source_id;
                 delete payload.recurrence_occurrence_date;
+                delete payload.split_group_id;
                 return payload;
               })
             )

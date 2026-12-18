@@ -13,6 +13,7 @@ import {
   expandInstallments,
   isInstallmentScope,
 } from '../../src/utils/installments.ts';
+import { expandSplit } from '../../src/utils/transactionSplits.ts';
 
 export function registerTransactionRoutes(app: express.Express): void {
 /* ---------------- TRANSACTIONS CRUD ---------------- */
@@ -26,8 +27,28 @@ app.post(
       res.status(400).json({ error: parsed });
       return;
     }
-    const { installmentAmountMode, installmentScope: _scope, ...input } =
-      parsed;
+    const {
+      installmentAmountMode,
+      installmentScope: _scope,
+      splits,
+      ...input
+    } = parsed;
+    // Lançamento dividido: uma linha por parte, ligadas por grupo;
+    // a soma das partes já foi validada contra o total.
+    const splitLines = expandSplit(
+      input,
+      splits,
+      `split_${crypto.randomUUID()}`,
+      () => `tx_${crypto.randomUUID()}`
+    );
+    if (splitLines) {
+      const created = await lumenDb.createInstallmentGroup(
+        req.userId!,
+        splitLines
+      );
+      res.status(201).json({ transaction: created[0], installments: created });
+      return;
+    }
     // Compra parcelada: cria as linhas da parcela atual em diante,
     // ligadas por grupo — as futuras entram em fatura/planejamento.
     // Importação (bulk) NÃO expande: cada linha do extrato já é a
@@ -80,8 +101,15 @@ app.post(
       const {
         installmentAmountMode: _mode,
         installmentScope: _itemScope,
+        splits: itemSplits,
         ...input
       } = parsed;
+      if (itemSplits) {
+        res.status(400).json({
+          error: 'Importação não cria lançamento dividido.',
+        });
+        return;
+      }
       txs.push({ id: `tx_${crypto.randomUUID()}`, ...input });
     }
     const { created, skipped } = await lumenDb.insertTransactionsBulk(
@@ -102,8 +130,43 @@ app.put(
       res.status(400).json({ error: parsed });
       return;
     }
-    const { installmentAmountMode: _mode, installmentScope, ...input } =
-      parsed;
+    const {
+      installmentAmountMode: _mode,
+      installmentScope,
+      splits,
+      ...input
+    } = parsed;
+    // Editar divisão (ou recolher para único): substitui o grupo
+    // inteiro. Sem `splits`, linha de grupo dividido não se edita
+    // sozinha — a soma das partes ficaria errada em silêncio.
+    const existingData = await lumenDb.getUserData(req.userId!);
+    const existing = existingData.transactions.find(
+      (t) => t.id === req.params.id
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Transação não encontrada.' });
+      return;
+    }
+    if (splits || existing.splitGroupId) {
+      const groupId =
+        existing.splitGroupId ?? `split_${crypto.randomUUID()}`;
+      const lines = splits
+        ? (expandSplit(input, splits, groupId, () => 'pending-id') ?? []).map(
+            ({ id: _id, ...line }) => line
+          )
+        : [{ ...input, splitGroupId: undefined }];
+      if (lines.length === 0) {
+        res.status(400).json({ error: 'Divisão inválida.' });
+        return;
+      }
+      const saved = await lumenDb.replaceSplitGroup(
+        req.userId!,
+        req.params.id,
+        lines
+      );
+      res.json({ transaction: saved[0], installments: saved });
+      return;
+    }
     const tx: Transaction = { id: req.params.id, ...input };
     if (installmentScope && installmentScope !== 'single') {
       const saved = await lumenDb.updateTransactionScoped(
@@ -122,11 +185,59 @@ app.put(
   })
 );
 
+app.post(
+  '/api/transactions/bulk-action',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const ids = Array.isArray(req.body?.ids)
+      ? req.body.ids.filter(
+          (id: unknown): id is string =>
+            typeof id === 'string' && id.length > 0 && id.length <= 128
+        )
+      : [];
+    const action = req.body?.action;
+    if (
+      ids.length === 0 ||
+      ids.length > 500 ||
+      (action !== 'delete' &&
+        action !== 'recategorize' &&
+        action !== 'paid' &&
+        action !== 'pending')
+    ) {
+      res.status(400).json({ error: 'Ação em lote inválida.' });
+      return;
+    }
+    const category =
+      typeof req.body?.category === 'string' ? req.body.category : undefined;
+    const result = await lumenDb.bulkTransactionAction(
+      req.userId!,
+      ids,
+      action,
+      category
+    );
+    res.json({ ok: true, ...result });
+  })
+);
+
 app.patch(
   '/api/transactions/:id/toggle',
   requireAuth,
   asyncHandler(async (req: AuthenticatedRequest<{ id: string }>, res: Response) => {
-    await lumenDb.toggleTransactionStatus(req.userId!, req.params.id);
+    // Parte de divisão alterna o grupo inteiro (situação única).
+    const data = await lumenDb.getUserData(req.userId!);
+    const target = data.transactions.find((t) => t.id === req.params.id);
+    if (target?.splitGroupId) {
+      const members = data.transactions.filter(
+        (t) => t.splitGroupId === target.splitGroupId
+      );
+      await lumenDb.bulkTransactionAction(
+        req.userId!,
+        members.map((t) => t.id),
+        target.status === 'paid' ? 'pending' : 'paid'
+      );
+    } else {
+      await lumenDb.toggleTransactionStatus(req.userId!, req.params.id);
+    }
     res.json({ ok: true });
   })
 );

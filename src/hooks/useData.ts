@@ -14,6 +14,7 @@ import {
   installmentScopeTargets,
   type InstallmentScope,
 } from '../utils/installments';
+import { expandSplit, splitGroupMembers } from '../utils/transactionSplits';
 import type { ConfirmRequest } from '../components/ConfirmDialog';
 import type {
   Account,
@@ -120,15 +121,17 @@ export function useData({
           // carregamento: avisa uma vez (o servidor só conta as
           // novas), principalmente quando são várias atrasadas.
           const generated = data.generatedOccurrences;
-          if (generated && generated.count > 0) {
+          if (generated && (generated.count > 0 || generated.skippedBacklog)) {
+            const skipped = generated.skippedBacklog ?? 0;
             showToast(
-              generated.count === 1
+              (generated.count === 1
                 ? '1 lançamento de assinatura/recorrente foi gerado como pendente.'
-                : `${generated.count} lançamentos de assinaturas/recorrentes foram gerados como pendentes.${
-                    generated.capped
-                      ? ' Ainda há ocorrências atrasadas; elas continuam na próxima abertura.'
-                      : ''
-                  }`
+                : generated.count > 1
+                  ? `${generated.count} lançamentos de assinaturas/recorrentes foram gerados como pendentes.`
+                  : '') +
+                (skipped > 0
+                  ? `${generated.count > 0 ? ' ' : ''}${skipped} ocorrência(s) antiga(s) não foram geradas retroativamente — lance à mão se valerem.`
+                  : '')
             );
           }
           return;
@@ -169,7 +172,7 @@ export function useData({
     txInput: SaveTransactionInput,
     existingId?: string
   ) => {
-    const { installmentAmountMode, installmentScope, ...input } = txInput;
+    const { installmentAmountMode, installmentScope, splits, ...input } = txInput;
     const tempId = existingId ?? makeTempId();
     const previous = existingId
       ? state.transactions.find((t) => t.id === existingId)
@@ -184,6 +187,23 @@ export function useData({
           makeId: () => makeTempId(),
         })
       : null;
+    // Divisão otimista: partes ligadas já na tela; ao editar, o grupo
+    // antigo sai e entram as partes novas (rollback restaura tudo).
+    const previousSplitMembers =
+      existingId && previous?.splitGroupId
+        ? splitGroupMembers(state.transactions, previous)
+        : [];
+    const optimisticSplit = splits
+      ? expandSplit(
+          input,
+          splits,
+          previous?.splitGroupId ?? `temp-split-${tempId}`,
+          () => makeTempId()
+        )
+      : null;
+    if (optimisticSplit && existingId) {
+      optimisticSplit[0] = { ...optimisticSplit[0]!, id: existingId };
+    }
     const optimistic = { ...input, id: tempId } as Transaction;
     const scopeTargets =
       existingId && previous && installmentScope && installmentScope !== 'single'
@@ -191,6 +211,18 @@ export function useData({
         : [];
     const previousScoped = scopeTargets.map((t) => ({ ...t }));
     applyLocal((prev) => {
+      if (existingId && (optimisticSplit || previousSplitMembers.length > 0)) {
+        const memberIds = new Set(previousSplitMembers.map((t) => t.id));
+        return {
+          ...prev,
+          transactions: [
+            ...(optimisticSplit ?? [optimistic]),
+            ...prev.transactions.filter(
+              (t) => t.id !== existingId && !memberIds.has(t.id)
+            ),
+          ],
+        };
+      }
       if (existingId) {
         const scopedIds = new Set(scopeTargets.map((t) => t.id));
         return {
@@ -212,7 +244,7 @@ export function useData({
       }
       return {
         ...prev,
-        transactions: [...(optimisticGroup ?? [optimistic]), ...prev.transactions],
+        transactions: [...(optimisticSplit ?? optimisticGroup ?? [optimistic]), ...prev.transactions],
       };
     });
     try {
@@ -221,14 +253,20 @@ export function useData({
         if (saved.installments && saved.installments.length > 0) {
           const savedIds = new Set(saved.installments.map((t) => t.id));
           const tempIds = new Set(
-            (optimisticGroup ?? [optimistic]).map((t) => t.id)
+            (optimisticSplit ?? optimisticGroup ?? [optimistic]).map(
+              (t) => t.id
+            )
           );
+          const memberIds = new Set(previousSplitMembers.map((t) => t.id));
           return {
             ...prev,
             transactions: [
               ...saved.installments,
               ...prev.transactions.filter(
-                (t) => !tempIds.has(t.id) && !savedIds.has(t.id)
+                (t) =>
+                  !tempIds.has(t.id) &&
+                  !savedIds.has(t.id) &&
+                  !memberIds.has(t.id)
               ),
             ],
           };
@@ -241,14 +279,28 @@ export function useData({
         };
       });
       showToast(
-        saved.installments && saved.installments.length > 1
-          ? existingId
-            ? `${saved.installments.length} parcelas atualizadas`
-            : `Compra parcelada salva: ${saved.installments.length} parcelas`
-          : 'Lançamento salvo'
+        splits && saved.installments
+          ? `Lançamento dividido em ${saved.installments.length} categorias`
+          : saved.installments && saved.installments.length > 1
+            ? existingId
+              ? `${saved.installments.length} parcelas atualizadas`
+              : `Compra parcelada salva: ${saved.installments.length} parcelas`
+            : 'Lançamento salvo'
       );
     } catch (err) {
       applyLocal((prev) => {
+        if (previousSplitMembers.length > 0) {
+          const optimisticIds = new Set(
+            (optimisticSplit ?? [optimistic]).map((t) => t.id)
+          );
+          return {
+            ...prev,
+            transactions: [
+              ...previousSplitMembers,
+              ...prev.transactions.filter((t) => !optimisticIds.has(t.id)),
+            ],
+          };
+        }
         if (previousScoped.length > 0) {
           const byId = new Map(previousScoped.map((t) => [t.id, t]));
           return {
@@ -257,7 +309,9 @@ export function useData({
           };
         }
         const tempIds = new Set(
-          (optimisticGroup ?? [optimistic]).map((t) => t.id)
+          (optimisticSplit ?? optimisticGroup ?? [optimistic]).map(
+            (t) => t.id
+          )
         );
         return {
           ...prev,
@@ -273,13 +327,14 @@ export function useData({
 
   const handleQuickCommit = async (entry: ParsedQuickEntry) => {
     const firstAccount = state.accounts[0];
-    if (!firstAccount) return;
+    if (!firstAccount && !entry.cardId) return;
     await handleSaveTransaction({
       title: entry.title,
       amountCents: entry.amountCents,
       type: entry.type,
       category: entry.category,
-      accountId: entry.accountId || firstAccount.id,
+      // Compra no cartão não ganha conta emprestada.
+      accountId: entry.cardId ? '' : entry.accountId || firstAccount?.id || '',
       targetAccountId: entry.targetAccountId,
       cardId: entry.cardId,
       date: entry.date,
@@ -328,12 +383,17 @@ export function useData({
 
   const handleTogglePaid = async (txId: string) => {
     if (guardTempItem(txId) || !beginInFlight(`tx:${txId}`)) return;
+    const anchor = state.transactions.find((tx) => tx.id === txId);
+    const groupIds = new Set(
+      anchor?.splitGroupId
+        ? splitGroupMembers(state.transactions, anchor).map((t) => t.id)
+        : [txId]
+    );
+    const nextStatus = anchor?.status === 'paid' ? 'pending' : 'paid';
     applyLocal((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) =>
-        tx.id === txId
-          ? { ...tx, status: tx.status === 'paid' ? 'pending' : 'paid' }
-          : tx
+        groupIds.has(tx.id) ? { ...tx, status: nextStatus } : tx
       ),
     }));
     try {
@@ -363,7 +423,9 @@ export function useData({
       endInFlight(`delete-tx:${txId}`);
       return;
     }
-    const targets = installmentScopeTargets(state.transactions, tx, scope);
+    const targets = tx.splitGroupId
+      ? splitGroupMembers(state.transactions, tx)
+      : installmentScopeTargets(state.transactions, tx, scope);
     const targetIds = new Set(targets.map((t) => t.id));
     applyLocal((prev) => ({
       ...prev,
@@ -426,7 +488,9 @@ export function useData({
 
     showToast(
       targets.length > 1
-        ? `${targets.length} parcelas excluídas`
+        ? tx.splitGroupId
+          ? `Lançamento dividido excluído (${targets.length} partes)`
+          : `${targets.length} parcelas excluídas`
         : 'Transação excluída',
       'success',
       {
@@ -436,6 +500,97 @@ export function useData({
     );
   };
 
+
+  /**
+   * Ação em lote com confirmação já feita na tela: otimista com
+   * rollback, excluir ganha Desfazer (restaura os mesmos ids).
+   */
+  const handleBulkTransactionAction = async (
+    ids: string[],
+    action: 'delete' | 'recategorize' | 'paid' | 'pending',
+    category?: string
+  ) => {
+    const targets = state.transactions.filter((t) => ids.includes(t.id));
+    if (targets.length === 0) return;
+    if (targets.some((t) => guardTempItem(t.id))) return;
+    const targetIds = new Set(targets.map((t) => t.id));
+    applyLocal((prev) => ({
+      ...prev,
+      transactions:
+        action === 'delete'
+          ? prev.transactions.filter((t) => !targetIds.has(t.id))
+          : prev.transactions.map((t) =>
+              targetIds.has(t.id)
+                ? action === 'recategorize'
+                  ? { ...t, category: category ?? t.category }
+                  : { ...t, status: action }
+                : t
+            ),
+    }));
+    try {
+      const result = await lumenApi.bulkTransactionAction(
+        [...targetIds],
+        action,
+        category
+      );
+      if (action !== 'delete' && result.transactions.length > 0) {
+        const savedById = new Map(result.transactions.map((t) => [t.id, t]));
+        applyLocal((prev) => ({
+          ...prev,
+          transactions: prev.transactions.map(
+            (t) => savedById.get(t.id) ?? t
+          ),
+        }));
+      }
+      if (action === 'delete') {
+        showToast(
+          targets.length === 1
+            ? '1 lançamento excluído'
+            : `${targets.length} lançamentos excluídos`,
+          'success',
+          {
+            label: 'Desfazer',
+            onClick: () => {
+              applyLocal((prev) => ({
+                ...prev,
+                transactions: [
+                  ...targets.filter(
+                    (target) =>
+                      !prev.transactions.some((t) => t.id === target.id)
+                  ),
+                  ...prev.transactions,
+                ],
+              }));
+              void lumenApi
+                .restoreTransaction(result.affectedIds[0]!, result.affectedIds)
+                .then(() => showToast('Lançamentos restaurados'))
+                .catch((err) => {
+                  showToast(
+                    saveErrorMessage(err, 'Não foi possível restaurar.'),
+                    'error'
+                  );
+                  void refreshData(true);
+                });
+            },
+          }
+        );
+      } else {
+        showToast(
+          action === 'recategorize'
+            ? `${targets.length} lançamento(s) em ${category}`
+            : action === 'paid'
+              ? `${targets.length} lançamento(s) marcados como pagos`
+              : `${targets.length} lançamento(s) marcados como pendentes`
+        );
+      }
+    } catch (err) {
+      showToast(
+        saveErrorMessage(err, 'Não foi possível aplicar a ação em lote.'),
+        'error'
+      );
+      void refreshData(true);
+    }
+  };
 
   /**
    * Exclui direto (sem confirmação) com Desfazer no toast, para itens
@@ -1109,6 +1264,7 @@ export function useData({
     handleImportTransactions,
     handleTogglePaid,
     deleteTransactionWithUndo,
+    handleBulkTransactionAction,
     handleSaveAccount,
     handleAdjustAccountBalance,
     handleDeleteAccount,

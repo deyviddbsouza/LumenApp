@@ -774,3 +774,75 @@ export function parsePdfStatementText(text: string): ParsedStatement {
 
   return { format: 'pdf', entries, skipped, statementBalance };
 }
+
+/* ------------- Categoria aprendida do histórico do usuário ------------- */
+
+/**
+ * Chave do estabelecimento: título normalizado sem acento/caixa,
+ * sem números e sem ruído de extrato ("COMPRA", "PIX", "PAG*").
+ * "UBER *TRIP 123" e "Uber Trip" viram a mesma chave ("uber trip").
+ * Só os 2 primeiros tokens significativos: sufixo de cidade/filial
+ * não fragmenta o aprendizado.
+ */
+export function merchantKey(title: string): string {
+  const noise = new Set([
+    'compra', 'pagamento', 'pag', 'pix', 'ted', 'doc', 'debito',
+    'credito', 'cartao', 'visa', 'mastercard', 'elo', 'amex',
+    'ltda', 'sa', 'me', 'eireli', 'brasil', 'com', 'www',
+  ]);
+  const tokens = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .split(' ')
+    .filter((token) => token.length >= 2 && !noise.has(token));
+  return tokens.slice(0, 2).join(' ');
+}
+
+export interface LearnedCategory {
+  category: string;
+  /** Quantos lançamentos anteriores sustentam a sugestão. */
+  basedOn: number;
+  key: string;
+}
+
+const GENERIC_CATEGORIES = new Set(['Outros', 'Receitas']);
+
+/**
+ * Aprende com os lançamentos anteriores do próprio usuário (nada sai
+ * do aparelho/servidor dele): mesma chave de estabelecimento e mesmo
+ * tipo → categoria mais usada (empate: a mais recente). Categoria
+ * genérica ("Outros") só vence com repetição, para não atropelar a
+ * sugestão por palavra-chave com um registro preguiçoso.
+ */
+export function learnCategoryFromHistory(
+  title: string,
+  type: 'income' | 'expense',
+  history: Array<Pick<Transaction, 'title' | 'type' | 'category' | 'date'>>
+): LearnedCategory | null {
+  const key = merchantKey(title);
+  if (!key) return null;
+  const counts = new Map<string, { count: number; latest: string }>();
+  for (const tx of history) {
+    if (tx.type !== type || merchantKey(tx.title) !== key) continue;
+    const entry = counts.get(tx.category) ?? { count: 0, latest: '' };
+    entry.count += 1;
+    if (tx.date > entry.latest) entry.latest = tx.date;
+    counts.set(tx.category, entry);
+  }
+  let best: LearnedCategory | null = null;
+  let bestLatest = '';
+  for (const [category, entry] of counts) {
+    if (GENERIC_CATEGORIES.has(category) && entry.count < 2) continue;
+    if (
+      !best ||
+      entry.count > best.basedOn ||
+      (entry.count === best.basedOn && entry.latest > bestLatest)
+    ) {
+      best = { category, basedOn: entry.count, key };
+      bestLatest = entry.latest;
+    }
+  }
+  return best;
+}

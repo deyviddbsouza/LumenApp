@@ -4,7 +4,9 @@ import {
   buildRecurringTransaction,
   buildSubscriptionTransaction,
   collectExistingOccurrences,
-  isRecurringRoot,
+  existingOccurrencesForRoot,
+  recurringSeriesKey,
+  selectRecurringRoots,
   occurrenceKey,
   occurrencePeriodKey,
   planRecurringTransactionOccurrences,
@@ -21,8 +23,10 @@ import type { DbConstructor } from './base.ts';
 export interface GeneratedOccurrencesResult {
   /** Lançamentos efetivamente criados nesta geração. */
   count: number;
-  /** Teto de recuperação atingido: ainda há ocorrências atrasadas. */
+  /** Compatibilidade: backlog não capa mais, ele pula. */
   capped: boolean;
+  /** Ocorrências antigas puladas (não geradas retroativamente). */
+  skippedBacklog: number;
   /** Houve plano de geração/avanço (vale recarregar os dados). */
   attempted: boolean;
 }
@@ -254,20 +258,26 @@ export function withRecurringOccurrences<TBase extends DbConstructor>(
             plan.occurrenceDates.length > 0 ||
             plan.nextBillingDate !== sub.nextBillingDate
         );
-      const roots = data.transactions.filter(isRecurringRoot);
+      // Uma raiz geradora por série (a mais recente): raízes
+      // manuais de meses anteriores são histórico, não fontes
+      // paralelas — cada uma gerando duplicava a série inteira.
+      const roots = selectRecurringRoots(data.transactions);
       const rootPlans = roots
         .map((root) => ({
           root,
           plan: planRecurringTransactionOccurrences(
             root,
             todayISO,
-            visibleExisting
+            existingOccurrencesForRoot(root, data.transactions, visibleExisting)
           ),
         }))
-        .filter(({ plan }) => plan.occurrenceDates.length > 0);
+        .filter(
+          ({ plan }) =>
+            plan.occurrenceDates.length > 0 || plan.skippedBacklog > 0
+        );
 
       if (subPlans.length === 0 && rootPlans.length === 0) {
-        return { count: 0, capped: false, attempted: false };
+        return { count: 0, capped: false, skippedBacklog: 0, attempted: false };
       }
 
       // Há algo vencido: ocorrências soft-deleted também contam como
@@ -286,8 +296,10 @@ export function withRecurringOccurrences<TBase extends DbConstructor>(
 
       const toCreate: Transaction[] = [];
       let capped = false;
+      let skippedBacklog = 0;
       for (const { sub, plan } of subPlans) {
         capped = capped || plan.capped;
+        skippedBacklog += plan.skippedBacklog;
         for (const date of plan.occurrenceDates) {
           if (isDeleted(sub.id, date)) continue;
           toCreate.push(
@@ -301,8 +313,18 @@ export function withRecurringOccurrences<TBase extends DbConstructor>(
       }
       for (const { root, plan } of rootPlans) {
         capped = capped || plan.capped;
+        skippedBacklog += plan.skippedBacklog;
+        // Excluída gerada por qualquer raiz da série também bloqueia.
+        const seriesRootIds = data.transactions
+          .filter(
+            (tx) =>
+              tx.isRecurring &&
+              !tx.recurrenceSourceId &&
+              recurringSeriesKey(tx) === recurringSeriesKey(root)
+          )
+          .map((tx) => tx.id);
         for (const date of plan.occurrenceDates) {
-          if (isDeleted(root.id, date)) continue;
+          if (seriesRootIds.some((id) => isDeleted(id, date))) continue;
           toCreate.push(
             buildRecurringTransaction(
               root,
@@ -335,7 +357,7 @@ export function withRecurringOccurrences<TBase extends DbConstructor>(
         }
       }
 
-      return { count: createdCount, capped, attempted: true };
+      return { count: createdCount, capped, skippedBacklog, attempted: true };
     }
   };
 }

@@ -59,7 +59,7 @@ export interface UserFinancialData {
    * vários lançamentos pendentes aparecem de uma vez. Ausente/zero
    * nos carregamentos seguintes.
    */
-  generatedOccurrences?: { count: number; capped: boolean };
+  generatedOccurrences?: { count: number; capped: boolean; skippedBacklog?: number };
 }
 
 export type DatabaseProvider =
@@ -278,6 +278,14 @@ export function createEmptyUserData(): UserFinancialData {
 
 /** Colunas de transação devolvidas ao cliente (sem deleted_at). */
 export const TRANSACTION_COLUMNS =
+  'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, recurrence_source_id, recurrence_occurrence_date, split_group_id, notes, external_id';
+
+/**
+ * Colunas sem split_group_id: fallback se a migração 013 ainda não
+ * foi aplicada (o vínculo da divisão só não persiste até ela rodar;
+ * ordem segura é 013 antes do deploy).
+ */
+export const TRANSACTION_COLUMNS_NO_SPLIT =
   'id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, recurrence_source_id, recurrence_occurrence_date, notes, external_id';
 
 /**
@@ -332,6 +340,7 @@ export function mapRowToTransaction(r: Record<string, unknown>): Transaction {
     recurrenceOccurrenceDate: r.recurrence_occurrence_date
       ? String(r.recurrence_occurrence_date)
       : undefined,
+    splitGroupId: r.split_group_id ? String(r.split_group_id) : undefined,
     notes: r.notes ? String(r.notes) : undefined,
     externalId: r.external_id ? String(r.external_id) : undefined,
   };

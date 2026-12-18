@@ -5,6 +5,7 @@ import type { Account, CreditCard, CustomCategory, Transaction } from '../types/
 import {
   EXTERNAL_ID_NOTE_PREFIX,
   decodeStatementBytes,
+  learnCategoryFromHistory,
   markDuplicates,
   parseStatement,
   reconcileStatementBalance,
@@ -41,6 +42,8 @@ interface PreviewRow {
   category: string;
   duplicate: boolean;
   selected: boolean;
+  /** Categoria veio do histórico do usuário (editável na prévia). */
+  learnedFromHistory?: number;
 }
 
 export const StatementImportModal: React.FC<StatementImportModalProps> = ({
@@ -83,15 +86,25 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
       accountId: dest.startsWith('account:') ? dest.slice(8) : undefined,
       cardId: dest.startsWith('card:') ? dest.slice(5) : undefined,
     });
-    return entries.map((entry, i) => ({
+    return entries.map((entry, i) => {
+      // Aprende com o histórico do próprio usuário: mesma loja já
+      // categorizada antes vence a sugestão por palavra-chave.
+      const learned = learnCategoryFromHistory(
+        entry.title,
+        entry.type,
+        existingTransactions
+      );
+      return {
       entry,
-      category: entry.category,
+      category: learned?.category ?? entry.category,
+      learnedFromHistory: learned?.basedOn,
       duplicate: duplicates[i] ?? false,
       // Duplicates and card credits/payments start unchecked.
       selected:
         !duplicates[i] &&
         !(dest.startsWith('card:') && entry.type === 'income'),
-    }));
+      };
+    });
   };
 
   const handleFile = async (file: File) => {
@@ -220,9 +233,8 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
     setImporting(true);
     setError(null);
     try {
-      const accountId = isCardDestination
-        ? accounts[0]?.id ?? ''
-        : destination.slice(8);
+      // Cartão não ganha a primeira conta emprestada.
+      const accountId = isCardDestination ? '' : destination.slice(8);
       const inputs: Array<Omit<Transaction, 'id'>> = selectedRows.map(
         (row) => ({
           title: row.entry.title,
@@ -457,6 +469,11 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                             já existe
                           </span>
                         )}
+                        {row.learnedFromHistory && !row.duplicate && (
+                          <span className="ml-2 rounded-md bg-accent-tint px-1.5 py-0.5 text-xs font-semibold text-accent-text-deep">
+                            do seu histórico
+                          </span>
+                        )}
                       </p>
                       <p className="font-numbers text-xs text-ink-muted">
                         {formatFullDateBR(row.entry.date)}
@@ -470,7 +487,7 @@ export const StatementImportModal: React.FC<StatementImportModalProps> = ({
                         setRows((prev) =>
                           prev.map((r, idx) =>
                             idx === i
-                              ? { ...r, category: e.target.value }
+                              ? { ...r, category: e.target.value, learnedFromHistory: undefined }
                               : r
                           )
                         )

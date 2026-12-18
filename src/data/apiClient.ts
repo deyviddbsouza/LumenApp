@@ -18,6 +18,8 @@ import type {
 export type SaveTransactionInput = Omit<Transaction, 'id'> & {
   installmentAmountMode?: InstallmentAmountMode;
   installmentScope?: InstallmentScope;
+  /** Partes da divisão em categorias (somando amountCents). */
+  splits?: Array<{ category: string; amountCents: number }>;
 };
 
 /** Resposta normalizada: linha tocada + grupo afetado, se houver. */
@@ -489,6 +491,17 @@ export const lumenApi = {
       }
     );
     return res.created;
+  },
+
+  async bulkTransactionAction(
+    ids: string[],
+    action: 'delete' | 'recategorize' | 'paid' | 'pending',
+    category?: string
+  ): Promise<{ affectedIds: string[]; transactions: Transaction[] }> {
+    return apiRequest('/api/transactions/bulk-action', {
+      method: 'POST',
+      body: JSON.stringify({ ids, action, category }),
+    });
   },
 
   async toggleTransaction(id: string): Promise<void> {

@@ -8,11 +8,13 @@ import type {
 import { visibleTransactions } from '../../src/utils/softDelete.ts';
 import {
   collectExistingOccurrences,
+  existingOccurrencesForRoot,
   planRecurringTransactionOccurrences,
   planSubscriptionOccurrences,
+  selectRecurringRoots,
 } from '../../src/utils/recurringOccurrences.ts';
 import { serverTodayISO } from './recurringOccurrences.ts';
-import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory } from './shared.ts';
+import { type UserFinancialData, DbHttpError, throwIfRestError, createEmptyUserData, TRANSACTION_COLUMNS, TRANSACTION_COLUMNS_NO_SPLIT, TRANSACTION_COLUMNS_NO_RECURRENCE, TRANSACTION_COLUMNS_LEGACY, isMissingColumnError, mapRowToTransaction, mapRowToCategory } from './shared.ts';
 import type { DbConstructor } from './base.ts';
 
 /** Leitura consolidada dos dados financeiros e limpeza total. */
@@ -37,10 +39,15 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
       );
       if (!generated.attempted) return data;
       const fresh = await this.loadUserDataRaw(userId);
-      if (generated.count > 0 || generated.capped) {
+      if (
+        generated.count > 0 ||
+        generated.capped ||
+        generated.skippedBacklog > 0
+      ) {
         fresh.generatedOccurrences = {
           count: generated.count,
           capped: generated.capped,
+          skippedBacklog: generated.skippedBacklog,
         };
       }
       return fresh;
@@ -103,7 +110,8 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
               [userId]
             ),
             this.pool.query(
-              `SELECT id, date, is_recurring, installment_total,
+              `SELECT id, title, type, category, account_id, target_account_id,
+                      card_id, date, is_recurring, installment_total,
                       recurrence_source_id, recurrence_occurrence_date
                FROM public.lumen_transactions
                WHERE user_id = $1
@@ -132,6 +140,14 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             (r) =>
               ({
                 id: String(r.id),
+                title: String(r.title ?? ''),
+                type: r.type,
+                category: String(r.category ?? ''),
+                accountId: String(r.account_id ?? ''),
+                targetAccountId: r.target_account_id
+                  ? String(r.target_account_id)
+                  : undefined,
+                cardId: r.card_id ? String(r.card_id) : undefined,
                 date: String(r.date),
                 isRecurring: Boolean(r.is_recurring),
                 installmentTotal: r.installment_total
@@ -178,7 +194,7 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             admin
               .from('lumen_transactions')
               .select(
-                'id, date, is_recurring, installment_total, recurrence_source_id, recurrence_occurrence_date'
+                'id, title, type, category, account_id, target_account_id, card_id, date, is_recurring, installment_total, recurrence_source_id, recurrence_occurrence_date'
               )
               .eq('user_id', userId)
               .or('is_recurring.eq.true,recurrence_source_id.not.is.null'),
@@ -204,6 +220,14 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
             (r) =>
               ({
                 id: String(r.id),
+                title: String(r.title ?? ''),
+                type: r.type,
+                category: String(r.category ?? ''),
+                accountId: String(r.account_id ?? ''),
+                targetAccountId: r.target_account_id
+                  ? String(r.target_account_id)
+                  : undefined,
+                cardId: r.card_id ? String(r.card_id) : undefined,
                 date: String(r.date),
                 isRecurring: Boolean(r.is_recurring),
                 installmentTotal: r.installment_total
@@ -245,10 +269,13 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
               plan.nextBillingDate !== sub.nextBillingDate
             );
           }) ||
-          recurringSubset.some(
-            (tx) =>
-              planRecurringTransactionOccurrences(tx, today, existing)
-                .occurrenceDates.length > 0
+          selectRecurringRoots(recurringSubset).some(
+            (root) =>
+              planRecurringTransactionOccurrences(
+                root,
+                today,
+                existingOccurrencesForRoot(root, recurringSubset, existing)
+              ).occurrenceDates.length > 0
           );
 
         const version = crypto
@@ -432,24 +459,36 @@ export function withData<TBase extends DbConstructor>(Base: TBase) {
           } catch (err) {
             if (!isMissingColumnError(err)) throw err;
             try {
-              // Migração 012 pendente: sem as colunas de recorrência.
+              // Migração 013 pendente: sem a coluna da divisão.
               return await fetchAll(
                 'lumen_transactions',
-                TRANSACTION_COLUMNS_NO_RECURRENCE,
+                TRANSACTION_COLUMNS_NO_SPLIT,
                 'date',
                 false,
                 true
               );
             } catch (err2) {
               if (!isMissingColumnError(err2)) throw err2;
-              // Migração 003 (deleted_at) e/ou 011 pendentes: lista
-              // sem filtro e sem as colunas novas.
-              return fetchAll(
-                'lumen_transactions',
-                TRANSACTION_COLUMNS_LEGACY,
-                'date',
-                false
-              );
+              try {
+                // Migração 012 pendente: sem as colunas de recorrência.
+                return await fetchAll(
+                  'lumen_transactions',
+                  TRANSACTION_COLUMNS_NO_RECURRENCE,
+                  'date',
+                  false,
+                  true
+                );
+              } catch (err3) {
+                if (!isMissingColumnError(err3)) throw err3;
+                // Migração 003 (deleted_at) e/ou 011 pendentes: lista
+                // sem filtro e sem as colunas novas.
+                return fetchAll(
+                  'lumen_transactions',
+                  TRANSACTION_COLUMNS_LEGACY,
+                  'date',
+                  false
+                );
+              }
             }
           }
         };

@@ -70,6 +70,14 @@ export interface Transaction {
    */
   recurrenceSourceId?: string;
   recurrenceOccurrenceDate?: string;
+  /**
+   * Liga as partes de um lançamento dividido em categorias (uma linha
+   * por parte, mesma data/conta/cartão, soma = total). Cada parte é
+   * um lançamento de verdade: saldo, fatura, orçamento e totais somam
+   * as partes uma única vez, sem regra especial. Editar/excluir pelo
+   * modal/lista trata o grupo inteiro. Ausente em lançamento comum.
+   */
+  splitGroupId?: string;
   notes?: string;
   /**
    * Identificador externo estável (FITID do extrato), quando importado.

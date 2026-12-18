@@ -123,8 +123,8 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
             for (const tx of d.transactions) {
               await client.query(
                 `INSERT INTO public.lumen_transactions
-                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, deleted_at, recurrence_source_id, recurrence_occurrence_date, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW())
+                  (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, deleted_at, recurrence_source_id, recurrence_occurrence_date, split_group_id, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, NOW())
                  ON CONFLICT (id) DO UPDATE SET
                    title = EXCLUDED.title,
                    amount_cents = EXCLUDED.amount_cents,
@@ -141,6 +141,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                    installment_group_id = EXCLUDED.installment_group_id,
                    recurrence_source_id = EXCLUDED.recurrence_source_id,
                    recurrence_occurrence_date = EXCLUDED.recurrence_occurrence_date,
+                   split_group_id = EXCLUDED.split_group_id,
                    notes = EXCLUDED.notes,
                    external_id = EXCLUDED.external_id,
                    deleted_at = EXCLUDED.deleted_at,
@@ -168,6 +169,7 @@ export function withSyncUpsert<TBase extends DbConstructor>(Base: TBase) {
                   tx.deletedAt ?? null,
                   tx.recurrenceSourceId ?? null,
                   tx.recurrenceOccurrenceDate ?? null,
+                  tx.splitGroupId ?? null,
                 ]
               );
               syncedRecords += 1;

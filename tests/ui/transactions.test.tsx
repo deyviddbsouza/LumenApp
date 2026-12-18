@@ -3,7 +3,7 @@
  * Renderiza a view real com callbacks mockados (sem rede).
  */
 import { useState } from 'react';
-import { describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TransactionsView } from '../../src/components/views/TransactionsView';
@@ -20,6 +20,7 @@ function renderTransactions(
     onEditTransaction: mock(() => {}),
     onTogglePaid: mock(() => {}),
     onDeleteTransaction: mock(() => {}),
+    onBulkAction: mock(async () => {}),
     onImportTransactions: mock(async () => 0),
     onAdjustAccountBalance: mock(async () => {}),
   };
@@ -55,6 +56,11 @@ function getCounter(expected: string) {
 }
 
 describe('Transações (interface)', () => {
+  beforeEach(() => {
+    // Filtros persistem no aparelho: cada teste começa do padrão.
+    window.localStorage.removeItem('lumen-transaction-filters');
+  });
+
   test('menu ⋯ abre e editar/alternar situação/excluir chamam os handlers', async () => {
     const user = userEvent.setup({ delay: null });
     const { handlers } = renderTransactions();
@@ -244,5 +250,93 @@ describe('Transações (interface)', () => {
     expect(
       screen.getByText(/transações neste recorte · mostrando/).textContent
     ).toContain('50');
+  });
+
+  test('período últimos 30 dias e filtros persistem no aparelho', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { unmount } = renderTransactions();
+    await user.click(
+      screen.getByRole('button', { name: 'Últimos 30 dias' })
+    );
+    expect(
+      window.localStorage.getItem('lumen-transaction-filters')
+    ).toContain('last30');
+    unmount();
+    renderTransactions();
+    expect(
+      screen
+        .getByRole('button', { name: 'Últimos 30 dias' })
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
+  test('seleção em lote confirma com contagem e chama a ação', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { handlers } = renderTransactions();
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Selecionar Café da manhã' })
+    );
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Selecionar Aluguel' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/2 lançamento\(s\)/)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+    expect(handlers.onBulkAction).toHaveBeenCalledTimes(1);
+    expect(handlers.onBulkAction.mock.calls[0][1]).toBe('delete');
+    expect(
+      [...handlers.onBulkAction.mock.calls[0][0]].sort()
+    ).toEqual(['tx-aluguel', 'tx-cafe']);
+  });
+
+  test('parcela antiga sem grupo mostra selo de parcelas ausentes', () => {
+    const state = makeState({
+      transactions: [
+        makeTx({
+          id: 'tx-notebook',
+          title: 'Notebook',
+          cardId: 'card-1',
+          accountId: 'acc-1',
+          installmentCurrent: 3,
+          installmentTotal: 12,
+          status: 'pending',
+        }),
+      ],
+      cards: [
+        {
+          id: 'card-1',
+          name: 'Gold',
+          issuer: 'Nubank',
+          lastFour: '1234',
+          limitCents: 500000,
+          closingDay: 28,
+          dueDay: 5,
+          network: 'Mastercard',
+        },
+      ],
+    });
+    renderTransactions(state);
+    expect(screen.getByText(/Parcelas ausentes/)).toBeTruthy();
+  });
+
+  test('transferências ficam fora dos totais, dito no resumo', () => {
+    const state = makeState({
+      transactions: [
+        makeTx({
+          id: 'tx-transf',
+          title: 'Para poupança',
+          type: 'transfer',
+          category: 'Transferência',
+          amountCents: 20000,
+          targetAccountId: 'acc-2',
+        }),
+      ],
+    });
+    renderTransactions(state);
+    expect(
+      screen.getByText(/ficam fora dos totais de receitas e despesas/)
+    ).toBeTruthy();
   });
 });

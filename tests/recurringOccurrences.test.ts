@@ -32,17 +32,15 @@ const sub = (overrides: Partial<Subscription> = {}): Subscription => ({
 });
 
 describe('ocorrências — planejamento puro', () => {
-  test('vencida gera pendentes atrasadas e avança até ficar futura', () => {
+  test('vencida gera só a mais recente e avança até ficar futura', () => {
+    // Backlog não inunda: out/nov não são inventados retroativamente.
     const plan = planSubscriptionOccurrences(
       sub(),
       '2026-12-17',
       emptyExistingOccurrences()
     );
-    expect(plan.occurrenceDates).toEqual([
-      '2026-10-03',
-      '2026-11-03',
-      '2026-12-03',
-    ]);
+    expect(plan.occurrenceDates).toEqual(['2026-12-03']);
+    expect(plan.skippedBacklog).toBe(2);
     expect(plan.nextBillingDate).toBe('2027-01-03');
     expect(plan.capped).toBe(false);
   });
@@ -83,11 +81,8 @@ describe('ocorrências — planejamento puro', () => {
       '2027-03-31',
       emptyExistingOccurrences()
     );
-    expect(plan.occurrenceDates).toEqual([
-      '2027-01-31',
-      '2027-02-28',
-      '2027-03-31',
-    ]);
+    expect(plan.occurrenceDates).toEqual(['2027-03-31']);
+    expect(plan.skippedBacklog).toBe(2);
     expect(plan.nextBillingDate).toBe('2027-04-30');
   });
 
@@ -101,15 +96,16 @@ describe('ocorrências — planejamento puro', () => {
     expect(plan.nextBillingDate).toBe('2026-12-20');
   });
 
-  test('teto de recuperação para e continua na próxima geração', () => {
+  test('backlog de anos gera 1 ocorrência e pula o resto', () => {
     const plan = planSubscriptionOccurrences(
       sub({ nextBillingDate: '2020-01-10' }),
       '2026-12-17',
       emptyExistingOccurrences()
     );
     expect(plan.occurrenceDates).toHaveLength(MAX_CATCHUP_OCCURRENCES);
-    expect(plan.capped).toBe(true);
-    expect(plan.nextBillingDate <= '2026-12-17').toBe(true);
+    expect(plan.occurrenceDates).toEqual(['2026-12-10']);
+    expect(plan.skippedBacklog).toBeGreaterThan(60);
+    expect(plan.nextBillingDate).toBe('2027-01-10');
   });
 
   test('existente não duplica, mas a data avança mesmo assim', () => {
@@ -142,7 +138,8 @@ describe('ocorrências — planejamento puro', () => {
       '2026-12-17',
       emptyExistingOccurrences()
     );
-    expect(plan.occurrenceDates).toEqual(['2026-11-05', '2026-12-05']);
+    expect(plan.occurrenceDates).toEqual(['2026-12-05']);
+    expect(plan.skippedBacklog).toBe(1);
     // Gerada (com fonte) não é raiz; parcelada também não.
     expect(
       planRecurringTransactionOccurrences(
@@ -180,21 +177,18 @@ describe('ocorrências — geração no servidor (local)', () => {
     const generated = first.transactions.filter(
       (t) => t.recurrenceSourceId === saved.id
     );
-    expect(generated.map((t) => t.date).sort()).toEqual([
-      '2026-10-03',
-      '2026-11-03',
-      '2026-12-03',
-    ]);
+    expect(generated.map((t) => t.date).sort()).toEqual(['2026-12-03']);
     expect(generated.every((t) => t.status === 'pending')).toBe(true);
     expect(generated.every((t) => t.amountCents === 3_990)).toBe(true);
-    expect(first.generatedOccurrences?.count).toBe(3);
+    expect(first.generatedOccurrences?.count).toBe(1);
+    expect(first.generatedOccurrences?.skippedBacklog).toBe(2);
     expect(must(first.subscriptions[0]).nextBillingDate).toBe('2027-01-03');
 
     // Segundo carregamento (outro aparelho/sessão): nada duplica.
     const second = await db.getUserData(userId, '2026-12-17');
     expect(
       second.transactions.filter((t) => t.recurrenceSourceId === saved.id)
-    ).toHaveLength(3);
+    ).toHaveLength(1);
     expect(second.generatedOccurrences).toBeUndefined();
   });
 
@@ -225,7 +219,7 @@ describe('ocorrências — geração no servidor (local)', () => {
     expect(must(second.subscriptions[0]).nextBillingDate).toBe('2027-01-03');
   });
 
-  test('pausada não gera; reativar gera as atrasadas pendentes', async () => {
+  test('pausada não gera; reativar gera só a mais recente', async () => {
     const db = createTestDb();
     const userId = await seedUser(db);
     const saved = await db.upsertSubscription(
@@ -244,7 +238,7 @@ describe('ocorrências — geração no servidor (local)', () => {
         .filter((t) => t.recurrenceSourceId === saved.id)
         .map((t) => t.date)
         .sort()
-    ).toEqual(['2026-11-03', '2026-12-03']);
+    ).toEqual(['2026-12-03']);
   });
 
   test('editar valor afeta futuras, não reescreve geradas; excluir assinatura mantém geradas', async () => {
@@ -318,14 +312,97 @@ describe('ocorrências — geração no servidor (local)', () => {
     const generated = first.transactions
       .filter((t) => t.recurrenceSourceId === root.id)
       .sort((a, b) => a.date.localeCompare(b.date));
-    expect(generated.map((t) => t.date)).toEqual(['2026-11-05', '2026-12-05']);
+    expect(generated.map((t) => t.date)).toEqual(['2026-12-05']);
+    expect(first.generatedOccurrences?.skippedBacklog).toBe(1);
     expect(generated.every((t) => t.status === 'pending')).toBe(true);
     expect(generated.every((t) => t.type === 'income')).toBe(true);
 
     const second = await db.getUserData(userId, '2026-12-17');
     expect(
       second.transactions.filter((t) => t.recurrenceSourceId === root.id)
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+  });
+
+  test('incidente 17/12: 3 raízes do mesmo salário não duplicam a série', async () => {
+    const db = createTestDb();
+    const userId = await seedUser(db);
+    const account = makeAccount();
+    await db.upsertAccount(userId, account, false);
+    // Salário lançado à mão out/nov/dez, todos marcados recorrentes:
+    // antes, cada raiz gerava os meses seguintes (dezembro 3x).
+    for (const date of ['2026-10-05', '2026-11-05', '2026-12-05']) {
+      await db.upsertTransaction(
+        userId,
+        makeTx({
+          title: 'Salário',
+          amountCents: 650_000,
+          type: 'income',
+          category: 'Salário',
+          accountId: account.id,
+          date,
+          status: 'paid',
+          isRecurring: true,
+        }),
+        false
+      );
+    }
+    const first = await db.getUserData(userId, '2026-12-17');
+    // Nenhum gerado: dezembro já é a raiz manual mais recente.
+    expect(
+      first.transactions.filter((t) => t.recurrenceSourceId)
+    ).toHaveLength(0);
+    expect(first.transactions).toHaveLength(3);
+    // Janeiro: uma única ocorrência pendente da série.
+    const january = await db.getUserData(userId, '2027-01-06');
+    const generated = january.transactions.filter(
+      (t) => t.recurrenceSourceId
+    );
+    expect(generated).toHaveLength(1);
+    expect(generated[0]?.date).toBe('2027-01-05');
+    expect(generated[0]?.status).toBe('pending');
+  });
+
+  test('incidente 17/12: duplicados já gerados ocupam o mês e não renascem', async () => {
+    const db = createTestDb();
+    const userId = await seedUser(db);
+    const account = makeAccount();
+    await db.upsertAccount(userId, account, false);
+    const roots = [];
+    for (const date of ['2026-10-05', '2026-11-05']) {
+      const root = makeTx({
+        title: 'Salário',
+        amountCents: 650_000,
+        type: 'income',
+        category: 'Salário',
+        accountId: account.id,
+        date,
+        status: 'paid',
+        isRecurring: true,
+      });
+      roots.push(root);
+      await db.upsertTransaction(userId, root, false);
+    }
+    // Duplicado que o bug já criou em dezembro (fonte = raiz antiga).
+    await db.upsertTransaction(
+      userId,
+      makeTx({
+        title: 'Salário',
+        amountCents: 650_000,
+        type: 'income',
+        category: 'Salário',
+        accountId: account.id,
+        date: '2026-12-05',
+        status: 'pending',
+        isRecurring: true,
+        recurrenceSourceId: roots[0]!.id,
+        recurrenceOccurrenceDate: '2026-12-05',
+      }),
+      false
+    );
+    const data = await db.getUserData(userId, '2026-12-17');
+    // Nada novo em dezembro: o mês já está ocupado na série.
+    expect(data.transactions).toHaveLength(3);
+    expect(data.generatedOccurrences?.count ?? 0).toBe(0);
   });
 
   test('migração 012 preparada com chave única e billing_day', () => {

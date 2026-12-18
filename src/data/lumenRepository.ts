@@ -27,7 +27,7 @@ export interface LumenState {
   goals: Goal[];
   categories: CustomCategory[];
   /** Transitório: ocorrências geradas neste carregamento (aviso). */
-  generatedOccurrences?: { count: number; capped: boolean };
+  generatedOccurrences?: { count: number; capped: boolean; skippedBacklog?: number };
 }
 
 export function createEmptyState(): LumenState {

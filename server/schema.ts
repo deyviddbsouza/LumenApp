@@ -132,6 +132,12 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_lumen_tx_recurrence_occurrence
      ON public.lumen_transactions (user_id, recurrence_source_id, recurrence_occurrence_date)
      WHERE recurrence_source_id IS NOT NULL AND recurrence_occurrence_date IS NOT NULL;`,
+  // Divisão em categorias (migração 013): liga as partes de um
+  // lançamento dividido. NULL = lançamento comum.
+  `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS split_group_id TEXT;`,
+  `CREATE INDEX IF NOT EXISTS lumen_transactions_split_group_idx
+     ON public.lumen_transactions (user_id, split_group_id)
+     WHERE split_group_id IS NOT NULL;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS notes TEXT;`,
   `ALTER TABLE public.lumen_transactions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();`,
   // Soft delete: excluir marca deleted_at; o Desfazer limpa e restaura o

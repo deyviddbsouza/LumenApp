@@ -16,17 +16,34 @@ import {
   X,
 } from 'lucide-react';
 import type { LumenState } from '../../data/lumenRepository';
-import type { Account, Transaction, TransactionType } from '../../types/lumen';
+import type { Account, Transaction } from '../../types/lumen';
 import { ErrorBoundary } from '../ErrorBoundary';
-import { formatBRL, getTodayISO } from '../../utils/formatters';
+import {
+  formatBRL,
+  formatCentsToInput,
+  getTodayISO,
+  parseBRLInputToCents,
+} from '../../utils/formatters';
 import { allCategoryNames } from '../../utils/categories';
 import { groupTransactionsByDay } from '../../utils/transactionGroups';
 import {
+  applyTransactionFilters,
   buildTransactionsCsv,
-  matchesTransactionSearch,
+  buildTransactionsPdf,
+  DEFAULT_TRANSACTION_FILTERS,
+  isIncompleteInstallment,
   pageSlice,
+  parsePersistedTransactionFilters,
   pendingDueBadge,
+  planBulkAction,
+  serializeTransactionFilters,
+  TRANSACTION_FILTERS_STORAGE_KEY,
   TRANSACTIONS_PAGE_SIZE,
+  type BulkAction,
+  type TransactionFilterMode,
+  type TransactionListFilters,
+  type TransactionPeriod,
+  type TransactionSort,
 } from '../../utils/transactionsList';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
 import { ModalPortal } from '../ModalPortal';
@@ -57,6 +74,11 @@ interface TransactionsViewProps {
   onEditTransaction: (tx: Transaction) => void;
   onTogglePaid: (id: string) => void;
   onDeleteTransaction: (id: string, scope?: InstallmentScope) => void;
+  onBulkAction?: (
+    ids: string[],
+    action: BulkAction,
+    category?: string
+  ) => Promise<void>;
   onImportTransactions: (
     inputs: Array<Omit<Transaction, 'id'>>
   ) => Promise<number>;
@@ -67,7 +89,7 @@ interface TransactionsViewProps {
   ) => Promise<void>;
 }
 
-type FilterMode = 'all' | TransactionType | 'card' | 'pending';
+type FilterMode = TransactionFilterMode;
 
 const FILTER_TABS: Array<{ id: FilterMode; label: string }> = [
   { id: 'all', label: 'Todas' },
@@ -90,13 +112,62 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onEditTransaction,
   onTogglePaid,
   onDeleteTransaction,
+  onBulkAction,
   onImportTransactions,
   onAdjustAccountBalance,
 }) => {
-  const [query, setQuery] = useState('');
-  const [filterMode, setFilterMode] = useState<FilterMode>('all');
-  const [accountFilter, setAccountFilter] = useState<string>('all');
-  const [allMonths, setAllMonths] = useState<boolean>(false);
+  // Filtros persistem no aparelho (busca, período, faixa, ordenação):
+  // voltar à tela mantém o recorte; "Limpar filtros" zera.
+  const [filters, setFilters] = useState<TransactionListFilters>(() => {
+    try {
+      return parsePersistedTransactionFilters(
+        window.localStorage.getItem(TRANSACTION_FILTERS_STORAGE_KEY)
+      );
+    } catch {
+      return { ...DEFAULT_TRANSACTION_FILTERS };
+    }
+  });
+  const query = filters.query;
+  const filterMode = filters.mode;
+  const accountFilter = filters.account;
+  const setQuery = (value: string) =>
+    setFilters((prev) => ({ ...prev, query: value }));
+  const setFilterMode = (value: FilterMode) =>
+    setFilters((prev) => ({ ...prev, mode: value }));
+  const setAccountFilter = (value: string) =>
+    setFilters((prev) => ({ ...prev, account: value }));
+  const setPeriod = (value: TransactionPeriod) =>
+    setFilters((prev) => ({ ...prev, period: value }));
+  const [minAmountInput, setMinAmountInput] = useState(
+    filters.minAmountCents !== null
+      ? formatCentsToInput(filters.minAmountCents)
+      : ''
+  );
+  const [maxAmountInput, setMaxAmountInput] = useState(
+    filters.maxAmountCents !== null
+      ? formatCentsToInput(filters.maxAmountCents)
+      : ''
+  );
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
+    new Set()
+  );
+  const [bulkDialog, setBulkDialog] = useState<BulkAction | null>(null);
+  const [bulkCategory, setBulkCategory] = useState('');
+  const bulkDialogRef = useModalA11y<HTMLDivElement>(
+    Boolean(bulkDialog),
+    () => setBulkDialog(null)
+  );
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        TRANSACTION_FILTERS_STORAGE_KEY,
+        serializeTransactionFilters(filters)
+      );
+    } catch {
+      // Sem storage (modo privado): filtros valem só na sessão.
+    }
+  }, [filters]);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState<boolean>(
     categoryFilter !== 'all'
   );
@@ -117,7 +188,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   useEffect(() => {
     setVisibleCount(TRANSACTIONS_PAGE_SIZE);
     setOpenMenuId(null);
-  }, [query, filterMode, categoryFilter, accountFilter, allMonths, selectedMonth]);
+  }, [filters, categoryFilter, selectedMonth]);
 
   // Menu "⋯" (padrão menu do APG): abrir leva o foco ao primeiro
   // item, setas/Home/End navegam, Escape/Tab fecham devolvendo o
@@ -166,65 +237,32 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   // despesas do dashboard abrem filtradas no mês selecionado.
   useEffect(() => {
     if (!filterRequest) return;
-    setFilterMode(filterRequest.mode);
-    setAllMonths(filterRequest.mode === 'pending');
-    setQuery('');
+    setFilters((prev) => ({
+      ...prev,
+      mode: filterRequest.mode,
+      period: filterRequest.mode === 'pending' ? 'all' : 'month',
+      query: '',
+    }));
   }, [filterRequest]);
 
-  // Ordenação separada do filtro: digitar na busca não reordena tudo.
-  const sorted = useMemo(
-    () => [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)),
-    [state.transactions]
-  );
-
+  const todayISO = getTodayISO();
   const filtered = useMemo(
     () =>
-      sorted.filter((tx) => {
-        if (!allMonths && !tx.date.startsWith(selectedMonth)) return false;
-        if (filterMode === 'pending' && tx.status === 'paid') return false;
-        if (filterMode === 'card' && !tx.cardId) return false;
-        if (
-          filterMode !== 'all' &&
-          filterMode !== 'pending' &&
-          filterMode !== 'card' &&
-          tx.type !== filterMode
-        ) {
-          return false;
-        }
-        if (categoryFilter !== 'all' && tx.category !== categoryFilter) {
-          return false;
-        }
-        if (accountFilter !== 'all') {
-          if (accountFilter.startsWith('card:')) {
-            if (tx.cardId !== accountFilter.slice(5)) return false;
-          } else if (
-            tx.accountId !== accountFilter &&
-            tx.targetAccountId !== accountFilter
-          ) {
-            return false;
-          }
-        }
-        if (query.trim()) {
-          const acc = state.accounts.find((a) => a.id === tx.accountId);
+      applyTransactionFilters(state.transactions, filters, {
+        selectedMonth,
+        todayISO,
+        categoryFilter,
+        extraText: (tx) => {
+          // Compra de cartão não casa busca pela conta antiga gravada.
           const card = tx.cardId
             ? state.cards.find((c) => c.id === tx.cardId)
             : undefined;
-          const extra = `${acc?.institution ?? ''} ${acc?.name ?? ''} ${card?.issuer ?? ''} ${card?.name ?? ''}`;
-          if (!matchesTransactionSearch(tx, query, extra)) return false;
-        }
-        return true;
+          if (card) return `${card.issuer} ${card.name}`;
+          const acc = state.accounts.find((a) => a.id === tx.accountId);
+          return `${acc?.institution ?? ''} ${acc?.name ?? ''}`;
+        },
       }),
-    [
-      sorted,
-      state.accounts,
-      state.cards,
-      selectedMonth,
-      allMonths,
-      query,
-      filterMode,
-      categoryFilter,
-      accountFilter,
-    ]
+    [state.transactions, state.accounts, state.cards, filters, selectedMonth, todayISO, categoryFilter]
   );
 
   const visible = useMemo(
@@ -235,11 +273,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const totals = useMemo(() => {
     let income = 0;
     let expense = 0;
+    let transfer = 0;
     for (const tx of filtered) {
       if (tx.type === 'income') income += tx.amountCents;
       if (tx.type === 'expense') expense += tx.amountCents;
+      if (tx.type === 'transfer') transfer += tx.amountCents;
     }
-    return { income, expense, net: income - expense };
+    return { income, expense, transfer, net: income - expense };
   }, [filtered]);
 
   const dayGroups = useMemo(
@@ -252,12 +292,21 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   );
 
   const secondaryFilterCount =
-    (categoryFilter !== 'all' ? 1 : 0) + (accountFilter !== 'all' ? 1 : 0);
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (accountFilter !== 'all' ? 1 : 0) +
+    (filters.minAmountCents !== null || filters.maxAmountCents !== null
+      ? 1
+      : 0) +
+    (filters.sort !== 'date-desc' ? 1 : 0) +
+    (filters.period === 'custom' &&
+    (filters.customFrom || filters.customTo)
+      ? 1
+      : 0);
   const hasAnyFilter =
     query.trim() !== '' ||
     filterMode !== 'all' ||
     secondaryFilterCount > 0 ||
-    allMonths;
+    filters.period !== 'month';
 
   const accountFilterLabel =
     accountFilter === 'all'
@@ -275,11 +324,37 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           })();
 
   const clearFilters = () => {
-    setQuery('');
-    setFilterMode('all');
-    setAccountFilter('all');
-    setAllMonths(false);
+    setFilters({ ...DEFAULT_TRANSACTION_FILTERS });
+    setMinAmountInput('');
+    setMaxAmountInput('');
     onCategoryFilterChange('all');
+  };
+
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const bulkPlan = bulkDialog
+    ? planBulkAction(state.transactions, selectedIds, bulkDialog)
+    : null;
+
+  const confirmBulkAction = async () => {
+    if (!bulkDialog || !bulkPlan || bulkPlan.blockedReason || !onBulkAction) {
+      return;
+    }
+    const action = bulkDialog;
+    setBulkDialog(null);
+    await onBulkAction(
+      bulkPlan.targets.map((tx) => tx.id),
+      action,
+      action === 'recategorize' ? bulkCategory : undefined
+    );
+    setSelectedIds(new Set());
+    setSelecting(false);
   };
 
   const mask = (formatted: string) => (privacyHidden ? 'R$ ••••••' : formatted);
@@ -294,7 +369,33 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     link.href = url;
     link.setAttribute(
       'download',
-      `lumen-transacoes-${allMonths ? 'completo' : selectedMonth}.csv`
+      `lumen-transacoes-${filters.period === 'month' ? selectedMonth : filters.period}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportPdf = () => {
+    const periodLabel =
+      filters.period === 'month'
+        ? `Transações de ${selectedMonth}`
+        : filters.period === 'last30'
+          ? 'Transações dos últimos 30 dias'
+          : filters.period === 'custom'
+            ? 'Transações do intervalo selecionado'
+            : 'Transações (todos os meses)';
+    const blob = new Blob(
+      [buildTransactionsPdf(filtered, `Lumen — ${periodLabel}`) as BlobPart],
+      { type: 'application/pdf' }
+    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute(
+      'download',
+      `lumen-transacoes-${filters.period === 'month' ? selectedMonth : filters.period}.pdf`
     );
     document.body.appendChild(link);
     link.click();
@@ -326,8 +427,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       : tx.cardId
         ? 'na fatura'
         : 'pendente';
-
-  const todayISO = getTodayISO();
 
   /** Menu "⋯" da linha: editar, alternar situação e excluir. */
   const renderRowMenu = (tx: Transaction, openUp: boolean) => {
@@ -448,7 +547,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 shrink-0">
             <Button variant="tint"
               type="button"
               onClick={() => setImportOpen(true)}
@@ -466,6 +565,29 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <Download className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
               <span>Exportar CSV</span>
             </Button>
+            <Button variant="secondary"
+              type="button"
+              onClick={handleExportPdf}
+              disabled={filtered.length === 0}
+              className="sm:px-3.5 text-ink-strong shrink-0"
+            >
+              <Download className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
+              <span>Exportar PDF</span>
+            </Button>
+            {onBulkAction && (
+              <Button variant="secondary"
+                type="button"
+                aria-pressed={selecting}
+                onClick={() => {
+                  setSelecting((v) => !v);
+                  setSelectedIds(new Set());
+                }}
+                className="sm:px-3.5 text-ink-strong shrink-0"
+              >
+                <Check className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
+                <span>{selecting ? 'Cancelar seleção' : 'Selecionar'}</span>
+              </Button>
+            )}
             <Button
               type="button"
               onClick={onAddTransaction}
@@ -530,28 +652,32 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-full bg-surface-muted p-1"
+            className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-full bg-surface-muted p-1"
             role="group"
             aria-label="Período das transações"
           >
-            <Chip
-              tone="segment"
-              selected={!allMonths}
-              type="button"
-              aria-pressed={!allMonths}
-              onClick={() => setAllMonths(false)}
-            >
-              Este mês
-            </Chip>
-            <Chip
-              tone="segment"
-              selected={allMonths}
-              type="button"
-              aria-pressed={allMonths}
-              onClick={() => setAllMonths(true)}
-            >
-              Todos
-            </Chip>
+            {(
+              [
+                ['month', 'Este mês'],
+                ['last30', 'Últimos 30 dias'],
+                ['custom', 'Intervalo'],
+                ['all', 'Todos'],
+              ] as Array<[TransactionPeriod, string]>
+            ).map(([period, label]) => (
+              <Chip
+                key={period}
+                tone="segment"
+                selected={filters.period === period}
+                type="button"
+                aria-pressed={filters.period === period}
+                onClick={() => {
+                  setPeriod(period);
+                  if (period === 'custom') setMoreFiltersOpen(true);
+                }}
+              >
+                {label}
+              </Chip>
+            ))}
           </div>
 
           {categoryFilter !== 'all' && (
@@ -575,6 +701,55 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               className="max-w-full"
             >
               <span className="min-w-0 break-words text-left">{accountFilterLabel}</span>
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </Chip>
+          )}
+          {(filters.minAmountCents !== null ||
+            filters.maxAmountCents !== null) && (
+            <Chip
+              tone="tint"
+              type="button"
+              onClick={() => {
+                setFilters((prev) => ({
+                  ...prev,
+                  minAmountCents: null,
+                  maxAmountCents: null,
+                }));
+                setMinAmountInput('');
+                setMaxAmountInput('');
+              }}
+              aria-label="Remover filtro de faixa de valor"
+              className="max-w-full"
+            >
+              <span className="min-w-0 break-words text-left">
+                {filters.minAmountCents !== null &&
+                  `a partir de ${mask(formatBRL(filters.minAmountCents))}`}
+                {filters.minAmountCents !== null &&
+                  filters.maxAmountCents !== null &&
+                  ' · '}
+                {filters.maxAmountCents !== null &&
+                  `até ${mask(formatBRL(filters.maxAmountCents))}`}
+              </span>
+              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </Chip>
+          )}
+          {filters.sort !== 'date-desc' && (
+            <Chip
+              tone="tint"
+              type="button"
+              onClick={() =>
+                setFilters((prev) => ({ ...prev, sort: 'date-desc' }))
+              }
+              aria-label="Remover ordenação por valor"
+              className="max-w-full"
+            >
+              <span className="min-w-0 break-words text-left">
+                {filters.sort === 'amount-desc'
+                  ? 'Maior valor primeiro'
+                  : filters.sort === 'amount-asc'
+                    ? 'Menor valor primeiro'
+                    : 'Data mais antiga primeiro'}
+              </span>
               <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Chip>
           )}
@@ -616,6 +791,105 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   Cartão {c.issuer} {c.name}
                 </option>
               ))}
+            </select>
+
+            {filters.period === 'custom' && (
+              <>
+                <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
+                  De
+                  <input
+                    type="date"
+                    enterKeyHint="next"
+                    aria-label="Data inicial do intervalo"
+                    value={filters.customFrom}
+                    max={filters.customTo || undefined}
+                    onChange={(e) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        customFrom: e.target.value,
+                      }))
+                    }
+                    className="min-h-[44px] rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+                  />
+                </label>
+                <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
+                  Até
+                  <input
+                    type="date"
+                    enterKeyHint="done"
+                    aria-label="Data final do intervalo"
+                    value={filters.customTo}
+                    min={filters.customFrom || undefined}
+                    onChange={(e) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        customTo: e.target.value,
+                      }))
+                    }
+                    className="min-h-[44px] rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+                  />
+                </label>
+              </>
+            )}
+
+            <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
+              Valor de
+              <input
+                type="text"
+                enterKeyHint="next"
+                inputMode="decimal"
+                aria-label="Valor mínimo"
+                placeholder="0,00"
+                value={minAmountInput}
+                onChange={(e) => {
+                  setMinAmountInput(e.target.value);
+                  setFilters((prev) => ({
+                    ...prev,
+                    minAmountCents: e.target.value.trim()
+                      ? parseBRLInputToCents(e.target.value)
+                      : null,
+                  }));
+                }}
+                className="min-h-[44px] w-24 rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+              />
+            </label>
+            <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
+              até
+              <input
+                type="text"
+                enterKeyHint="done"
+                inputMode="decimal"
+                aria-label="Valor máximo"
+                placeholder="sem limite"
+                value={maxAmountInput}
+                onChange={(e) => {
+                  setMaxAmountInput(e.target.value);
+                  setFilters((prev) => ({
+                    ...prev,
+                    maxAmountCents: e.target.value.trim()
+                      ? parseBRLInputToCents(e.target.value)
+                      : null,
+                  }));
+                }}
+                className="min-h-[44px] w-24 rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+              />
+            </label>
+
+            <select
+              value={filters.sort}
+              onChange={(e) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  sort: e.target.value as TransactionSort,
+                }))
+              }
+              aria-label="Ordenar transações"
+              className="w-full sm:w-auto min-h-[44px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+            >
+              <option value="date-desc">Mais recentes primeiro</option>
+              <option value="date-asc">Mais antigas primeiro</option>
+              <option value="amount-desc">Maior valor primeiro</option>
+              <option value="amount-asc">Menor valor primeiro</option>
             </select>
 
             {hasAnyFilter && (
@@ -662,7 +936,69 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </dd>
           </div>
         </dl>
+        {totals.transfer > 0 && (
+          <p className="text-xs text-ink-muted">
+            Transferências de{' '}
+            <span className="font-numbers font-semibold text-ink">
+              {mask(formatBRL(totals.transfer))}
+            </span>{' '}
+            ficam fora dos totais de receitas e despesas.
+          </p>
+        )}
       </div>
+
+      {selecting && onBulkAction && (
+        <div className="lumen-card rounded-panel bg-card shadow-card p-3.5 flex flex-col gap-2.5">
+          <p className="text-sm font-semibold text-ink" aria-live="polite">
+            {selectedIds.size === 0
+              ? 'Toque nos lançamentos para selecionar'
+              : `${selectedIds.size} selecionado(s) · ${mask(
+                  formatBRL(
+                    state.transactions
+                      .filter((tx) => selectedIds.has(tx.id))
+                      .reduce((sum, tx) => sum + tx.amountCents, 0)
+                  )
+                )}`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" type="button"
+              onClick={() =>
+                setSelectedIds(new Set(visible.map((tx) => tx.id)))
+              }
+            >
+              Selecionar visíveis
+            </Button>
+            <Button variant="secondary" type="button"
+              disabled={selectedIds.size === 0}
+              onClick={() => setBulkDialog('paid')}
+            >
+              Marcar pagas
+            </Button>
+            <Button variant="secondary" type="button"
+              disabled={selectedIds.size === 0}
+              onClick={() => setBulkDialog('pending')}
+            >
+              Marcar pendentes
+            </Button>
+            <Button variant="secondary" type="button"
+              disabled={selectedIds.size === 0}
+              onClick={() => {
+                setBulkCategory(allCategoryNames(state.categories)[0] ?? '');
+                setBulkDialog('recategorize');
+              }}
+            >
+              Recategorizar
+            </Button>
+            <Button variant="secondary" type="button"
+              disabled={selectedIds.size === 0}
+              onClick={() => setBulkDialog('delete')}
+              className="text-danger-text"
+            >
+              Excluir
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Lista agrupada por dia */}
       <div className="lumen-card rounded-panel bg-card shadow-card overflow-hidden">
@@ -752,6 +1088,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     <li
                       key={tx.id}
                       onClick={(e) => {
+                        if (selecting) {
+                          if ((e.target as HTMLElement).closest('button, input')) return;
+                          toggleSelected(tx.id);
+                          return;
+                        }
                         // Toque na linha abre a edição; botões internos
                         // (chip, menu) cuidam das próprias ações.
                         if ((e.target as HTMLElement).closest('button')) return;
@@ -760,6 +1101,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       className="group relative px-4 sm:px-5 py-3 transition-colors hover:bg-surface-subtle/80 cursor-pointer"
                     >
                       <div className="flex items-start gap-3">
+                        {selecting && (
+                          <label className="flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center">
+                            <input
+                              type="checkbox"
+                              aria-label={`Selecionar ${tx.title}`}
+                              checked={selectedIds.has(tx.id)}
+                              onChange={() => toggleSelected(tx.id)}
+                              className="h-5 w-5 rounded border-border accent-accent-border"
+                            />
+                          </label>
+                        )}
                         <span
                           className="lumen-cat-icon mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
                           style={categoryColorStyle(tx.category)}
@@ -799,6 +1151,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                               )}
                               {dueBadge.label}
+                            </span>
+                          )}
+                          {isIncompleteInstallment(tx) && (
+                            <span className="mt-1.5 ml-1 inline-flex items-center gap-1 rounded-full border border-accent-border-softer bg-accent-tint px-2 py-0.5 text-xs font-semibold text-accent-text-deep">
+                              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                              Parcelas ausentes: registro antigo sem as
+                              outras parcelas
+                            </span>
+                          )}
+                          {tx.splitGroupId && (
+                            <span className="mt-1.5 ml-1 inline-flex items-center gap-1 rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted">
+                              Dividido em categorias
                             </span>
                           )}
                         </div>
@@ -876,6 +1240,77 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         )}
       </div>
+
+      {bulkDialog && bulkPlan && (
+        <ModalPortal>
+          <div
+            className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-scrim-60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulk-action-title"
+          >
+            <div
+              ref={bulkDialogRef}
+              className="w-full min-w-0 max-w-md animate-sheet-in lumen-modal-card rounded-sheet bg-card p-card-md sm:p-card-xl shadow-sheet"
+            >
+              <h2 id="bulk-action-title" className="text-base font-bold text-ink">
+                {bulkDialog === 'delete'
+                  ? 'Excluir lançamentos selecionados?'
+                  : bulkDialog === 'recategorize'
+                    ? 'Recategorizar selecionados'
+                    : bulkDialog === 'paid'
+                      ? 'Marcar como pagos?'
+                      : 'Marcar como pendentes?'}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                {selectedIds.size} lançamento(s), total de{' '}
+                <span className="font-numbers font-semibold text-ink">
+                  {mask(formatBRL(bulkPlan.totalCents))}
+                </span>
+                .
+                {bulkDialog === 'delete' &&
+                  ' Dá para desfazer logo depois.'}
+              </p>
+              {bulkPlan.blockedReason && (
+                <p role="alert" className="mt-2 text-sm font-medium text-danger-text">
+                  {bulkPlan.blockedReason}
+                </p>
+              )}
+              {bulkDialog === 'recategorize' && !bulkPlan.blockedReason && (
+                <select
+                  aria-label="Nova categoria"
+                  value={bulkCategory}
+                  onChange={(e) => setBulkCategory(e.target.value)}
+                  className="mt-3 min-h-[44px] w-full rounded-control border border-border bg-surface-subtle px-3 py-2 text-sm font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
+                >
+                  {allCategoryNames(state.categories).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Button variant="secondary" size="md" type="button"
+                  onClick={() => setBulkDialog(null)}
+                >
+                  Cancelar
+                </Button>
+                <Button size="md" type="button"
+                  disabled={
+                    Boolean(bulkPlan.blockedReason) ||
+                    (bulkDialog === 'recategorize' && !bulkCategory)
+                  }
+                  onClick={() => void confirmBulkAction()}
+                  className={bulkDialog === 'delete' ? 'bg-danger text-on-solid' : undefined}
+                >
+                  Confirmar
+                </Button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
 
       {deleteScopeTx && (
         <ModalPortal>

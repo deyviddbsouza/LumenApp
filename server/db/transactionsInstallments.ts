@@ -96,6 +96,19 @@ export function withTransactionsInstallments<TBase extends DbConstructor>(
       scope: InstallmentScope
     ): Promise<string[]> {
       if (scope === 'single') {
+        // Parte de lançamento dividido exclui o grupo inteiro: deixar
+        // uma parte órfã distorceria o total da compra.
+        const data = await this.getUserData(userId);
+        const target = data.transactions.find((t) => t.id === txId);
+        if (target?.splitGroupId) {
+          const members = data.transactions.filter(
+            (t) => t.splitGroupId === target.splitGroupId
+          );
+          for (const member of members) {
+            await this.deleteTransaction(userId, member.id);
+          }
+          return members.map((t) => t.id);
+        }
         await this.deleteTransaction(userId, txId);
         return [txId];
       }
@@ -104,6 +117,132 @@ export function withTransactionsInstallments<TBase extends DbConstructor>(
         await this.deleteTransaction(userId, target.id);
       }
       return targets.map((t) => t.id);
+    }
+
+    /**
+     * Substitui o grupo de divisão da linha âncora pelas linhas novas
+     * (editar a divisão, ou recolher para lançamento único). Reusa os
+     * ids existentes na ordem, cria os que faltam e soft-deleta os
+     * que sobram. REST/local é linha a linha (mesma ressalva dos
+     * grupos de parcelas); a validação da soma já veio da rota.
+     */
+    async replaceSplitGroup(
+      userId: string,
+      anchorId: string,
+      lines: Array<Omit<Transaction, 'id'>>
+    ): Promise<Transaction[]> {
+      const data = await this.getUserData(userId);
+      const anchor = data.transactions.find((t) => t.id === anchorId);
+      if (!anchor) {
+        throw new DbHttpError(404, 'Transação não encontrada.');
+      }
+      const members = anchor.splitGroupId
+        ? data.transactions.filter(
+            (t) => t.splitGroupId === anchor.splitGroupId
+          )
+        : [anchor];
+      const saved: Transaction[] = [];
+      for (let i = 0; i < lines.length; i++) {
+        const existing = members[i];
+        const line = lines[i]!;
+        saved.push(
+          existing
+            ? await this.upsertTransaction(
+                userId,
+                { ...line, id: existing.id, externalId: existing.externalId },
+                true
+              )
+            : await this.upsertTransaction(
+                userId,
+                { ...line, id: `tx_${crypto.randomUUID()}` },
+                false
+              )
+        );
+      }
+      for (const surplus of members.slice(lines.length)) {
+        await this.deleteTransaction(userId, surplus.id);
+      }
+      return saved;
+    }
+
+    /**
+     * Ação em lote (excluir/recategorizar/marcar paga/pendente) com as
+     * mesmas guardas do plano do cliente, repetidas no servidor:
+     * parcela em grupo fora; split só inteiro e nunca recategorizado.
+     * Idempotente: repetir a ação não muda o resultado (marcar paga
+     * quem já está paga é no-op; ids repetidos contam uma vez).
+     */
+    async bulkTransactionAction(
+      userId: string,
+      ids: string[],
+      action: 'delete' | 'recategorize' | 'paid' | 'pending',
+      category?: string
+    ): Promise<{ affectedIds: string[]; transactions: Transaction[] }> {
+      const uniqueIds = [...new Set(ids)];
+      const data = await this.getUserData(userId);
+      const byId = new Map(data.transactions.map((t) => [t.id, t]));
+      const targets = uniqueIds
+        .map((id) => byId.get(id))
+        .filter((t): t is Transaction => Boolean(t));
+      if (targets.length === 0) {
+        throw new DbHttpError(404, 'Nenhum lançamento encontrado.');
+      }
+      if (targets.some((t) => t.installmentGroupId)) {
+        throw new DbHttpError(
+          400,
+          'Parcela de compra parcelada não entra em ação em lote.'
+        );
+      }
+      const selected = new Set(uniqueIds);
+      for (const target of targets) {
+        if (!target.splitGroupId) continue;
+        if (action === 'recategorize') {
+          throw new DbHttpError(
+            400,
+            'Lançamento dividido não pode ser recategorizado em lote.'
+          );
+        }
+        const members = data.transactions.filter(
+          (t) => t.splitGroupId === target.splitGroupId
+        );
+        if (members.some((member) => !selected.has(member.id))) {
+          throw new DbHttpError(
+            400,
+            'Selecione todas as partes do lançamento dividido.'
+          );
+        }
+      }
+      if (action === 'recategorize' && !category?.trim()) {
+        throw new DbHttpError(400, 'Informe a nova categoria.');
+      }
+      const saved: Transaction[] = [];
+      for (const target of targets) {
+        if (action === 'delete') {
+          await this.deleteTransaction(userId, target.id);
+        } else if (action === 'recategorize') {
+          saved.push(
+            await this.upsertTransaction(
+              userId,
+              { ...target, category: category!.trim().slice(0, 80) },
+              true
+            )
+          );
+        } else {
+          saved.push(
+            target.status === action
+              ? target
+              : await this.upsertTransaction(
+                  userId,
+                  { ...target, status: action },
+                  true
+                )
+          );
+        }
+      }
+      return {
+        affectedIds: targets.map((t) => t.id),
+        transactions: saved,
+      };
     }
 
     /** Desfazer da exclusão por escopo: restaura os mesmos ids. */

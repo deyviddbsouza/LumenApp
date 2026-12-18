@@ -16,10 +16,19 @@ import type { Subscription, Transaction } from '../types/lumen.ts';
  *   no banco (migração 012, inclusive sobre soft-deleted) e o id do
  *   lançamento gerado é determinístico. Abrir em dois aparelhos não
  *   duplica; excluir o gerado não regenera a mesma ocorrência.
- * - Atraso: meses pulados geram as ocorrências passadas como
- *   pendentes (sem inventar pagamento), com teto por geração
- *   (MAX_CATCHUP_OCCURRENCES). Se o teto bater, a próxima cobrança
- *   continua no passado e a geração seguinte continua de onde parou.
+ * - Atraso NÃO inunda: por fonte, só a ocorrência vencida MAIS
+ *   RECENTE é gerada; as anteriores não são inventadas
+ *   retroativamente (quem lançou os meses passados à mão já tem os
+ *   registros; quem não lançou recebe aviso honesto de quantas
+ *   ficaram de fora e lança se valer). A próxima cobrança avança
+ *   para o futuro de qualquer forma. Correção do incidente de
+ *   2026-12-17: backlog de meses virou 18 "vencidos" de uma vez.
+ * - Série recorrente tem UMA raiz geradora: salário lançado à mão
+ *   em out/nov/dez com isRecurring nos três é a MESMA série — só a
+ *   raiz mais recente gera, e os meses das raízes manuais (e de
+ *   ocorrências já geradas por qualquer raiz da série) contam como
+ *   ocupados. Sem isso cada raiz gerava os meses seguintes e o
+ *   mesmo salário entrava 3x (causa do incidente acima).
  * - Dia âncora: cobrança dia 31 gera 28/29 em fevereiro e volta a
  *   31 em março (o clamp não gruda). A âncora da assinatura vive em
  *   `billingDay`; a do lançamento recorrente é o dia da raiz.
@@ -34,7 +43,8 @@ import type { Subscription, Transaction } from '../types/lumen.ts';
  *   (o usuário exclui as que não valeram) — nada some em silêncio.
  */
 
-export const MAX_CATCHUP_OCCURRENCES = 60;
+/** No máximo 1 ocorrência atrasada por fonte por abertura. */
+export const MAX_CATCHUP_OCCURRENCES = 1;
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -134,8 +144,10 @@ export interface SubscriptionOccurrencePlan {
   occurrenceDates: string[];
   /** Próxima cobrança após avançar os ciclos vencidos processados. */
   nextBillingDate: string;
-  /** True se o teto de recuperação parou antes de ficar futuro. */
+  /** Mantido por compatibilidade; backlog não capa mais, ele pula. */
   capped: boolean;
+  /** Ocorrências antigas puladas (não geradas retroativamente). */
+  skippedBacklog: number;
   /** Âncora efetiva usada (billingDay ou dia da data atual). */
   billingDay: number;
 }
@@ -159,6 +171,7 @@ export function planSubscriptionOccurrences(
     occurrenceDates: [],
     nextBillingDate: sub.nextBillingDate,
     capped: false,
+    skippedBacklog: 0,
     billingDay,
   };
   if (sub.status !== 'active') return plan;
@@ -166,23 +179,26 @@ export function planSubscriptionOccurrences(
   if (!isValidISODateString(todayISO)) return plan;
 
   const months = cycleMonths(sub.billingCycle);
+  const dueDates: string[] = [];
   let date = sub.nextBillingDate;
-  let processed = 0;
   while (date <= todayISO) {
-    if (processed >= MAX_CATCHUP_OCCURRENCES) {
-      plan.capped = true;
-      break;
-    }
-    if (
-      !existing.keys.has(occurrenceKey(sub.id, date)) &&
-      !existing.periods.has(
-        occurrencePeriodKey(sub.id, sub.billingCycle, date)
-      )
-    ) {
-      plan.occurrenceDates.push(date);
-    }
-    processed += 1;
+    dueDates.push(date);
     date = addMonthsAnchored(date, months, billingDay);
+  }
+  // Só a vencida mais recente nasce; as anteriores são backlog
+  // pulado (contado para o aviso honesto), nunca uma enxurrada.
+  const latest = dueDates[dueDates.length - 1];
+  for (const due of dueDates) {
+    const exists =
+      existing.keys.has(occurrenceKey(sub.id, due)) ||
+      existing.periods.has(
+        occurrencePeriodKey(sub.id, sub.billingCycle, due)
+      );
+    if (due === latest) {
+      if (!exists) plan.occurrenceDates.push(due);
+    } else if (!exists) {
+      plan.skippedBacklog += 1;
+    }
   }
   plan.nextBillingDate = date;
   return plan;
@@ -224,6 +240,7 @@ export function isRecurringRoot(tx: Transaction): boolean {
 export interface RecurringOccurrencePlan {
   occurrenceDates: string[];
   capped: boolean;
+  skippedBacklog: number;
 }
 
 /**
@@ -236,28 +253,123 @@ export function planRecurringTransactionOccurrences(
   todayISO: string,
   existing: ExistingOccurrences
 ): RecurringOccurrencePlan {
-  const plan: RecurringOccurrencePlan = { occurrenceDates: [], capped: false };
+  const plan: RecurringOccurrencePlan = {
+    occurrenceDates: [],
+    capped: false,
+    skippedBacklog: 0,
+  };
   if (!isRecurringRoot(root) || !isValidISODateString(todayISO)) return plan;
   const anchorDay = Number(root.date.slice(8, 10)) || 1;
-  // O teto conta só ocorrências NOVAS: sem cursor gravado, contar as
-  // já existentes travaria a recuperação de uma raiz antiga para
-  // sempre nas primeiras 60 (todas já geradas).
+  const dueDates: string[] = [];
   for (let k = 1; ; k += 1) {
     const date = addMonthsAnchored(root.date, k, anchorDay);
     if (date > todayISO) break;
-    if (
-      existing.keys.has(occurrenceKey(root.id, date)) ||
-      existing.periods.has(occurrencePeriodKey(root.id, 'monthly', date))
-    ) {
-      continue;
+    dueDates.push(date);
+  }
+  const latest = dueDates[dueDates.length - 1];
+  for (const due of dueDates) {
+    const exists =
+      existing.keys.has(occurrenceKey(root.id, due)) ||
+      existing.periods.has(occurrencePeriodKey(root.id, 'monthly', due));
+    if (due === latest) {
+      if (!exists) plan.occurrenceDates.push(due);
+    } else if (!exists) {
+      plan.skippedBacklog += 1;
     }
-    if (plan.occurrenceDates.length >= MAX_CATCHUP_OCCURRENCES) {
-      plan.capped = true;
-      break;
-    }
-    plan.occurrenceDates.push(date);
   }
   return plan;
+}
+
+/**
+ * Identidade da série recorrente: mesmo título/tipo/categoria/
+ * conta/cartão e mesmo dia âncora. Valor fora de propósito (salário
+ * varia); data fora (cada mês é uma raiz manual da mesma série).
+ */
+export function recurringSeriesKey(tx: Transaction): string {
+  const title = tx.title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  return [
+    title,
+    tx.type,
+    tx.category,
+    tx.accountId,
+    tx.targetAccountId ?? '',
+    tx.cardId ?? '',
+    tx.date.slice(8, 10),
+  ].join('|');
+}
+
+/**
+ * Raízes geradoras: uma por série, a mais recente. As raízes
+ * manuais antigas são ocorrências históricas da série, não fontes
+ * paralelas — era isso que duplicava o salário 3x.
+ */
+export function selectRecurringRoots(
+  transactions: Transaction[]
+): Transaction[] {
+  const bySeries = new Map<string, Transaction>();
+  for (const tx of transactions) {
+    if (!isRecurringRoot(tx)) continue;
+    const key = recurringSeriesKey(tx);
+    const current = bySeries.get(key);
+    if (
+      !current ||
+      tx.date > current.date ||
+      (tx.date === current.date && tx.id > current.id)
+    ) {
+      bySeries.set(key, tx);
+    }
+  }
+  return [...bySeries.values()];
+}
+
+/**
+ * Existentes enxergados pela raiz geradora: ocorrências geradas por
+ * QUALQUER raiz da série e os meses das raízes manuais contam como
+ * ocupados (remapeados para a raiz atual), para o mês já lançado à
+ * mão — ou já duplicado pelo bug antigo — não nascer de novo.
+ */
+export function existingOccurrencesForRoot(
+  root: Transaction,
+  transactions: Transaction[],
+  base: ExistingOccurrences
+): ExistingOccurrences {
+  const existing: ExistingOccurrences = {
+    keys: new Set(base.keys),
+    periods: new Set(base.periods),
+  };
+  const seriesKey = recurringSeriesKey(root);
+  const seriesRootIds = new Set(
+    transactions
+      .filter(
+        (tx) => isRecurringRoot(tx) && recurringSeriesKey(tx) === seriesKey
+      )
+      .map((tx) => tx.id)
+  );
+  for (const tx of transactions) {
+    if (seriesRootIds.has(tx.id)) {
+      existing.periods.add(
+        occurrencePeriodKey(root.id, 'monthly', tx.date)
+      );
+    }
+    if (
+      tx.recurrenceSourceId &&
+      seriesRootIds.has(tx.recurrenceSourceId) &&
+      tx.recurrenceOccurrenceDate
+    ) {
+      existing.keys.add(
+        occurrenceKey(root.id, tx.recurrenceOccurrenceDate)
+      );
+      existing.periods.add(
+        occurrencePeriodKey(root.id, 'monthly', tx.recurrenceOccurrenceDate)
+      );
+    }
+  }
+  return existing;
 }
 
 /** Lançamento pendente de uma ocorrência de recorrente mensal. */

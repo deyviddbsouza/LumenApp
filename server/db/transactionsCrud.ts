@@ -20,8 +20,8 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                SET title = $1, amount_cents = $2, type = $3, category = $4, account_id = $5,
                    target_account_id = $6, card_id = $7, date = $8, status = $9,
                    is_recurring = $10, installment_current = $11, installment_total = $12, installment_group_id = COALESCE($13, installment_group_id), notes = $14,
-                   external_id = COALESCE($15, external_id), recurrence_source_id = COALESCE($16, recurrence_source_id), recurrence_occurrence_date = COALESCE($17, recurrence_occurrence_date), updated_at = NOW()
-               WHERE id = $18 AND user_id = $19 AND deleted_at IS NULL`,
+                   external_id = COALESCE($15, external_id), recurrence_source_id = COALESCE($16, recurrence_source_id), recurrence_occurrence_date = COALESCE($17, recurrence_occurrence_date), split_group_id = COALESCE($18, split_group_id), updated_at = NOW()
+               WHERE id = $19 AND user_id = $20 AND deleted_at IS NULL`,
               [
                 tx.title,
                 tx.amountCents,
@@ -40,6 +40,7 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                 tx.externalId ?? null,
                 tx.recurrenceSourceId ?? null,
                 tx.recurrenceOccurrenceDate ?? null,
+                tx.splitGroupId ?? null,
                 tx.id,
                 userId,
               ]
@@ -50,8 +51,8 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
           } else {
             await this.pool.query(
               `INSERT INTO public.lumen_transactions
-               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, recurrence_source_id, recurrence_occurrence_date, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW())`,
+               (id, user_id, title, amount_cents, type, category, account_id, target_account_id, card_id, date, status, is_recurring, installment_current, installment_total, installment_group_id, notes, external_id, recurrence_source_id, recurrence_occurrence_date, split_group_id, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW())`,
               [
                 tx.id,
                 userId,
@@ -72,6 +73,7 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
                 tx.externalId ?? null,
                 tx.recurrenceSourceId ?? null,
                 tx.recurrenceOccurrenceDate ?? null,
+                tx.splitGroupId ?? null,
               ]
             );
           }
@@ -100,6 +102,10 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
           delete (payload as Record<string, unknown>)
             .recurrence_occurrence_date;
         }
+        // Editar sem grupo de divisão preserva o vínculo já gravado.
+        if (isEdit && !tx.splitGroupId) {
+          delete (payload as Record<string, unknown>).split_group_id;
+        }
         const attempt = (body: typeof payload) =>
           isEdit
             ? admin
@@ -117,6 +123,7 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
           delete legacy.installment_group_id;
           delete legacy.recurrence_source_id;
           delete legacy.recurrence_occurrence_date;
+          delete legacy.split_group_id;
           ({ data, error } = await attempt(legacy as typeof payload));
         }
         throwIfRestError(
@@ -146,6 +153,7 @@ export function withTransactionsCrud<TBase extends DbConstructor>(Base: TBase) {
               recurrenceOccurrenceDate:
                 tx.recurrenceOccurrenceDate ??
                 existing.recurrenceOccurrenceDate,
+              splitGroupId: tx.splitGroupId ?? existing.splitGroupId,
             }
           : tx;
       if (saved.externalId) {

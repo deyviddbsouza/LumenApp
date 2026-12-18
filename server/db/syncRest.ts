@@ -91,6 +91,7 @@ export function withSyncRest<TBase extends DbConstructor>(Base: TBase) {
             installment_group_id: t.installmentGroupId ?? null,
             recurrence_source_id: t.recurrenceSourceId ?? null,
             recurrence_occurrence_date: t.recurrenceOccurrenceDate ?? null,
+            split_group_id: t.splitGroupId ?? null,
             notes: t.notes ?? null,
             external_id:
               t.externalId ??

@@ -1,6 +1,10 @@
 import { lumenDb } from '../db.ts';
 import type { Transaction } from '../../src/types/lumen.ts';
 import {
+  validateSplitParts,
+  type SplitPart,
+} from '../../src/utils/transactionSplits.ts';
+import {
   isNonEmptyString,
   isPositiveCents,
   isValidCents,
@@ -21,6 +25,8 @@ export type ParsedTransactionInput = Omit<Transaction, 'id'> & {
   installmentAmountMode?: 'total' | 'installment';
   /** Escopo de edição de parcela em grupo (só no PUT; não é gravado). */
   installmentScope?: 'single' | 'future' | 'all';
+  /** Partes do lançamento dividido (não é gravado como campo). */
+  splits?: SplitPart[];
 };
 
 export function parseTransactionInput(
@@ -116,12 +122,45 @@ export function parseTransactionInput(
     externalId = notes.match(/FITID:([^\s·]+)/)?.[1]?.slice(0, 255);
   }
 
+  // Divisão em categorias: partes somando o total; combinações que
+  // distorceriam dinheiro (transferência/parcelado/recorrente) fora.
+  let splits: SplitPart[] | undefined;
+  if (b.splits !== undefined && b.splits !== null) {
+    if (!Array.isArray(b.splits)) return 'Divisão inválida.';
+    splits = b.splits.map((part) => {
+      const record = (part ?? {}) as Record<string, unknown>;
+      return {
+        category: isNonEmptyString(record.category)
+          ? record.category.trim().slice(0, 80)
+          : '',
+        amountCents:
+          typeof record.amountCents === 'number' ? record.amountCents : 0,
+      };
+    });
+    if (splits.length === 0) splits = undefined;
+    else {
+      if (type === 'transfer') {
+        return 'Transferência não pode ser dividida em categorias.';
+      }
+      if (installmentTotal !== undefined) {
+        return 'Compra parcelada não pode ser dividida em categorias.';
+      }
+      if (Boolean(b.isRecurring)) {
+        return 'Lançamento recorrente não pode ser dividido em categorias.';
+      }
+      const splitError = validateSplitParts(splits, b.amountCents);
+      if (splitError) return splitError;
+    }
+  }
+
   return {
     title: b.title.trim().slice(0, 160),
     amountCents: b.amountCents,
     type,
     category: isNonEmptyString(b.category) ? b.category.trim().slice(0, 80) : 'Outros',
-    accountId,
+    // Compra no cartão pertence ao cartão: account_id vazio, nunca a
+    // primeira conta (registros antigos são tratados na leitura).
+    accountId: cardId && type !== 'transfer' ? '' : accountId,
     targetAccountId,
     cardId,
     date: b.date,
@@ -144,5 +183,6 @@ export function parseTransactionInput(
         : undefined,
     notes,
     externalId,
+    splits,
   };
 }

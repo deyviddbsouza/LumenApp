@@ -4,6 +4,7 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { IntroSplash } from './components/IntroSplash.tsx';
 import { installEnterKeyNext } from './utils/enterKeyNext.ts';
+import { installPinchZoomGuard } from './utils/pinchZoomGuard.ts';
 // Fontes hospedadas localmente (font-display: swap nos @font-face do
 // Fontsource) — sem Google Fonts: sem requisição bloqueante nem terceiros.
 import '@fontsource-variable/plus-jakarta-sans';
@@ -73,6 +74,10 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 // Enter em campo com enterKeyHint="next" avança o foco em vez de
 // submeter o formulário no meio (ver utils/enterKeyNext).
 installEnterKeyNext();
+
+// Pinça no iPhone/PWA recortava o layout fixo (barra inferior e
+// safe areas fora do lugar): guarda de gesto, rolagem intacta.
+installPinchZoomGuard();
 
 // A intro fica fora do App para não remontar (e reiniciar a animação)
 // quando ele troca entre loading, login e tela principal.

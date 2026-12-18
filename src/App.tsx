@@ -34,6 +34,7 @@ import { OverviewView } from './components/views/OverviewView';
 import { ViewSkeleton } from './components/ViewSkeleton';
 import { buildReminders, type Reminder } from './utils/reminders';
 import { installmentGroupSize } from './utils/installments';
+import { splitGroupMembers } from './utils/transactionSplits';
 import { useAuth } from './hooks/useAuth';
 import { useData } from './hooks/useData';
 import { useModals } from './hooks/useModals';
@@ -257,6 +258,7 @@ export default function App() {
     handleImportTransactions,
     handleTogglePaid,
     deleteTransactionWithUndo,
+    handleBulkTransactionAction,
     handleSaveAccount,
     handleAdjustAccountBalance,
     confirmDeleteAccount,
@@ -630,6 +632,7 @@ export default function App() {
                   onEditTransaction={openEditTransaction}
                   onTogglePaid={handleTogglePaid}
                   onDeleteTransaction={deleteTransactionWithUndo}
+                  onBulkAction={handleBulkTransactionAction}
                   onImportTransactions={handleImportTransactions}
                   onAdjustAccountBalance={handleAdjustAccountBalance}
                 />
@@ -751,6 +754,16 @@ export default function App() {
           editingTx
             ? installmentGroupSize(state.transactions, editingTx)
             : 1
+        }
+        splitParts={
+          editingTx?.splitGroupId
+            ? splitGroupMembers(state.transactions, editingTx).map(
+                (part) => ({
+                  category: part.category,
+                  amountCents: part.amountCents,
+                })
+              )
+            : undefined
         }
         defaultMode={txModalMode}
         onClose={() => {

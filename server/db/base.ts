@@ -96,7 +96,7 @@ export interface DbBase {
     userId: string,
     data: UserFinancialData,
     todayISO?: string
-  ): Promise<{ count: number; capped: boolean; attempted: boolean }>;
+  ): Promise<{ count: number; capped: boolean; skippedBacklog: number; attempted: boolean }>;
 }
 
 export type DbConstructor<T = DbBase> = new (...args: any[]) => T;
