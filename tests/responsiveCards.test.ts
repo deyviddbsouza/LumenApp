@@ -14,6 +14,7 @@ const app = read('../src/App.tsx');
 const overview = [
   '../src/components/views/OverviewView.tsx',
   '../src/components/views/overview/BalanceHero.tsx',
+  '../src/components/views/overview/KpiStrip.tsx',
   '../src/components/views/overview/OverviewSections.tsx',
 ]
   .map(read)
@@ -37,10 +38,10 @@ describe('Cards por breakpoint (celular/tablet/desktop)', () => {
 
   test('Principal: tablet em 2 colunas, largura cheia só onde faz sentido', () => {
     expect(overview).toContain('md:grid md:grid-cols-2 md:items-start');
-    // Saldo, onboarding, ações rápidas e alertas ocupam a linha;
-    // planejamento+categorias, evolução+balanço, contas+cartões em
-    // pares — leitura por linha na ordem 1→7.
-    expect(overview.match(/md:col-span-2/g)?.length).toBe(4);
+    // Indicadores, saldo, onboarding, ações rápidas e alertas
+    // ocupam a linha; planejamento+categorias, evolução+balanço,
+    // contas+cartões em pares — leitura por linha na ordem 1→7.
+    expect(overview.match(/md:col-span-2/g)?.length).toBe(5);
     // Desktop mantém as duas colunas rebalanceadas.
     expect(overview).toContain(
       'lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]'

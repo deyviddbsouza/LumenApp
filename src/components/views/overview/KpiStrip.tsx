@@ -1,5 +1,6 @@
-// Faixa de indicadores no topo da Principal, logo depois do saldo
-// (item 1 da ordem de leitura: saldo e resumo). Quatro tiles:
+// Faixa de indicadores no topo da Principal, antes das duas
+// colunas e sem classe de ordem (aparece primeiro em qualquer
+// breakpoint). Quatro tiles:
 // orçamento do mês, fatura em aberto, metas e saldo projetado.
 // Nenhum número é recalculado aqui além de somas sobre fontes que a
 // tela já computou (budgetsForMonth, cardInvoices, reminders).
@@ -175,14 +176,10 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
       : 'Dentro do limite';
 
   return (
-    <section
-      aria-label="Indicadores do mês"
-      className="order-2 md:col-span-2"
-    >
-      {/* 2x2 no celular; 4 em linha no tablet (largura cheia) e no
-          desktop largo. No lg a coluna principal é estreita demais
-          para 4 tiles sem apertar os valores, então volta a 2x2. */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+    <div role="region" aria-label="Indicadores do mês" className="md:col-span-2">
+      {/* 2x2 no celular; 4 em linha do tablet em diante, sempre em
+          largura cheia (a faixa fica fora das duas colunas). */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <button
           type="button"
           onClick={() => onNavigate('budgets')}
@@ -263,9 +260,11 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
                 {mask(formatBRL(invoices.openCents))}
               </span>
               <span className={subClass}>
-                {invoices.openCents === 0
-                  ? 'Nada a pagar agora'
-                  : `${invoices.cardsCount} ${invoices.cardsCount === 1 ? 'cartão' : 'cartões'}`}
+                {privacyHidden
+                  ? '•• cartões'
+                  : invoices.openCents === 0
+                    ? 'Nada a pagar agora'
+                    : `${invoices.cardsCount} ${invoices.cardsCount === 1 ? 'cartão' : 'cartões'}`}
               </span>
             </>
           )}
@@ -278,7 +277,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
             goalsSummary.goalsCount === 0
               ? 'Metas: nenhuma meta criada. Ver planejamento'
               : privacyHidden
-                ? `Metas: valores ocultos${goalsSummary.lateCount > 0 ? `, ${goalsSummary.lateCount} ${goalsSummary.lateCount === 1 ? 'atrasada' : 'atrasadas'}` : ''}. Ver planejamento`
+                ? `Metas: valores ocultos${goalsSummary.lateCount > 0 ? ', com metas atrasadas' : ''}. Ver planejamento`
                 : `Metas: ${goalsSummary.pct}% do total guardado${goalsSummary.lateCount > 0 ? `, ${goalsSummary.lateCount} ${goalsSummary.lateCount === 1 ? 'atrasada' : 'atrasadas'}` : ''}. Ver planejamento`
           }
           className={`${tileClass} lumen-press cursor-pointer`}
@@ -299,14 +298,15 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
               </span>
               <span className={subClass}>
                 {privacyHidden
-                  ? `${goalsSummary.goalsCount} ${goalsSummary.goalsCount === 1 ? 'meta' : 'metas'}`
+                  ? '•• metas'
                   : `${mask(formatBRL(goalsSummary.currentCents))} de ${mask(formatBRL(goalsSummary.targetCents))}`}
               </span>
               {goalsSummary.lateCount > 0 && (
                 <span className="flex items-center gap-1 text-xs font-semibold text-attention-text">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {goalsSummary.lateCount}{' '}
-                  {goalsSummary.lateCount === 1 ? 'atrasada' : 'atrasadas'}
+                  {privacyHidden
+                    ? '•• atrasadas'
+                    : `${goalsSummary.lateCount} ${goalsSummary.lateCount === 1 ? 'atrasada' : 'atrasadas'}`}
                 </span>
               )}
             </>
@@ -327,7 +327,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
               <span className="flex items-center gap-1 text-xs font-semibold text-expense-text">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Fica negativo
-                {projected.projectedDate
+                {!privacyHidden && projected.projectedDate
                   ? ` em ${formatDateBR(projected.projectedDate)}`
                   : ''}
               </span>
@@ -345,11 +345,13 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
                 <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
                 Em dia
               </span>
-              <span className={subClass}>Próximos 30 dias</span>
+              <span className={subClass}>
+                {privacyHidden ? 'Nos próximos dias' : 'Próximos 30 dias'}
+              </span>
             </>
           )}
         </div>
       </div>
-    </section>
+    </div>
   );
 };

@@ -129,7 +129,7 @@ describe('Faixa de indicadores (interface)', () => {
     expect(onNavigate).toHaveBeenCalledWith('budgets');
   });
 
-  test('privacidade mascara valores e percentuais', () => {
+  test('privacidade mascara valores, percentuais e contagens', () => {
     const { container } = render(
       <KpiStrip
         {...baseProps({
@@ -154,8 +154,15 @@ describe('Faixa de indicadores (interface)', () => {
     expect(text).not.toContain('25%');
     expect(text).not.toContain('491,60');
     expect(text).not.toContain('320,50');
-    // O estado continua legível sem o número.
+    // O estado continua legível sem o número: contagens e a data
+    // da projeção também somem.
     expect(text).toContain('Fica negativo');
-    expect(text).toContain('1 atrasada');
+    expect(text).toContain('•• atrasadas');
+    expect(text).toContain('•• metas');
+    expect(text).toContain('•• cartões');
+    expect(text).not.toContain('1 atrasada');
+    expect(text).not.toContain('2 metas');
+    expect(text).not.toContain('1 cartão');
+    expect(text).not.toContain('05 de jan');
   });
 });
