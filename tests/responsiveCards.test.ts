@@ -21,7 +21,12 @@ const overview = [
 const accounts = read('../src/components/views/AccountsAndCardsView.tsx');
 const budgets = read('../src/components/views/BudgetsAndGoalsView.tsx');
 const profile = read('../src/components/views/ProfileView.tsx');
-const transactions = read('../src/components/views/TransactionsView.tsx');
+const transactions = [
+  '../src/components/views/TransactionsView.tsx',
+  '../src/components/views/transactions/TransactionsToolbar.tsx',
+]
+  .map(read)
+  .join('\n');
 
 describe('Cards por breakpoint (celular/tablet/desktop)', () => {
   test('container centralizado com respiro por breakpoint', () => {

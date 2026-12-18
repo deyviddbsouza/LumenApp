@@ -1,18 +1,13 @@
-import { Button, IconButton, Chip } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
   Check,
-  ChevronDown,
   Clock,
-  Download,
-  FileUp,
   MoreVertical,
   Pencil,
   Plus,
-  Search,
-  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -23,7 +18,6 @@ import {
   formatBRL,
   formatCentsToInput,
   getTodayISO,
-  parseBRLInputToCents,
 } from '../../utils/formatters';
 import { allCategoryNames } from '../../utils/categories';
 import { groupTransactionsByDay } from '../../utils/transactionGroups';
@@ -44,15 +38,16 @@ import {
   type TransactionFilterMode,
   type TransactionListFilters,
   type TransactionPeriod,
-  type TransactionSort,
 } from '../../utils/transactionsList';
 import { categoryColorStyle, categoryIcon } from '../categoryIcons';
-import { ModalPortal } from '../ModalPortal';
-import { useModalA11y } from '../useModalA11y';
 import {
   installmentGroupSize,
   type InstallmentScope,
 } from '../../utils/installments';
+import { TransactionsToolbar } from './transactions/TransactionsToolbar';
+import { BulkSelectionBar } from './transactions/BulkSelectionBar';
+import { BulkActionDialog } from './transactions/BulkActionDialog';
+import { DeleteInstallmentScopeDialog } from './transactions/DeleteInstallmentScopeDialog';
 
 // Modal pesado (parser de extrato): só baixa ao abrir a importação.
 // O chunk fica no precache do PWA, então abrir offline continua ok;
@@ -92,16 +87,6 @@ interface TransactionsViewProps {
 }
 
 type FilterMode = TransactionFilterMode;
-
-const FILTER_TABS: Array<{ id: FilterMode; label: string }> = [
-  { id: 'all', label: 'Todas' },
-  { id: 'income', label: 'Receitas' },
-  { id: 'expense', label: 'Despesas' },
-  { id: 'card', label: 'Cartão' },
-  { id: 'transfer', label: 'Transferências' },
-  { id: 'pending', label: 'Pendentes' },
-];
-
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
   state,
@@ -157,10 +142,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   );
   const [bulkDialog, setBulkDialog] = useState<BulkAction | null>(null);
   const [bulkCategory, setBulkCategory] = useState('');
-  const bulkDialogRef = useModalA11y<HTMLDivElement>(
-    Boolean(bulkDialog),
-    () => setBulkDialog(null)
-  );
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -177,10 +158,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [importOpen, setImportOpen] = useState(false);
   const [deleteScopeTx, setDeleteScopeTx] = useState<Transaction | null>(
     null
-  );
-  const deleteScopeRef = useModalA11y<HTMLDivElement>(
-    Boolean(deleteScopeTx),
-    () => setDeleteScopeTx(null)
   );
   const [visibleCount, setVisibleCount] = useState(TRANSACTIONS_PAGE_SIZE);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -551,510 +528,61 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6 w-full max-w-5xl mx-auto">
-      {/* Toolbar + resumo compacto */}
-      <div className="lumen-card rounded-panel bg-card shadow-card p-3.5 sm:p-card-md flex flex-col gap-3.5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="relative w-full md:max-w-sm">
-            <Search
-              className="h-4 w-4 text-ink-faint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              enterKeyHint="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Nome, categoria ou valor"
-              aria-label="Buscar transação por nome, categoria ou valor"
-              className="w-full min-h-[48px] rounded-card border border-border bg-surface-subtle pl-10 pr-4 py-3 text-sm text-ink placeholder:text-ink-placeholder focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 shrink-0">
-            <Button variant="tint"
-              type="button"
-              onClick={() => setImportOpen(true)}
-              className="text-ink-strong shrink-0"
-            >
-              <FileUp className="h-3.5 w-3.5 text-accent-text-strong" aria-hidden="true" />
-              <span>Importar extrato</span>
-            </Button>
-            <Button variant="secondary"
-              type="button"
-              onClick={handleExportCsv}
-              disabled={filtered.length === 0}
-              className="sm:px-3.5 text-ink-strong shrink-0"
-            >
-              <Download className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
-              <span>Exportar CSV</span>
-            </Button>
-            <Button variant="secondary"
-              type="button"
-              onClick={handleExportPdf}
-              disabled={filtered.length === 0}
-              className="sm:px-3.5 text-ink-strong shrink-0"
-            >
-              <Download className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
-              <span>Exportar PDF</span>
-            </Button>
-            {onBulkAction && (
-              <Button variant="secondary"
-                type="button"
-                aria-pressed={selecting}
-                onClick={() => {
-                  setSelecting((v) => !v);
-                  setSelectedIds(new Set());
-                }}
-                className="sm:px-3.5 text-ink-strong shrink-0"
-              >
-                <Check className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
-                <span>{selecting ? 'Cancelar seleção' : 'Selecionar'}</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              onClick={onAddTransaction}
-              className="sm:px-3.5 shrink-0"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Nova transação</span>
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full py-0.5"
-            role="group"
-            aria-label="Filtrar por tipo"
-          >
-            {FILTER_TABS.map((tab) => (
-              <Chip
-                key={tab.id}
-                type="button"
-                selected={filterMode === tab.id}
-                aria-pressed={filterMode === tab.id}
-                onClick={() => setFilterMode(tab.id)}
-              >
-                {tab.label}
-              </Chip>
-            ))}
-          </div>
-
-          <Chip
-            tone="outline"
-            selected={secondaryFilterCount > 0}
-            type="button"
-            aria-expanded={moreFiltersOpen}
-            aria-controls="transactions-more-filters"
-            aria-label={
-              secondaryFilterCount > 0
-                ? `Mais filtros, ${secondaryFilterCount} ativo${secondaryFilterCount > 1 ? 's' : ''}`
-                : 'Mais filtros'
-            }
-            onClick={() => setMoreFiltersOpen((v) => !v)}
-            className={`relative ml-auto inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring ${
-              secondaryFilterCount > 0
-                ? 'border-accent-border-softer bg-accent-tint text-accent-text-deep'
-                : 'border-border text-ink-muted hover:bg-surface-subtle-hover hover:text-ink-hover'
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Mais filtros</span>
-            {secondaryFilterCount > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 font-numbers text-xs font-bold text-on-accent">
-                {secondaryFilterCount}
-              </span>
-            )}
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform ${moreFiltersOpen ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-          </Chip>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-full bg-surface-muted p-1"
-            role="group"
-            aria-label="Período das transações"
-          >
-            {(
-              [
-                ['month', 'Este mês'],
-                ['last30', 'Últimos 30 dias'],
-                ['custom', 'Intervalo'],
-                ['all', 'Todos'],
-              ] as Array<[TransactionPeriod, string]>
-            ).map(([period, label]) => (
-              <Chip
-                key={period}
-                tone="segment"
-                selected={filters.period === period}
-                type="button"
-                aria-pressed={filters.period === period}
-                onClick={() => {
-                  setPeriod(period);
-                  if (period === 'custom') setMoreFiltersOpen(true);
-                }}
-              >
-                {label}
-              </Chip>
-            ))}
-          </div>
-
-          {categoryFilter !== 'all' && (
-            <Chip
-              tone="tint"
-              type="button"
-              onClick={() => onCategoryFilterChange('all')}
-              aria-label={`Remover filtro de categoria ${categoryFilter}`}
-              className="max-w-full"
-            >
-              <span className="min-w-0 break-words text-left">{categoryFilter}</span>
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </Chip>
-          )}
-          {accountFilterLabel && (
-            <Chip
-              tone="tint"
-              type="button"
-              onClick={() => setAccountFilter('all')}
-              aria-label={`Remover filtro de conta ${accountFilterLabel}`}
-              className="max-w-full"
-            >
-              <span className="min-w-0 break-words text-left">{accountFilterLabel}</span>
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </Chip>
-          )}
-          {(filters.minAmountCents !== null ||
-            filters.maxAmountCents !== null) && (
-            <Chip
-              tone="tint"
-              type="button"
-              onClick={() => {
-                setFilters((prev) => ({
-                  ...prev,
-                  minAmountCents: null,
-                  maxAmountCents: null,
-                }));
-                setMinAmountInput('');
-                setMaxAmountInput('');
-              }}
-              aria-label="Remover filtro de faixa de valor"
-              className="max-w-full"
-            >
-              <span className="min-w-0 break-words text-left">
-                {filters.minAmountCents !== null &&
-                  `a partir de ${mask(formatBRL(filters.minAmountCents))}`}
-                {filters.minAmountCents !== null &&
-                  filters.maxAmountCents !== null &&
-                  ' · '}
-                {filters.maxAmountCents !== null &&
-                  `até ${mask(formatBRL(filters.maxAmountCents))}`}
-              </span>
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </Chip>
-          )}
-          {filters.reconciled !== 'all' && (
-            <Chip
-              tone="tint"
-              type="button"
-              onClick={() =>
-                setFilters((prev) => ({ ...prev, reconciled: 'all' }))
-              }
-              aria-label="Remover filtro de conferência"
-              className="max-w-full"
-            >
-              <span className="min-w-0 break-words text-left">
-                {filters.reconciled === 'yes'
-                  ? 'Conferidos com o extrato'
-                  : 'Não conferidos'}
-              </span>
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </Chip>
-          )}
-          {filters.sort !== 'date-desc' && (
-            <Chip
-              tone="tint"
-              type="button"
-              onClick={() =>
-                setFilters((prev) => ({ ...prev, sort: 'date-desc' }))
-              }
-              aria-label="Remover ordenação por valor"
-              className="max-w-full"
-            >
-              <span className="min-w-0 break-words text-left">
-                {filters.sort === 'amount-desc'
-                  ? 'Maior valor primeiro'
-                  : filters.sort === 'amount-asc'
-                    ? 'Menor valor primeiro'
-                    : 'Data mais antiga primeiro'}
-              </span>
-              <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </Chip>
-          )}
-        </div>
-
-        {moreFiltersOpen && (
-          <div
-            id="transactions-more-filters"
-            className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 rounded-card bg-surface-subtle border border-border-subtle p-2.5"
-          >
-            <select
-              value={categoryFilter}
-              onChange={(e) => onCategoryFilterChange(e.target.value)}
-              aria-label="Filtrar por categoria"
-              className="w-full sm:w-auto min-h-[44px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-            >
-              <option value="all">Todas as categorias</option>
-              {allCategoryNames(state.categories).map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={accountFilter}
-              onChange={(e) => setAccountFilter(e.target.value)}
-              aria-label="Filtrar por conta ou cartão"
-              className="w-full sm:w-auto min-h-[44px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-            >
-              <option value="all">Todas contas e cartões</option>
-              {state.accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.institution} · {acc.name}
-                </option>
-              ))}
-              {state.cards.map((c) => (
-                <option key={c.id} value={`card:${c.id}`}>
-                  Cartão {c.issuer} {c.name}
-                </option>
-              ))}
-            </select>
-
-            {filters.period === 'custom' && (
-              <>
-                <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
-                  De
-                  <input
-                    type="date"
-                    enterKeyHint="next"
-                    aria-label="Data inicial do intervalo"
-                    value={filters.customFrom}
-                    max={filters.customTo || undefined}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        customFrom: e.target.value,
-                      }))
-                    }
-                    className="min-h-[44px] rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-                  />
-                </label>
-                <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
-                  Até
-                  <input
-                    type="date"
-                    enterKeyHint="done"
-                    aria-label="Data final do intervalo"
-                    value={filters.customTo}
-                    min={filters.customFrom || undefined}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        customTo: e.target.value,
-                      }))
-                    }
-                    className="min-h-[44px] rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-                  />
-                </label>
-              </>
-            )}
-
-            <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
-              Valor de
-              <input
-                type="text"
-                enterKeyHint="next"
-                inputMode="decimal"
-                aria-label="Valor mínimo"
-                placeholder="0,00"
-                value={minAmountInput}
-                onChange={(e) => {
-                  setMinAmountInput(e.target.value);
-                  setFilters((prev) => ({
-                    ...prev,
-                    minAmountCents: e.target.value.trim()
-                      ? parseBRLInputToCents(e.target.value)
-                      : null,
-                  }));
-                }}
-                className="min-h-[44px] w-24 rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-              />
-            </label>
-            <label className="flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-muted">
-              até
-              <input
-                type="text"
-                enterKeyHint="done"
-                inputMode="decimal"
-                aria-label="Valor máximo"
-                placeholder="sem limite"
-                value={maxAmountInput}
-                onChange={(e) => {
-                  setMaxAmountInput(e.target.value);
-                  setFilters((prev) => ({
-                    ...prev,
-                    maxAmountCents: e.target.value.trim()
-                      ? parseBRLInputToCents(e.target.value)
-                      : null,
-                  }));
-                }}
-                className="min-h-[44px] w-24 rounded-control border border-border bg-card px-2.5 py-1.5 text-xs font-numbers text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-              />
-            </label>
-
-            <select
-              value={filters.reconciled}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  reconciled: e.target.value as TransactionListFilters['reconciled'],
-                }))
-              }
-              aria-label="Filtrar por conferência com o extrato"
-              className="w-full sm:w-auto min-h-[44px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-            >
-              <option value="all">Conferidos e não conferidos</option>
-              <option value="yes">Conferidos com o extrato</option>
-              <option value="no">Não conferidos</option>
-            </select>
-
-            <select
-              value={filters.sort}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  sort: e.target.value as TransactionSort,
-                }))
-              }
-              aria-label="Ordenar transações"
-              className="w-full sm:w-auto min-h-[44px] rounded-control border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-            >
-              <option value="date-desc">Mais recentes primeiro</option>
-              <option value="date-asc">Mais antigas primeiro</option>
-              <option value="amount-desc">Maior valor primeiro</option>
-              <option value="amount-asc">Menor valor primeiro</option>
-            </select>
-
-            {hasAnyFilter && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1 rounded-control px-3 py-1.5 text-xs font-semibold text-ink-muted hover:text-ink-hover hover:bg-card-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring sm:ml-auto"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Limpar filtros</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 border-t border-border-subtle pt-3.5">
-          <div className="min-w-0">
-            <dt className="text-xs text-ink-muted">Receitas</dt>
-            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-income-text whitespace-nowrap">
-              {mask(formatBRL(totals.income, true))}
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-xs text-ink-muted">Despesas</dt>
-            <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-expense-text whitespace-nowrap">
-              {mask(formatBRL(-totals.expense))}
-            </dd>
-          </div>
-          <div className="min-w-0 col-span-2 sm:col-span-1 flex items-baseline justify-between gap-3 sm:block sm:text-right">
-            <dt className="text-xs text-ink-muted">
-              Saldo{' '}
-              <span className="font-numbers">({filtered.length} {filtered.length === 1 ? 'item' : 'itens'})</span>
-            </dt>
-            <dd
-              className={`mt-0.5 font-numbers text-sm sm:text-base font-bold whitespace-nowrap ${
-                totals.net > 0
-                  ? 'text-income-text'
-                  : totals.net < 0
-                    ? 'text-expense-text'
-                    : 'text-ink'
-              }`}
-            >
-              {mask(formatBRL(totals.net, true))}
-            </dd>
-          </div>
-        </dl>
-        {totals.transfer > 0 && (
-          <p className="text-xs text-ink-muted">
-            Transferências de{' '}
-            <span className="font-numbers font-semibold text-ink">
-              {mask(formatBRL(totals.transfer))}
-            </span>{' '}
-            ficam fora dos totais de receitas e despesas.
-          </p>
-        )}
-      </div>
+      <TransactionsToolbar
+        state={state}
+        query={query}
+        onQueryChange={setQuery}
+        filterMode={filterMode}
+        onFilterModeChange={setFilterMode}
+        filters={filters}
+        setFilters={setFilters}
+        onPeriodChange={setPeriod}
+        categoryFilter={categoryFilter}
+        onCategoryFilterChange={onCategoryFilterChange}
+        accountFilter={accountFilter}
+        onAccountFilterChange={setAccountFilter}
+        accountFilterLabel={accountFilterLabel}
+        secondaryFilterCount={secondaryFilterCount}
+        hasAnyFilter={hasAnyFilter}
+        moreFiltersOpen={moreFiltersOpen}
+        setMoreFiltersOpen={setMoreFiltersOpen}
+        minAmountInput={minAmountInput}
+        setMinAmountInput={setMinAmountInput}
+        maxAmountInput={maxAmountInput}
+        setMaxAmountInput={setMaxAmountInput}
+        clearFilters={clearFilters}
+        filteredCount={filtered.length}
+        totals={totals}
+        mask={mask}
+        selecting={selecting}
+        showBulkSelect={Boolean(onBulkAction)}
+        onToggleSelecting={() => {
+          setSelecting((v) => !v);
+          setSelectedIds(new Set());
+        }}
+        onOpenImport={() => setImportOpen(true)}
+        onExportCsv={handleExportCsv}
+        onExportPdf={handleExportPdf}
+        onAddTransaction={onAddTransaction}
+      />
 
       {selecting && onBulkAction && (
-        <div className="lumen-card rounded-panel bg-card shadow-card p-3.5 flex flex-col gap-2.5">
-          <p className="text-sm font-semibold text-ink" aria-live="polite">
-            {selectedIds.size === 0
-              ? 'Toque nos lançamentos para selecionar'
-              : `${selectedIds.size} selecionado(s) · ${mask(
-                  formatBRL(
-                    state.transactions
-                      .filter((tx) => selectedIds.has(tx.id))
-                      .reduce((sum, tx) => sum + tx.amountCents, 0)
-                  )
-                )}`}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" type="button"
-              onClick={() =>
-                setSelectedIds(new Set(visible.map((tx) => tx.id)))
-              }
-            >
-              Selecionar visíveis
-            </Button>
-            <Button variant="secondary" type="button"
-              disabled={selectedIds.size === 0}
-              onClick={() => setBulkDialog('paid')}
-            >
-              Marcar pagas
-            </Button>
-            <Button variant="secondary" type="button"
-              disabled={selectedIds.size === 0}
-              onClick={() => setBulkDialog('pending')}
-            >
-              Marcar pendentes
-            </Button>
-            <Button variant="secondary" type="button"
-              disabled={selectedIds.size === 0}
-              onClick={() => {
-                setBulkCategory(allCategoryNames(state.categories)[0] ?? '');
-                setBulkDialog('recategorize');
-              }}
-            >
-              Recategorizar
-            </Button>
-            <Button variant="secondary" type="button"
-              disabled={selectedIds.size === 0}
-              onClick={() => setBulkDialog('delete')}
-              className="text-danger-text"
-            >
-              Excluir
-            </Button>
-          </div>
-        </div>
+        <BulkSelectionBar
+          selectedCount={selectedIds.size}
+          selectedTotalCents={state.transactions
+            .filter((tx) => selectedIds.has(tx.id))
+            .reduce((sum, tx) => sum + tx.amountCents, 0)}
+          mask={mask}
+          onSelectVisible={() =>
+            setSelectedIds(new Set(visible.map((tx) => tx.id)))
+          }
+          onOpenBulkDialog={(action) => {
+            if (action === 'recategorize') {
+              setBulkCategory(allCategoryNames(state.categories)[0] ?? '');
+            }
+            setBulkDialog(action);
+          }}
+        />
       )}
 
       {/* Lista agrupada por dia */}
@@ -1305,136 +833,30 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {bulkDialog && bulkPlan && (
-        <ModalPortal>
-          <div
-            className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-scrim-60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="bulk-action-title"
-          >
-            <div
-              ref={bulkDialogRef}
-              className="w-full min-w-0 max-w-md animate-sheet-in lumen-modal-card rounded-sheet bg-card p-card-md sm:p-card-xl shadow-sheet"
-            >
-              <h2 id="bulk-action-title" className="text-base font-bold text-ink">
-                {bulkDialog === 'delete'
-                  ? 'Excluir lançamentos selecionados?'
-                  : bulkDialog === 'recategorize'
-                    ? 'Recategorizar selecionados'
-                    : bulkDialog === 'paid'
-                      ? 'Marcar como pagos?'
-                      : 'Marcar como pendentes?'}
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                {selectedIds.size} lançamento(s), total de{' '}
-                <span className="font-numbers font-semibold text-ink">
-                  {mask(formatBRL(bulkPlan.totalCents))}
-                </span>
-                .
-                {bulkDialog === 'delete' &&
-                  ' Dá para desfazer logo depois.'}
-              </p>
-              {bulkPlan.blockedReason && (
-                <p role="alert" className="mt-2 text-sm font-medium text-danger-text">
-                  {bulkPlan.blockedReason}
-                </p>
-              )}
-              {bulkDialog === 'recategorize' && !bulkPlan.blockedReason && (
-                <select
-                  aria-label="Nova categoria"
-                  value={bulkCategory}
-                  onChange={(e) => setBulkCategory(e.target.value)}
-                  className="mt-3 min-h-[44px] w-full rounded-control border border-border bg-surface-subtle px-3 py-2 text-sm font-medium text-ink-strong focus:outline-none focus:border-accent-border focus:ring-2 focus:ring-accent-ring-soft"
-                >
-                  {allCategoryNames(state.categories).map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <Button variant="secondary" size="md" type="button"
-                  onClick={() => setBulkDialog(null)}
-                >
-                  Cancelar
-                </Button>
-                <Button size="md" type="button"
-                  disabled={
-                    Boolean(bulkPlan.blockedReason) ||
-                    (bulkDialog === 'recategorize' && !bulkCategory)
-                  }
-                  onClick={() => void confirmBulkAction()}
-                  className={bulkDialog === 'delete' ? 'bg-danger text-on-solid' : undefined}
-                >
-                  Confirmar
-                </Button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
+        <BulkActionDialog
+          bulkDialog={bulkDialog}
+          bulkPlan={bulkPlan}
+          selectedCount={selectedIds.size}
+          bulkCategory={bulkCategory}
+          setBulkCategory={setBulkCategory}
+          categoryNames={allCategoryNames(state.categories)}
+          mask={mask}
+          onCancel={() => setBulkDialog(null)}
+          onConfirm={confirmBulkAction}
+        />
       )}
 
       {deleteScopeTx && (
-        <ModalPortal>
-          <div
-            className="animate-backdrop-in lumen-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-scrim-60 backdrop-blur-xs p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-scope-title"
-          >
-            <div
-              ref={deleteScopeRef}
-              className="w-full min-w-0 max-w-md animate-sheet-in lumen-modal-card rounded-sheet bg-card p-card-md sm:p-card-xl shadow-sheet"
-            >
-              <h2
-                id="delete-scope-title"
-                className="text-base font-bold text-ink"
-              >
-                Excluir parcela {deleteScopeTx.installmentCurrent ?? 1}/
-                {deleteScopeTx.installmentTotal} de {deleteScopeTx.title}?
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                Esta compra tem{' '}
-                {installmentGroupSize(state.transactions, deleteScopeTx)}{' '}
-                parcelas lançadas. Escolha o alcance — dá para desfazer
-                logo depois.
-              </p>
-              <div className="mt-4 grid gap-2">
-                {(
-                  [
-                    ['single', 'Só esta parcela'],
-                    ['future', 'Esta e as futuras'],
-                    ['all', 'Todas as parcelas'],
-                  ] as Array<[InstallmentScope, string]>
-                ).map(([scope, label]) => (
-                  <Button
-                    key={scope}
-                    variant="secondary"
-                    size="md"
-                    type="button"
-                    className="justify-start text-danger-text"
-                    onClick={() => {
-                      const id = deleteScopeTx.id;
-                      setDeleteScopeTx(null);
-                      onDeleteTransaction(id, scope);
-                    }}
-                  >
-                    {label}
-                  </Button>
-                ))}
-                <Button
-                  variant="ghost"
-                  size="md"
-                  type="button"
-                  onClick={() => setDeleteScopeTx(null)}
-                >
-                  Cancelar
-                </Button>
-              </div>
-            </div>
-          </div>
-        </ModalPortal>
+        <DeleteInstallmentScopeDialog
+          transaction={deleteScopeTx}
+          groupSize={installmentGroupSize(state.transactions, deleteScopeTx)}
+          onCancel={() => setDeleteScopeTx(null)}
+          onDelete={(scope) => {
+            const id = deleteScopeTx.id;
+            setDeleteScopeTx(null);
+            onDeleteTransaction(id, scope);
+          }}
+        />
       )}
 
       {importOpen && (
