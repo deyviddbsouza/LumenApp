@@ -160,16 +160,10 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
 
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
-      {/* Resumo */}
+      {/* Resumo: título útil, sem repetir o "Contas e Cartões" da
+          TopBar nem o subtítulo que só repetia as linhas abaixo. */}
       <section className={sectionCard}>
-        <div>
-          <h2 className="text-lg font-bold text-ink">
-            Contas e Cartões
-          </h2>
-          <p className="text-xs text-ink-muted">
-            Saldo das contas e faturas em aberto em um só lugar
-          </p>
-        </div>
+        <h2 className="text-[15px] font-bold text-ink-secondary">Resumo</h2>
         <div>
           <p className="text-xs text-ink-muted">Saldo total</p>
           <p
@@ -196,29 +190,41 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
       <section className={sectionCard}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-[15px] font-bold text-ink-secondary">Contas</h3>
-          <Button type="button" onClick={onAddAccount}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Nova</span>
-          </Button>
+          {/* No vazio, o CTA único fica no estado vazio abaixo;
+              "+ Nova" no cabeçalho só quando já há contas. */}
+          {state.accounts.length > 0 && (
+            <Button type="button" onClick={onAddAccount} aria-label="Nova conta">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Nova</span>
+            </Button>
+          )}
         </div>
 
         {state.accounts.length === 0 ? (
-          <div className="py-6 text-center">
-            <Landmark className="h-6 w-6 text-ink-faint mx-auto mb-2" aria-hidden="true" />
-            <p className="text-sm font-semibold text-ink-strong">
-              Nenhuma conta cadastrada
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Adicione suas contas correntes, carteiras ou reservas para acompanhar seu saldo real.
-            </p>
-            <Button
-              type="button"
-              onClick={onAddAccount}
-              className="mt-4"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Criar primeira conta</span>
-            </Button>
+          <div className="rounded-panel border border-dashed border-border p-card sm:p-card-md">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-tint text-accent-text-strong">
+                  <Landmark className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink-strong break-words">
+                    Nenhuma conta cadastrada
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-muted break-words">
+                    Adicione contas, carteiras ou reservas para acompanhar seu saldo real.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                onClick={onAddAccount}
+                className="shrink-0 self-start sm:self-center"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Criar primeira conta</span>
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
@@ -344,29 +350,41 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               Faturas calculadas automaticamente a partir das compras no cartão
             </p>
           </div>
-          <Button type="button" onClick={onAddCard}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Novo</span>
-          </Button>
+          {/* No vazio, o CTA único fica no estado vazio abaixo;
+              "+ Novo" no cabeçalho só quando já há cartões. */}
+          {state.cards.length > 0 && (
+            <Button type="button" onClick={onAddCard} aria-label="Novo cartão">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Novo</span>
+            </Button>
+          )}
         </div>
 
         {state.cards.length === 0 ? (
-          <div className="py-6 text-center">
-            <CardIcon className="h-6 w-6 text-ink-faint mx-auto mb-2" aria-hidden="true" />
-            <p className="text-sm font-semibold text-ink-strong">
-              Nenhum cartão de crédito cadastrado
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Adicione seus cartões para controlar limite disponível, fechamento e pagamento de faturas.
-            </p>
-            <Button
-              type="button"
-              onClick={onAddCard}
-              className="mt-4"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Adicionar cartão</span>
-            </Button>
+          <div className="rounded-panel border border-dashed border-border p-card sm:p-card-md">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-tint text-accent-text-strong">
+                  <CardIcon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink-strong break-words">
+                    Nenhum cartão de crédito cadastrado
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-muted break-words">
+                    Controle limite, fechamento e pagamento de faturas.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                onClick={onAddCard}
+                className="shrink-0 self-start sm:self-center"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Adicionar cartão</span>
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
@@ -583,29 +601,45 @@ export const AccountsAndCardsView: React.FC<AccountsAndCardsViewProps> = ({
               /ano)
             </p>
           </div>
-          <Button type="button" onClick={onAddSubscription}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Nova</span>
-          </Button>
-        </div>
-
-        {state.subscriptions.length === 0 ? (
-          <div className="py-6 text-center">
-            <RefreshCw className="h-5 w-5 text-ink-faint mx-auto mb-2" aria-hidden="true" />
-            <p className="text-sm font-semibold text-ink-strong">
-              Nenhuma assinatura cadastrada
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Cadastre seus serviços mensais ou anuais para enxergar o impacto no seu orçamento.
-            </p>
+          {/* No vazio, o CTA único fica no estado vazio abaixo;
+              "+ Nova" no cabeçalho só quando já há assinaturas. */}
+          {state.subscriptions.length > 0 && (
             <Button
               type="button"
               onClick={onAddSubscription}
-              className="mt-4"
+              aria-label="Nova assinatura"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Adicionar assinatura
+              <span>Nova</span>
             </Button>
+          )}
+        </div>
+
+        {state.subscriptions.length === 0 ? (
+          <div className="rounded-panel border border-dashed border-border p-card sm:p-card-md">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-tint text-accent-text-strong">
+                  <RefreshCw className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink-strong break-words">
+                    Nenhuma assinatura cadastrada
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-muted break-words">
+                    Cadastre serviços mensais ou anuais e veja o impacto no orçamento.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                onClick={onAddSubscription}
+                className="shrink-0 self-start sm:self-center"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Adicionar assinatura</span>
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
