@@ -10,7 +10,8 @@ export interface SobreDocSection {
 
 /*
  * Fonte única dos textos de Privacidade/Termos/Suporte: a seção
- * Sobre do Perfil e os links do cadastro leem daqui — mudar o
+ * Sobre do Perfil, os links do cadastro e as páginas públicas
+ * /privacidade e /termos leem daqui — mudar o
  * texto num lugar muda nos dois, sem cópia divergindo. Mudança
  * relevante nos textos: subir TERMS_VERSION
  * (src/utils/termsVersion.ts), que é o que o aceite grava.
@@ -75,10 +76,15 @@ export const SOBRE_DOCS: Record<
  * moldura: o Perfil envolve num card e o cadastro numa folha.
  * Textos longos rolam dentro da moldura; nada é truncado.
  */
-export const SobreDocContent: React.FC<{ doc: SobreDoc }> = ({ doc }) => {
+export const SobreDocContent: React.FC<{
+  doc: SobreDoc;
+  /** Página pública já mostra o título como h1: sem repetir aqui. */
+  hideHeader?: boolean;
+}> = ({ doc, hideHeader = false }) => {
   const content = SOBRE_DOCS[doc];
   return (
     <div className="space-y-4">
+      {!hideHeader && (
       <div className="flex items-center gap-2.5 pb-3 border-b border-border-subtle">
         <div className="h-8 w-8 rounded-chip bg-ink-overlay-10 text-ink flex items-center justify-center shrink-0">
           {content.icon}
@@ -87,6 +93,7 @@ export const SobreDocContent: React.FC<{ doc: SobreDoc }> = ({ doc }) => {
           {content.title}
         </h3>
       </div>
+      )}
       <div className="space-y-4">
         {content.sections.map((section) => (
           <div key={section.heading} className="space-y-1.5">

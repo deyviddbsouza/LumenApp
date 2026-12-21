@@ -1,8 +1,19 @@
+import { Suspense, lazy } from 'react';
 import {createRoot} from 'react-dom/client';
 import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { IntroSplash } from './components/IntroSplash.tsx';
+import { publicDocFromPathname } from './utils/publicDocRoute.ts';
+
+// Páginas públicas /privacidade e /termos: fora do bundle inicial,
+// quem usa o app não baixa a moldura pública (o texto em si já vive
+// em SobreDocContent, compartilhado com Perfil e cadastro).
+const PublicDocPage = lazy(() =>
+  import('./components/PublicDocPage.tsx').then((m) => ({
+    default: m.PublicDocPage,
+  }))
+);
 import { installEnterKeyNext } from './utils/enterKeyNext.ts';
 import { installPinchZoomGuard } from './utils/pinchZoomGuard.ts';
 // Fontes hospedadas localmente (font-display: swap nos @font-face do
@@ -79,18 +90,34 @@ installEnterKeyNext();
 // safe areas fora do lugar): guarda de gesto, rolagem intacta.
 installPinchZoomGuard();
 
+// Documento público (/privacidade, /termos): sem App — nada de
+// sessão, intro ou convite de instalação cobrindo a leitura; o
+// useAuth nem monta, então hash de e-mail não interfere aqui.
+const publicDoc =
+  typeof window !== 'undefined'
+    ? publicDocFromPathname(window.location.pathname)
+    : null;
+
 // A intro fica fora do App para não remontar (e reiniciar a animação)
 // quando ele troca entre loading, login e tela principal.
 createRoot(document.getElementById('root')!).render(
-  <>
-    {/* Último recurso: um erro fora das telas protegidas mostra o
-        fallback em tela cheia em vez de deixar o app em branco. */}
-    <ErrorBoundary variant="fullscreen" label="app">
-      <App />
+  publicDoc ? (
+    <ErrorBoundary variant="fullscreen" label="public-doc">
+      <Suspense fallback={<div className="min-h-dvh bg-surface" />}>
+        <PublicDocPage doc={publicDoc} />
+      </Suspense>
     </ErrorBoundary>
-    {/* A intro é só enfeite: se ela falhar, some sem derrubar o app. */}
-    <ErrorBoundary label="intro" fallback={null}>
-      <IntroSplash />
-    </ErrorBoundary>
-  </>
+  ) : (
+    <>
+      {/* Último recurso: um erro fora das telas protegidas mostra o
+          fallback em tela cheia em vez de deixar o app em branco. */}
+      <ErrorBoundary variant="fullscreen" label="app">
+        <App />
+      </ErrorBoundary>
+      {/* A intro é só enfeite: se ela falhar, some sem derrubar o app. */}
+      <ErrorBoundary label="intro" fallback={null}>
+        <IntroSplash />
+      </ErrorBoundary>
+    </>
+  )
 );
