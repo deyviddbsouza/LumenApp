@@ -10,12 +10,15 @@ describe('mobile-first', () => {
   test('navegação inferior: abas ≥52px, botão central 56px, safe-area', () => {
     const sidebar = read('src/components/Sidebar.tsx');
     expect(sidebar).toContain('min-h-[52px]');
-    expect(sidebar).toContain('h-14 w-14');
     expect(sidebar).toContain('pb-[calc(env(safe-area-inset-bottom)+0.375rem)]');
-    // Ação principal abre despesa pré-selecionada (App) e se anuncia assim.
-    expect(sidebar).toContain('aria-label="Adicionar despesa"');
+    // Botão central abre o leque (speed dial) com os 4 modos; cada
+    // opção abre o modal já no modo certo via openCreateTransaction.
+    const dial = read('src/components/SpeedDial.tsx');
+    expect(sidebar).toContain('<SpeedDial onSelect={onNewTransaction} />');
+    expect(dial).toContain('aria-haspopup="menu"');
+    expect(dial).toContain('h-14 w-14');
     expect(read('src/App.tsx')).toContain(
-      "onNewTransaction={() => openCreateTransaction('expense')}"
+      'onNewTransaction={openCreateTransaction}'
     );
   });
 

@@ -868,7 +868,7 @@ export default function App() {
 
       <MobileBottomNav
         activeSection={activeSection}
-        onNewTransaction={() => openCreateTransaction('expense')}
+        onNewTransaction={openCreateTransaction}
         onSelectSection={requestSelectSection}
       />
 

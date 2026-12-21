@@ -175,6 +175,18 @@ export const makeGoal = (overrides: Partial<Goal> = {}): Goal => ({
   ...overrides,
 });
 
+/**
+ * Data futura relativa ao dia da execução: getUserData gera ocorrência
+ * de assinatura vencida, então uma data fixa vira bomba-relógio — foi o
+ * que quebrou isolamento/persistência/backup em 2026-12-21, um dia
+ * depois do vencimento fixo anterior (2026-12-20).
+ */
+const futureDateISO = (daysAhead: number): string => {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + daysAhead);
+  return date.toISOString().slice(0, 10);
+};
+
 export const makeSubscription = (
   overrides: Partial<Subscription> = {}
 ): Subscription => ({
@@ -183,7 +195,7 @@ export const makeSubscription = (
   category: 'Assinaturas',
   amountCents: 3_990,
   billingCycle: 'monthly',
-  nextBillingDate: '2026-12-20',
+  nextBillingDate: futureDateISO(30),
   status: 'active',
   ...overrides,
 });

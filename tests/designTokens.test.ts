@@ -84,6 +84,7 @@ describe('tokens de design', () => {
       'components/views/profile/CategoriasSection.tsx',
       'components/MonthlyEvolutionChart.tsx',
       'components/QuickEntryBar.tsx',
+      'components/SpeedDial.tsx',
       'components/RemindersCard.tsx',
       'components/StatementImportModal.tsx',
       'components/WelcomeScreen.tsx',

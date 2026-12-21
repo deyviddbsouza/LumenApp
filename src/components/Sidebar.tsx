@@ -1,4 +1,4 @@
-import { Button, IconButton } from './ui/Button';
+import { IconButton } from './ui/Button';
 import React from 'react';
 import {
   ChevronRight,
@@ -8,7 +8,6 @@ import {
   Home,
   LogOut,
   MoreHorizontal,
-  Plus,
   Target,
   Trash2,
   UserCircle,
@@ -19,6 +18,7 @@ import type { AuthUser } from '../data/apiClient';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ModalPortal } from './ModalPortal';
 import { useModalA11y } from './useModalA11y';
+import { SpeedDial, type NewTransactionMode } from './SpeedDial';
 
 interface SidebarProps {
   user: AuthUser;
@@ -222,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 export const MobileBottomNav: React.FC<{
   activeSection: SectionId;
   onSelectSection: (section: SectionId) => void;
-  onNewTransaction: () => void;
+  onNewTransaction: (mode: NewTransactionMode) => void;
 }> = ({ activeSection, onSelectSection, onNewTransaction }) => {
   const tabs: Array<{
     id: SectionId;
@@ -275,14 +275,7 @@ export const MobileBottomNav: React.FC<{
       <div className="grid grid-cols-[1fr_1.15fr_0.9fr_1.35fr_0.8fr] items-end">
         {tabs.map(renderTab)}
         <div className="flex justify-center">
-          <Button
-            type="button"
-            onClick={onNewTransaction}
-            aria-label="Adicionar despesa"
-            className="-mt-7 h-14 w-14 shadow-float shadow-accent-strong/30 flex active:scale-95 transition-transform"
-          >
-            <Plus className="h-7 w-7" aria-hidden="true" />
-          </Button>
+          <SpeedDial onSelect={onNewTransaction} />
         </div>
         {rightTabs.map(renderTab)}
       </div>

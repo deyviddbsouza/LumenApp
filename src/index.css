@@ -460,6 +460,24 @@
 .animate-toast-in { animation: lumen-toast-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .animate-backdrop-in { animation: lumen-backdrop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
+/* Leque do botão + (speed dial): cada opção nasce no centro do
+   botão (--dial-x/--dial-y apontam de volta pra ele) e voa pra
+   posição final com stagger leve via animation-delay inline.
+   prefers-reduced-motion global zera duração/delay. */
+@keyframes lumen-speed-dial-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--dial-x, 0px), var(--dial-y, 0px)) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+.lumen-speed-dial-item {
+  animation: lumen-speed-dial-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 /* --- Login finance motion backdrop --- */
 @keyframes lumen-float {
   0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
