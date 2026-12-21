@@ -105,7 +105,7 @@ export const TransactionsToolbar: React.FC<TransactionsToolbarProps> = ({
   return (
     <>
       {/* Toolbar + resumo compacto */}
-      <div className="lumen-card rounded-panel bg-card shadow-card p-3.5 sm:p-card-md flex flex-col gap-3.5">
+      <div className="lumen-card rounded-panel bg-card shadow-card p-3.5 sm:p-card-md flex flex-col gap-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="relative w-full md:max-w-sm">
             <Search
@@ -123,58 +123,63 @@ export const TransactionsToolbar: React.FC<TransactionsToolbarProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 shrink-0">
+          {/* Celular: secundárias em grade 2×2 e Nova transação em
+              destaque na largura cheia — antes eram 5 botões empilhados
+              ocupando meia tela. Do sm pra cima, linha como sempre. */}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 shrink-0">
             <Button variant="tint"
               type="button"
               onClick={onOpenImport}
-              className="text-ink-strong shrink-0"
+              className="text-ink-strong shrink-0 whitespace-normal text-center leading-tight"
             >
-              <FileUp className="h-3.5 w-3.5 text-accent-text-strong" aria-hidden="true" />
-              <span>Importar extrato</span>
+              <FileUp className="h-3.5 w-3.5 shrink-0 text-accent-text-strong" aria-hidden="true" />
+              <span className="break-words">Importar extrato</span>
             </Button>
             <Button variant="secondary"
               type="button"
               onClick={handleExportCsv}
               disabled={filteredCount === 0}
-              className="sm:px-3.5 text-ink-strong shrink-0"
+              className="sm:px-3.5 text-ink-strong shrink-0 whitespace-normal text-center leading-tight"
             >
-              <Download className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
-              <span>Exportar CSV</span>
+              <Download className="h-3.5 w-3.5 shrink-0 text-ink" aria-hidden="true" />
+              <span className="break-words">Exportar CSV</span>
             </Button>
             <Button variant="secondary"
               type="button"
               onClick={handleExportPdf}
               disabled={filteredCount === 0}
-              className="sm:px-3.5 text-ink-strong shrink-0"
+              className={`sm:px-3.5 text-ink-strong shrink-0 whitespace-normal text-center leading-tight ${showBulkSelect ? '' : 'col-span-2 sm:col-span-1'}`}
             >
-              <Download className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
-              <span>Exportar PDF</span>
+              <Download className="h-3.5 w-3.5 shrink-0 text-ink" aria-hidden="true" />
+              <span className="break-words">Exportar PDF</span>
             </Button>
             {showBulkSelect && (
               <Button variant="secondary"
                 type="button"
                 aria-pressed={selecting}
-onClick={onToggleSelecting}
-                className="sm:px-3.5 text-ink-strong shrink-0"
+                onClick={onToggleSelecting}
+                className="sm:px-3.5 text-ink-strong shrink-0 whitespace-normal text-center leading-tight"
               >
-                <Check className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
-                <span>{selecting ? 'Cancelar seleção' : 'Selecionar'}</span>
+                <Check className="h-3.5 w-3.5 shrink-0 text-ink" aria-hidden="true" />
+                <span className="break-words">{selecting ? 'Cancelar seleção' : 'Selecionar'}</span>
               </Button>
             )}
             <Button
               type="button"
               onClick={onAddTransaction}
-              className="sm:px-3.5 shrink-0"
+              className="col-span-2 sm:col-span-1 sm:px-3.5 shrink-0 whitespace-normal text-center leading-tight"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Nova transação</span>
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="break-words">Nova transação</span>
             </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Chips quebram em linhas em vez de rolar cortando o próximo
+            ("Cartã…" sem indicação de rolagem). */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <div
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full py-0.5"
+            className="contents"
             role="group"
             aria-label="Filtrar por tipo"
           >
@@ -225,7 +230,7 @@ onClick={onToggleSelecting}
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-full bg-surface-muted p-1"
+            className="grid w-full grid-cols-4 rounded-panel bg-surface-muted p-1 sm:inline-flex sm:w-auto sm:rounded-full"
             role="group"
             aria-label="Período das transações"
           >
@@ -247,8 +252,9 @@ onClick={onToggleSelecting}
                   setPeriod(period);
                   if (period === 'custom') setMoreFiltersOpen(true);
                 }}
+                className="px-1.5 text-center leading-tight whitespace-normal sm:px-3.5 sm:whitespace-nowrap"
               >
-                {label}
+                <span className="break-words">{label}</span>
               </Chip>
             ))}
           </div>
@@ -512,7 +518,7 @@ onClick={onToggleSelecting}
           </div>
         )}
 
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5 border-t border-border-subtle pt-3.5">
+        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2 border-t border-border-subtle pt-3">
           <div className="min-w-0">
             <dt className="text-xs text-ink-muted">Receitas</dt>
             <dd className="mt-0.5 font-numbers text-sm sm:text-base font-bold text-income-text whitespace-nowrap">

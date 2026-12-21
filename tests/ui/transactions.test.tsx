@@ -270,6 +270,30 @@ describe('Transações (interface)', () => {
     ).toBe('true');
   });
 
+  test('topo compacto: ações em grade, chips sem rolagem cortada', () => {
+    renderTransactions();
+    // Secundárias em grade 2×2 no celular; Nova transação em destaque.
+    const importar = screen.getByRole('button', { name: 'Importar extrato' });
+    expect(importar.parentElement?.className).toContain('grid-cols-2');
+    expect(
+      screen.getByRole('button', { name: 'Nova transação' }).className
+    ).toContain('col-span-2');
+    for (const nome of ['Exportar CSV', 'Exportar PDF', 'Selecionar']) {
+      expect(screen.getByRole('button', { name: nome })).toBeTruthy();
+    }
+    // Chips de tipo quebram em linhas: nenhum ancestral com rolagem
+    // horizontal cortando o próximo chip.
+    const cartao = screen.getByRole('button', { name: 'Cartão' });
+    expect(cartao.closest('.overflow-x-auto')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mais filtros' })).toBeTruthy();
+    // Período em grade alinhada de 4, sem rolagem.
+    const periodo = screen.getByRole('group', {
+      name: 'Período das transações',
+    });
+    expect(periodo.className).toContain('grid-cols-4');
+    expect(periodo.className).not.toContain('overflow-x-auto');
+  });
+
   test('seleção em lote confirma com contagem e chama a ação', async () => {
     const user = userEvent.setup({ delay: null });
     const { handlers } = renderTransactions();
