@@ -8,6 +8,7 @@ import React from 'react';
 import {
   KeyRound,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import type { ProfileViewProps } from './profileTypes';
 import type { ProfileForm } from './useProfileForm';
@@ -50,7 +51,7 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
       </div>
 
       <div className="pt-3 border-t border-border-subtle space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-2.5">
           <button
             type="button"
             onClick={async () => {
@@ -63,19 +64,38 @@ export const ControleContaSection: React.FC<ControleContaSectionProps> = ({ form
                 });
               }
             }}
-            className="text-xs font-medium text-ink-muted hover:text-danger-text-hover cursor-pointer"
+            className="flex min-h-[56px] w-full items-center gap-3 rounded-control border border-danger-border bg-danger-tint-soft px-3.5 py-3 text-left cursor-pointer transition-colors hover:bg-danger-tint-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
           >
-            Apagar apenas lançamentos, contas e cartões
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-tint text-danger-text-bright">
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block break-words text-sm font-bold text-danger-text">
+                Limpar meus dados
+              </span>
+              <span className="block break-words text-xs text-ink-muted">
+                Apaga lançamentos, contas e cartões. Sua conta continua.
+              </span>
+            </span>
           </button>
 
           {!confirmDeleteAccount && (
             <button
               type="button"
               onClick={() => setConfirmDeleteAccount(true)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-danger-text hover:underline cursor-pointer"
+              className="flex min-h-[56px] w-full items-center gap-3 rounded-control border border-danger-border-strong bg-card px-3.5 py-3 text-left cursor-pointer transition-colors hover:bg-danger-tint-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
             >
-              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Excluir minha conta</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-tint text-danger-text-bright">
+                <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block break-words text-sm font-bold text-danger-text">
+                  Excluir minha conta
+                </span>
+                <span className="block break-words text-xs text-ink-muted">
+                  Apaga seu perfil e todos os dados, para sempre.
+                </span>
+              </span>
             </button>
           )}
         </div>

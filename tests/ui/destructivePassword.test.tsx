@@ -104,6 +104,27 @@ async function openDeletePanel(user: ReturnType<typeof userEvent.setup>) {
   };
 }
 
+describe('Controle da Conta: ações destrutivas visíveis (interface)', () => {
+  test('limpar dados e excluir conta são botões claros, sem duplicação', async () => {
+    renderProfile();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: /Limpar meus dados/ }));
+
+    const clear = screen.getByRole('button', {
+      name: /Sua conta continua/,
+    });
+    const deleteAccount = screen.getByRole('button', {
+      name: /Excluir minha conta/,
+    });
+    expect(clear.className).toContain('min-h-[56px]');
+    expect(deleteAccount.className).toContain('min-h-[56px]');
+    expect(screen.queryByText(/Apagar apenas lançamentos/)).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: /Sua conta continua/ })
+    ).toHaveLength(1);
+  });
+});
+
 describe('Excluir conta: frase + senha atual (interface)', () => {
   test('sem senha não chama o servidor; errada mantém painel e digitado; certa exclui', async () => {
     const calls = mockFetch((call) =>
