@@ -1,6 +1,14 @@
 import { Button, IconButton } from '../ui/Button';
 import React, { useState } from 'react';
-import { AlertTriangle, Pencil, Plus, Target, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Pencil,
+  PieChart,
+  Plus,
+  Target,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   getAccountBalanceCents,
   type LumenState,
@@ -127,9 +135,11 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
       <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-ink">Planejamento</h2>
+            <h2 className="text-[15px] font-bold text-ink-secondary">
+              Orçamento do mês
+            </h2>
             <p className="text-xs text-ink-muted">
-              Orçamento de {formatMonthLabel(selectedMonth)}
+              {formatMonthLabel(selectedMonth)} · limites por categoria
             </p>
           </div>
           {copyableCount > 0 && onCopyBudgetsFromPreviousMonth && (
@@ -144,24 +154,32 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
         </div>
 
         {effectiveBudgets.length === 0 ? (
-          <div className="py-6 text-center">
-            <p className="text-sm font-semibold text-ink-strong">
-              Nenhum teto de gastos definido
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Defina limites mensais por categoria para acompanhar quanto resta
-              conforme suas despesas entram.
-            </p>
-            <Button
-              type="button"
-              onClick={onAddBudget}
-              className="mt-4"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Criar primeiro orçamento</span>
-            </Button>
+          <div className="rounded-panel border border-dashed border-border p-card sm:p-card-md">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-tint text-accent-text-strong">
+                  <PieChart className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink-strong break-words">
+                  Nenhum teto de gastos definido
+                </p>
+                  <p className="mt-0.5 text-xs text-ink-muted break-words">
+                    Defina limites por categoria e acompanhe quanto resta.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                onClick={onAddBudget}
+                className="shrink-0 self-start sm:self-center"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Criar primeiro orçamento</span>
+              </Button>
+            </div>
             {unbudgeted.totalCents > 0 && (
-              <p className="mx-auto mt-4 flex max-w-md items-center justify-center gap-2 rounded-card bg-attention-tint px-4 py-3 text-xs font-medium text-ink-strong">
+              <p className="mt-3 flex items-center gap-2 rounded-card bg-attention-tint px-4 py-3 text-xs font-medium text-ink-strong">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-attention-text" aria-hidden="true" />
                 <span>
                   <span className="font-numbers font-bold">
@@ -175,7 +193,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
         ) : (
           <>
             <div>
-              <p className="text-xs text-ink-muted">Orçamento do mês</p>
+              <p className="text-xs text-ink-muted">Gasto até agora</p>
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 <span
                   className={`font-numbers text-3xl font-bold ${
@@ -470,34 +488,45 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
               Acompanhe o progresso e registre aportes
             </p>
           </div>
-          <Button
-            type="button"
-            onClick={onAddGoal}
-            aria-label="Nova meta"
-            
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Nova</span>
-          </Button>
-        </div>
-
-        {state.goals.length === 0 ? (
-          <div className="rounded-panel border border-dashed border-border p-card-lg sm:p-card-2xl text-center">
-            <Target className="h-6 w-6 text-ink-faint mx-auto mb-2" aria-hidden="true" />
-            <p className="text-sm font-semibold text-ink-strong">
-              Nenhuma meta financeira criada
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Defina uma reserva de emergência, viagem ou objetivo patrimonial.
-            </p>
+          {/* No vazio, o CTA único fica no estado vazio abaixo;
+              "+ Nova" no cabeçalho só quando já há metas. */}
+          {state.goals.length > 0 && (
             <Button
               type="button"
               onClick={onAddGoal}
-              className="mt-4"
+              aria-label="Nova meta"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Criar primeira meta</span>
+              <span>Nova</span>
             </Button>
+          )}
+        </div>
+
+        {state.goals.length === 0 ? (
+          <div className="rounded-panel border border-dashed border-border p-card sm:p-card-md">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-tint text-accent-text-strong">
+                  <Target className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink-strong break-words">
+                  Nenhuma meta financeira criada
+                </p>
+                  <p className="mt-0.5 text-xs text-ink-muted break-words">
+                    Defina uma reserva, viagem ou objetivo e registre aportes.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                onClick={onAddGoal}
+                className="shrink-0 self-start sm:self-center"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Criar primeira meta</span>
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="lumen-stagger grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">

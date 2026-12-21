@@ -32,6 +32,50 @@ function renderPlanning(state: LumenState) {
 }
 
 describe('Planejamento (interface)', () => {
+  test('vazio: título útil sem repetir a tela e um CTA por card', async () => {
+    const user = userEvent.setup({ delay: null });
+    const handlers = renderPlanning(makeState({}));
+
+    // Card de orçamento não repete o título da tela.
+    expect(
+      screen.getByRole('heading', { name: 'Orçamento do mês' })
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Planejamento' })).toBeNull();
+
+    // Um CTA por card: sem "+ Nova" duplicando "Criar primeira meta".
+    expect(screen.getAllByRole('button', { name: /Criar primeiro orçamento/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Criar primeira meta/ })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Nova meta' })).toBeNull();
+
+    await user.click(
+      screen.getByRole('button', { name: /Criar primeiro orçamento/ })
+    );
+    expect(handlers.onAddBudget).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: /Criar primeira meta/ }));
+    expect(handlers.onAddGoal).toHaveBeenCalledTimes(1);
+  });
+
+  test('com metas, "+ Nova" volta ao cabeçalho', () => {
+    renderPlanning(
+      makeState({
+        goals: [
+          {
+            id: 'goal-1',
+            title: 'Reserva',
+            targetCents: 100000,
+            currentCents: 0,
+            monthlyTargetCents: 0,
+            targetDate: '2027-12-31',
+          },
+        ],
+      })
+    );
+    expect(screen.getByRole('button', { name: 'Nova meta' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Criar primeira meta/ })
+    ).toBeNull();
+  });
+
   test('orçamento perto do limite mostra "Atenção" e estourado mostra "Estourou"', () => {
     const state = makeState({
       budgets: [
