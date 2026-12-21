@@ -19,7 +19,7 @@ export const OfflineIndicator: React.FC<{
     <div
       role="status"
       aria-live="polite"
-      className={isOffline ? `fixed ${variant === 'auth' ? 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] md:bottom-4'} left-3 right-3 sm:left-4 sm:right-auto z-40 inline-flex items-center gap-2 rounded-control border border-accent-border-softer bg-primary px-3.5 py-2 text-xs font-medium text-ink-inverse shadow-float` : 'sr-only'}
+      className={isOffline ? `fixed ${variant === 'auth' ? 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]' : 'bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:bottom-4'} left-3 right-3 sm:left-4 sm:right-auto z-40 inline-flex items-center gap-2 rounded-control border border-accent-border-softer bg-primary px-3.5 py-2 text-xs font-medium text-ink-inverse shadow-float` : 'sr-only'}
     >
       {isOffline && (
         <>

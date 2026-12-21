@@ -1,4 +1,3 @@
-import { IconButton } from './ui/Button';
 import React from 'react';
 import {
   ChevronRight,
@@ -11,13 +10,10 @@ import {
   Target,
   Trash2,
   UserCircle,
-  X,
 } from 'lucide-react';
 import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
 import { PWAInstallButton } from './PWAInstallButton';
-import { ModalPortal } from './ModalPortal';
-import { useModalA11y } from './useModalA11y';
 import { SpeedDial, type NewTransactionMode } from './SpeedDial';
 
 interface SidebarProps {
@@ -26,8 +22,6 @@ interface SidebarProps {
   onSelectSection: (section: SectionId) => void;
   onLogout: () => void;
   onClearAllData: () => void;
-  mobileOpen: boolean;
-  onCloseMobile: () => void;
 }
 
 const NAV_ITEMS: Array<{
@@ -48,14 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectSection,
   onLogout,
   onClearAllData,
-  mobileOpen,
-  onCloseMobile,
 }) => {
-  // Drawer mobile é um modal de verdade: foco preso, Esc fecha só
-  // ele, fundo inerte/travado e foco volta ao botão do topo — o
-  // mesmo comportamento dos demais modais (useModalA11y).
-  const drawerRef = useModalA11y<HTMLElement>(mobileOpen, onCloseMobile);
-
   const initials = user.name
     .split(' ')
     .filter(Boolean)
@@ -97,14 +84,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
 
-          <IconButton shape="rounded"
-            type="button"
-            onClick={onCloseMobile}
-            aria-label="Fechar menu"
-            className="lg:hidden text-ink-faint-soft hover:text-ink-max-hover hover:bg-surface-soft-muted-hover"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </IconButton>
         </div>
 
         {/* Interactive User Profile Card -> Goes to Profile Section */}
@@ -112,7 +91,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={() => {
             onSelectSection('profile');
-            onCloseMobile();
           }}
           className={`w-full mb-5 p-2.5 rounded-control border transition-all flex items-center justify-between gap-2.5 text-left cursor-pointer ${
             activeSection === 'profile'
@@ -149,7 +127,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   onSelectSection(item.id);
-                  onCloseMobile();
                 }}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-control text-sm transition-all cursor-pointer ${
                   isActive
@@ -196,26 +173,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   );
 
   return (
-    <>
-      <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0">
-        {navContent}
-      </aside>
-
-      {mobileOpen && (
-        <ModalPortal>
-          <div className="lumen-modal-backdrop fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menu de navegação">
-            <div
-              className="fixed inset-0 bg-scrim-65 backdrop-blur-xs"
-              onClick={onCloseMobile}
-              aria-hidden="true"
-            />
-            <aside ref={drawerRef} className="relative z-10 w-72 max-w-[82vw] h-full">
-              {navContent}
-            </aside>
-          </div>
-        </ModalPortal>
-      )}
-    </>
+    <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0">
+      {navContent}
+    </aside>
   );
 };
 
@@ -268,7 +228,7 @@ export const MobileBottomNav: React.FC<{
   return (
     <nav
       aria-label="Navegação inferior"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-0.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-0.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
     >
       {/* Colunas proporcionais ao comprimento do rótulo: "Planejamento"
           inteiro (sem truncar) mesmo em 320px, mantendo o piso de 12px. */}

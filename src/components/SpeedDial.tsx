@@ -120,7 +120,7 @@ export const SpeedDial: React.FC<{
         {open && (
           <>
             <div
-              className="animate-backdrop-in fixed inset-0 z-40 bg-scrim-50 md:hidden"
+              className="animate-backdrop-in fixed inset-0 z-40 bg-scrim-50 lg:hidden"
               onClick={() => close()}
               aria-hidden="true"
               data-testid="speed-dial-backdrop"
@@ -129,7 +129,7 @@ export const SpeedDial: React.FC<{
               ref={menuRef}
               role="menu"
               aria-label="Novo lançamento"
-              className="pointer-events-none fixed inset-x-0 z-40 md:hidden"
+              className="pointer-events-none fixed inset-x-0 z-40 lg:hidden"
               style={{
                 bottom: 'calc(env(safe-area-inset-bottom) + 3.375rem)',
               }}
@@ -179,7 +179,7 @@ export const SpeedDial: React.FC<{
           }
           aria-haspopup="menu"
           aria-expanded={open}
-          className="fixed left-1/2 z-50 flex h-14 w-14 -translate-x-1/2 shadow-float shadow-accent-strong/30 active:scale-95 transition-transform md:hidden"
+          className="fixed left-1/2 z-50 flex h-14 w-14 -translate-x-1/2 shadow-float shadow-accent-strong/30 active:scale-95 transition-transform lg:hidden"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1.875rem)' }}
         >
           <Plus

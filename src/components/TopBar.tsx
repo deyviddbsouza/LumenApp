@@ -1,6 +1,6 @@
 import { Button, IconButton } from './ui/Button';
 import React from 'react';
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Menu, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
 import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
 import { formatMonthLabel } from '../utils/formatters';
@@ -13,7 +13,6 @@ interface TopBarProps {
   privacyHidden: boolean;
   onTogglePrivacy: () => void;
   onShiftMonth: (delta: number) => void;
-  onOpenMobileMenu: () => void;
   onOpenNewTransaction: () => void;
   onOpenProfile: () => void;
 }
@@ -33,7 +32,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   privacyHidden,
   onTogglePrivacy,
   onShiftMonth,
-  onOpenMobileMenu,
   onOpenNewTransaction,
   onOpenProfile,
 }) => {
@@ -52,16 +50,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="sticky top-0 z-30 min-h-14 sm:min-h-16 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:pb-3 border-b border-border bg-surface/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <IconButton shape="rounded"
-          type="button"
-          onClick={onOpenMobileMenu}
-          aria-haspopup="dialog"
-          aria-label="Abrir menu de navegação"
-          className="lg:hidden -ml-1.5 text-ink hover:bg-surface-muted-hover"
-        >
-          <Menu className="h-5 w-5" aria-hidden="true" />
-        </IconButton>
-
         <h1 className="font-display text-sm min-[400px]:text-base sm:text-lg font-bold text-ink whitespace-nowrap">
           {SECTION_TITLES[activeSection]}
         </h1>

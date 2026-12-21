@@ -53,8 +53,8 @@ describe('mobile-first', () => {
     expect(app).toContain(
       'sm:pt-[calc(env(safe-area-inset-top)+1.5rem)]'
     );
-    // Vizinhos da mesma classe: modal alto (e o drawer, que vive no
-    // mesmo backdrop) não encosta o topo na barra de status.
+    // Vizinhos da mesma classe: modal alto não encosta o topo na
+    // barra de status.
     const css = read('src/index.css');
     expect(css).toContain(
       'padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem)'
@@ -62,8 +62,14 @@ describe('mobile-first', () => {
     expect(css).toContain(
       'padding-top: calc(env(safe-area-inset-top, 0px) + 1rem)'
     );
+    // Sem hambúrguer/drawer (pedido do Deyvid, 2026-12-21): abaixo do
+    // desktop quem navega é a barra inferior — inclusive no tablet,
+    // onde o drawer era a única navegação.
+    expect(read('src/components/TopBar.tsx')).not.toContain(
+      'Abrir menu de navegação'
+    );
     expect(read('src/components/Sidebar.tsx')).toContain(
-      'lumen-modal-backdrop fixed inset-0 z-50 lg:hidden'
+      'lg:hidden fixed bottom-0'
     );
   });
 

@@ -229,7 +229,6 @@ export default function App() {
     cardId: string;
     nonce: number;
   } | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileImportOpen, setProfileImportOpen] = useState(false);
   // Digitação não salva no Perfil: trocar de aba desmonta o Perfil e
   // perderia o digitado, então a navegação pede confirmação antes.
@@ -301,7 +300,6 @@ export default function App() {
       setTxCategoryFilter('all');
       closeAllModals();
       setConfirmRequest(null);
-      setMobileMenuOpen(false);
     },
     onAuthenticatedUi: () => {
       setActiveSection('overview');
@@ -411,7 +409,7 @@ export default function App() {
       key={toast.id}
       role="status"
       aria-live="polite"
-      className="animate-toast-in fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+6rem)] sm:bottom-8 z-[60] -translate-x-1/2 w-max max-w-[calc(100vw-2rem)]"
+      className="animate-toast-in fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom)+6rem)] lg:bottom-8 z-[60] -translate-x-1/2 w-max max-w-[calc(100vw-2rem)]"
     >
       <div className={`flex items-center gap-2.5 rounded-full bg-primary pl-3 py-2.5 shadow-raised shadow-elevation/25 ${toast.action ? 'pr-2' : 'pr-5'}`}>
         <span
@@ -511,8 +509,6 @@ export default function App() {
         onSelectSection={requestSelectSection}
         onLogout={requestLogout}
         onClearAllData={handleClearAllData}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -526,7 +522,6 @@ export default function App() {
           onShiftMonth={(delta) =>
             setSelectedMonth((m) => shiftMonthKey(m, delta))
           }
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onOpenNewTransaction={() => openCreateTransaction('expense')}
           onOpenProfile={() => setActiveSection('profile')}
         />
@@ -538,9 +533,9 @@ export default function App() {
             (viewport-fit=cover) e o iOS a mostra embaçada. Nas outras
             abas a TopBar sticky já cobre a safe-area — não duplicar. */}
         <main
-          className={`flex-1 w-full min-w-0 max-w-[1400px] mx-auto px-3.5 sm:px-6 md:px-8 lg:px-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8 ${
+          className={`flex-1 w-full min-w-0 max-w-[1400px] mx-auto px-3.5 sm:px-6 md:px-8 lg:px-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8 ${
             activeSection === 'overview'
-              ? 'pt-[calc(env(safe-area-inset-top)+1rem)] sm:pt-[calc(env(safe-area-inset-top)+1.5rem)] sm:pb-6'
+              ? 'pt-[calc(env(safe-area-inset-top)+1rem)] sm:pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pb-6'
               : 'pt-4 sm:py-6'
           }`}
         >
@@ -904,7 +899,6 @@ export default function App() {
         enabled={
           activeSection === 'overview' &&
           !loadingData &&
-          !mobileMenuOpen &&
           !profileImportOpen &&
           !confirmRequest &&
           !pendingProfileLeave &&
