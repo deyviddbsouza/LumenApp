@@ -117,14 +117,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
+        {/* Abaixo do desktop quem lança é o + central da barra
+            inferior (leque), então o botão sai da TopBar. No desktop
+            não há barra inferior nem leque, e Contas/Planejamento/
+            Perfil não têm outro caminho de lançar — fica só no lg+. */}
         <Button
           type="button"
           onClick={onOpenNewTransaction}
-          className="sm:px-4 shrink-0 shadow-xs"
+          className="max-lg:hidden px-4 shrink-0 shadow-xs"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="sm:hidden">Lançar</span>
-          <span className="hidden sm:inline">Novo lançamento</span>
+          <span>Novo lançamento</span>
         </Button>
       </div>
     </header>

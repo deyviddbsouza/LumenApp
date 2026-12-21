@@ -18,7 +18,7 @@ const user: AuthUser = {
 };
 
 describe('Navegação sem hambúrguer (interface)', () => {
-  test('TopBar sem botão de menu, com título, privacidade e Lançar', () => {
+  test('TopBar sem botão de menu nem Lançar abaixo do desktop', () => {
     render(
       <TopBar
         user={user}
@@ -34,7 +34,13 @@ describe('Navegação sem hambúrguer (interface)', () => {
     expect(screen.queryByLabelText('Abrir menu de navegação')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Planejamento' })).toBeTruthy();
     expect(screen.getByLabelText('Ocultar valores')).toBeTruthy();
-    expect(screen.getByText('Lançar')).toBeTruthy();
+    // Abaixo do desktop quem lança é o + central (leque); o botão da
+    // TopBar só existe no lg+, onde não há barra inferior.
+    expect(screen.queryByText('Lançar')).toBeNull();
+    const lancar = screen.getByRole('button', { name: /Novo lançamento/ });
+    // max-lg:hidden (media query) vence o inline-flex base do Button;
+    // um `hidden` puro perderia no CSS gerado.
+    expect(lancar.className).toContain('max-lg:hidden');
   });
 
   test('barra inferior cobre celular e tablet (some só no desktop)', () => {
