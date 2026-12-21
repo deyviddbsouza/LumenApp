@@ -29,6 +29,7 @@ const baseUser: AuthUser = {
 function renderProfile(onDirtyChange = mock((_dirty: boolean) => {})) {
   render(
     <ProfileView
+      privacyHidden={false}
       user={baseUser}
       state={makeState()}
       onUserUpdated={() => {}}

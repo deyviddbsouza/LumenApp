@@ -718,6 +718,7 @@ export default function App() {
                 <ProfileView
                   user={user}
                   state={state}
+                  privacyHidden={privacyHidden}
                   onUserUpdated={setUser}
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}

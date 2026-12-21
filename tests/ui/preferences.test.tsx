@@ -182,6 +182,7 @@ describe('usePreferences: conta vence, cache é só cache', () => {
 function renderProfile(onNavigate = mock(() => {}), onOpenImport?: () => void) {
   render(
     <ProfileView
+      privacyHidden={false}
       user={baseUser}
       state={makeState()}
       onUserUpdated={() => {}}

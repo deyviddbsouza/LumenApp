@@ -7,6 +7,12 @@ import type { ThemePreference } from '../../../utils/theme';
 export interface ProfileViewProps {
   user: AuthUser;
   state: LumenState;
+  /**
+   * Modo privacidade: mascara contagens, percentual de completude e
+   * a renda no subtítulo do menu, como nas outras telas. Dados de
+   * identidade editáveis nos formulários seguem visíveis.
+   */
+  privacyHidden: boolean;
   onUserUpdated: (user: AuthUser) => void;
   onClearFinancialData: () => Promise<boolean>;
   onLogout: () => void;

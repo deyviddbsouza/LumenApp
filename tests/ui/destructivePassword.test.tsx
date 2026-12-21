@@ -76,6 +76,7 @@ function setValue(input: HTMLInputElement, value: string) {
 function renderProfile(onLogout = mock(() => {})) {
   render(
     <ProfileView
+      privacyHidden={false}
       user={baseUser}
       state={makeState()}
       onUserUpdated={() => {}}

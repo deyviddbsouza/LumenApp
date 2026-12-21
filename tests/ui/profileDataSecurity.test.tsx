@@ -37,6 +37,7 @@ function renderProfile(overrides: {
 } = {}) {
   render(
     <ProfileView
+      privacyHidden={false}
       user={baseUser}
       state={makeState()}
       onUserUpdated={() => {}}

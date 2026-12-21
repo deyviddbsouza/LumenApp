@@ -41,6 +41,7 @@ afterEach(() => {
 function renderProfile(user: AuthUser = baseUser) {
   render(
     <ProfileView
+      privacyHidden={false}
       user={user}
       state={makeState()}
       onUserUpdated={() => {}}

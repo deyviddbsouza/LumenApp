@@ -51,6 +51,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
   const {
     user,
     state,
+    privacyHidden,
     onClearFinancialData,
     onLogout,
     onNavigate,
@@ -79,6 +80,10 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
     hasUnsavedChanges,
     discardUnsavedChanges,
   } = form;
+
+  // Modo privacidade: contagens e percentual viram •• / ••%, como
+  // no KpiStrip; identidade e campos editáveis não são mascarados.
+  const maskCount = (value: number) => (privacyHidden ? '••' : value);
 
   // --- Guarda de alterações não salvas ---
   // Sair da seção aberta (outro item do menu, fechar a seção, ir para
@@ -270,19 +275,19 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-card bg-surface-subtle py-2.5 px-1">
             <span className="font-numbers text-base font-bold text-ink block">
-              {state.accounts.length}
+              {maskCount(state.accounts.length)}
             </span>
             <span className="text-xs text-ink-muted">Contas</span>
           </div>
           <div className="rounded-card bg-surface-subtle py-2.5 px-1">
             <span className="font-numbers text-base font-bold text-ink block">
-              {state.cards.length}
+              {maskCount(state.cards.length)}
             </span>
             <span className="text-xs text-ink-muted">Cartões</span>
           </div>
           <div className="rounded-card bg-surface-subtle py-2.5 px-1">
             <span className="font-numbers text-base font-bold text-ink block">
-              {state.transactions.length}
+              {maskCount(state.transactions.length)}
             </span>
             <span className="text-xs text-ink-muted">Registros</span>
           </div>
@@ -294,7 +299,7 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
               Completude do perfil
             </span>
             <span className="font-numbers font-bold text-accent-text-strong">
-              {completeness}%
+              {privacyHidden ? '••%' : `${completeness}%`}
             </span>
           </div>
           <div
@@ -303,12 +308,16 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
             aria-label="Completude do perfil"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={completeness}
-            aria-valuetext={`${completeness}% do perfil completo`}
+            aria-valuenow={privacyHidden ? undefined : completeness}
+            aria-valuetext={
+              privacyHidden
+                ? 'Completude do perfil oculta pelo modo privacidade'
+                : `${completeness}% do perfil completo`
+            }
           >
             <div
               className="lumen-progress-bar h-full rounded-full bg-accent-strong"
-              style={{ width: `${completeness}%` }}
+              style={{ width: privacyHidden ? '0%' : `${completeness}%` }}
             />
           </div>
         </div>
@@ -346,7 +355,11 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
                 'Dados pessoais',
                 user.monthlyIncomeCents !== null &&
                   user.monthlyIncomeCents !== undefined
-                  ? `Nome, telefone, cidade e renda mensal de ${formatBRL(user.monthlyIncomeCents)}`
+                  ? `Nome, telefone, cidade e renda mensal de ${
+                      privacyHidden
+                        ? 'R$ ••••••'
+                        : formatBRL(user.monthlyIncomeCents)
+                    }`
                   : 'Nome, telefone, cidade, objetivo e renda mensal',
                 () => guardedOpenSection('dados'),
                 activeMenuItem === 'dados',
@@ -415,9 +428,11 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
               {menuItem(
                 <Tag className="h-5 w-5" aria-hidden="true" />,
                 'Categorias',
-                state.categories.length === 0
-                  ? 'Crie as suas, além das padrão'
-                  : `${state.categories.length} personalizada${state.categories.length === 1 ? '' : 's'}`,
+                privacyHidden
+                  ? '•• personalizadas'
+                  : state.categories.length === 0
+                    ? 'Crie as suas, além das padrão'
+                    : `${state.categories.length} personalizada${state.categories.length === 1 ? '' : 's'}`,
                 () => guardedOpenSection('categorias'),
                 activeMenuItem === 'categorias',
                 true,
@@ -519,7 +534,11 @@ export const ProfileView: React.FC<ProfileViewProps> = (props) => {
             />
           )}
           {openSection === 'exportar' && (
-            <DadosExportSection form={form} state={state} />
+            <DadosExportSection
+              form={form}
+              state={state}
+              privacyHidden={privacyHidden}
+            />
           )}
           {openSection === 'sobre' && <SobreSection doc={sobreDoc} />}
           {openSection === 'controle' && (

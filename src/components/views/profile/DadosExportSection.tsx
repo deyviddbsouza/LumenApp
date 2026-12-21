@@ -7,6 +7,8 @@ import type { LumenState } from '../../../data/lumenRepository';
 interface DadosExportSectionProps {
   form: ProfileForm;
   state: LumenState;
+  /** Modo privacidade: contagens dos chips viram ••. */
+  privacyHidden: boolean;
 }
 
 /**
@@ -18,6 +20,7 @@ interface DadosExportSectionProps {
 export const DadosExportSection: React.FC<DadosExportSectionProps> = ({
   form,
   state,
+  privacyHidden,
 }) => {
   const { exportingData, exportFeedback, handleExportData } = form;
   const counts = [
@@ -59,7 +62,9 @@ export const DadosExportSection: React.FC<DadosExportSectionProps> = ({
             key={item.label}
             className="rounded-full bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-muted"
           >
-            <span className="font-numbers font-bold text-ink">{item.value}</span>{' '}
+            <span className="font-numbers font-bold text-ink">
+              {privacyHidden ? '••' : item.value}
+            </span>{' '}
             {item.label}
           </li>
         ))}

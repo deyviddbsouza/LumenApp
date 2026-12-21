@@ -53,6 +53,7 @@ function jsonResponse(status: number, payload: unknown): Response {
 function renderProfile(onUserUpdated = mock((_user: AuthUser) => {})) {
   render(
     <ProfileView
+      privacyHidden={false}
       user={baseUser}
       state={makeState()}
       onUserUpdated={onUserUpdated}
