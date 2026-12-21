@@ -5,4 +5,4 @@
  * mudar de forma relevante, subir a versão aqui permite pedir
  * aceite de novo a quem aceitou a anterior.
  */
-export const TERMS_VERSION = '2026-12-17';
+export const TERMS_VERSION = '2026-12-21';

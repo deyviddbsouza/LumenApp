@@ -167,7 +167,7 @@ describe('Perfil: exportar, importar, sessões e rodapé (interface)', () => {
     expect(screen.getByText(/Lumen · versão/)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Privacidade' }));
-    expect(screen.getByText(/não são vendidos/)).toBeTruthy();
+    expect(screen.getByText(/Não vendemos seus dados/)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Termos' }));
     expect(screen.getByText(/não movimenta dinheiro/)).toBeTruthy();

@@ -63,7 +63,7 @@ describe('Cadastro com aceite de Termos/Privacidade (interface)', () => {
     const termsDialog = await screen.findByRole('dialog');
     expect(termsDialog.textContent).toContain('Termos de Uso');
     expect(termsDialog.textContent).toContain(
-      'ferramenta pessoal de organização financeira'
+      'ferramenta pessoal e atualmente gratuita de organização financeira'
     );
     expect(checkbox.checked).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Entendi' }));
@@ -78,7 +78,7 @@ describe('Cadastro com aceite de Termos/Privacidade (interface)', () => {
     const privacyDialog = await screen.findByRole('dialog');
     expect(privacyDialog.textContent).toContain('Política de Privacidade');
     expect(privacyDialog.textContent).toContain(
-      'Seus dados não são vendidos'
+      'Não vendemos seus dados'
     );
     expect(checkbox.checked).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Fechar' }));
