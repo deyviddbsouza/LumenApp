@@ -35,6 +35,7 @@ import {
   unbudgetedSpending,
 } from '../../utils/planningInsights';
 import { getTodayISO } from '../../utils/formatters';
+import { FinancialCalendarView } from './FinancialCalendarView';
 
 interface BudgetsAndGoalsViewProps {
   state: LumenState;
@@ -67,6 +68,11 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   onContributeGoal,
   onCopyBudgetsFromPreviousMonth,
 }) => {
+  // Calendário financeiro mora dentro do Planejamento (aba), sem
+  // nova entrada de navegação nem duplicar destino.
+  const [planningTab, setPlanningTab] = useState<'budgets' | 'calendar'>(
+    'budgets'
+  );
   const [contributingGoalId, setContributingGoalId] = useState<string | null>(null);
   const [aporteInput, setAporteInput] = useState('');
   const [aporteAccountId, setAporteAccountId] = useState('');
@@ -131,6 +137,42 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
 
   return (
     <div className="lumen-stagger space-y-4 sm:space-y-6">
+      <div
+        role="tablist"
+        aria-label="Planejamento"
+        className="grid grid-cols-2 gap-1 rounded-control border border-border bg-card p-1 shadow-2xs"
+      >
+        {(
+          [
+            { id: 'budgets', label: 'Orçamentos e metas' },
+            { id: 'calendar', label: 'Calendário' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={planningTab === tab.id}
+            onClick={() => setPlanningTab(tab.id)}
+            className={`min-h-11 rounded-card px-3 text-sm font-semibold break-words focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus ${
+              planningTab === tab.id
+                ? 'bg-primary text-ink-inverse'
+                : 'text-ink-secondary hover:bg-surface-subtle-hover'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {planningTab === 'calendar' ? (
+        <FinancialCalendarView
+          state={state}
+          selectedMonth={selectedMonth}
+          privacyHidden={privacyHidden}
+        />
+      ) : (
+        <>
       {/* Resumo do orçamento do mês */}
       <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -858,6 +900,8 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 };

@@ -81,6 +81,7 @@ describe('tokens de design', () => {
       'components/views/transactions/TransactionsToolbar.tsx',
       'components/views/AccountsAndCardsView.tsx',
       'components/views/BudgetsAndGoalsView.tsx',
+      'components/views/FinancialCalendarView.tsx',
       'components/views/profile/CategoriasSection.tsx',
       'components/MonthlyEvolutionChart.tsx',
       'components/QuickEntryBar.tsx',

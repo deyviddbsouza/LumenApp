@@ -327,22 +327,39 @@ function subscriptionRenewalReminder(input: ReminderInput): Reminder[] {
 }
 
 /**
- * Saldo projetado negativo nos próximos 30 dias. Simulação honesta
- * só com o que já existe: saldo atual das contas (pagos) +
- * pendentes fora do cartão na data deles (vencido = hoje) + fatura
- * atual de cada cartão no vencimento do ciclo (fonte única) +
- * assinaturas ativas em conta com cobrança futura no horizonte
- * (ainda não geraram lançamento; no cartão, entram via fatura).
- * Transferência entre contas próprias é neutra no total. Sem
- * inventar receita/gasto futuro além disso. Avisa o pior dia.
+ * Simulação de saldo projetado — FONTE ÚNICA do lembrete de saldo
+ * negativo e do Calendário financeiro. Honesta, só com o que já
+ * existe: saldo atual das contas (pagos) + pendentes fora do cartão
+ * na data deles (vencido = hoje) + fatura atual de cada cartão no
+ * vencimento do ciclo (openCents da fonte única) + assinaturas
+ * ativas em conta com cobrança futura no horizonte (ainda não
+ * geraram lançamento; no cartão entram via fatura, nunca em dobro
+ * com o pendente já gerado). Transferência entre contas próprias é
+ * neutra no total. Sem inventar receita/gasto futuro além disso.
  */
-function negativeProjectedBalanceReminder(
-  input: ReminderInput
-): Reminder[] {
-  const { accounts = [], cards, transactions, subscriptions = [], today } =
-    input;
-  if (accounts.length === 0) return [];
-  const horizonEnd = addDaysISO(today, 30);
+export interface ProjectedBalanceDay {
+  date: string;
+  deltaCents: number;
+  balanceCents: number;
+}
+
+export interface ProjectedBalanceSimulation {
+  startingBalanceCents: number;
+  /** Só os dias com evento, em ordem, com o saldo após o dia. */
+  eventDays: ProjectedBalanceDay[];
+  worstCents: number;
+  worstDate: string;
+}
+
+export function simulateProjectedBalance(input: {
+  accounts: Account[];
+  cards: CreditCard[];
+  transactions: Transaction[];
+  subscriptions?: Subscription[];
+  today: string;
+  horizonEnd: string;
+}): ProjectedBalanceSimulation {
+  const { accounts, cards, transactions, subscriptions = [], today, horizonEnd } = input;
   const events = new Map<string, number>();
   const addEvent = (date: string, deltaCents: number) => {
     const day = date < today ? today : date;
@@ -362,10 +379,7 @@ function negativeProjectedBalanceReminder(
         balance += tx.type === 'income' ? tx.amountCents : -tx.amountCents;
       }
     } else if (!tx.cardId && tx.type !== 'transfer') {
-      addEvent(
-        tx.date,
-        tx.type === 'income' ? tx.amountCents : -tx.amountCents
-      );
+      addEvent(tx.date, tx.type === 'income' ? tx.amountCents : -tx.amountCents);
     }
   }
   for (const card of cards) {
@@ -381,26 +395,62 @@ function negativeProjectedBalanceReminder(
     addEvent(sub.nextBillingDate, -sub.amountCents);
   }
 
+  const eventDays: ProjectedBalanceDay[] = [];
   let worstCents = balance;
   let worstDate = today;
   let running = balance;
   for (const day of [...events.keys()].sort()) {
-    running += events.get(day) ?? 0;
+    const deltaCents = events.get(day) ?? 0;
+    running += deltaCents;
+    eventDays.push({ date: day, deltaCents, balanceCents: running });
     if (running < worstCents) {
       worstCents = running;
       worstDate = day;
     }
   }
-  if (worstCents >= 0) return [];
+  return { startingBalanceCents: balance, eventDays, worstCents, worstDate };
+}
+
+/** Saldo projetado num dia (>= hoje) a partir da simulação. */
+export function projectedBalanceOn(
+  simulation: ProjectedBalanceSimulation,
+  date: string
+): number {
+  let balance = simulation.startingBalanceCents;
+  for (const day of simulation.eventDays) {
+    if (day.date > date) break;
+    balance = day.balanceCents;
+  }
+  return balance;
+}
+
+/**
+ * Saldo projetado negativo nos próximos 30 dias (avisa o pior dia).
+ * Mesma simulação do Calendário financeiro — ver acima.
+ */
+function negativeProjectedBalanceReminder(
+  input: ReminderInput
+): Reminder[] {
+  const { accounts = [], cards, transactions, subscriptions = [], today } = input;
+  if (accounts.length === 0) return [];
+  const simulation = simulateProjectedBalance({
+    accounts,
+    cards,
+    transactions,
+    subscriptions,
+    today,
+    horizonEnd: addDaysISO(today, 30),
+  });
+  if (simulation.worstCents >= 0) return [];
   return [
     {
       id: 'negative-projected-balance',
       kind: 'negative-projected-balance',
       severity: 'danger',
       target: 'overview',
-      amountCents: worstCents,
-      projectedDate: worstDate,
-      daysUntilDue: diffDaysISO(today, worstDate),
+      amountCents: simulation.worstCents,
+      projectedDate: simulation.worstDate,
+      daysUntilDue: diffDaysISO(today, simulation.worstDate),
     },
   ];
 }
