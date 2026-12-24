@@ -1,5 +1,5 @@
 import { Button, IconButton } from '../ui/Button';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
   Pencil,
@@ -73,6 +73,25 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
   const [planningTab, setPlanningTab] = useState<'budgets' | 'calendar'>(
     'budgets'
   );
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const PLANNING_TABS = [
+    { id: 'budgets', label: 'Orçamentos e metas' },
+    { id: 'calendar', label: 'Calendário' },
+  ] as const;
+  const onTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const last = PLANNING_TABS.length - 1;
+    let next: number | null = null;
+    if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    if (next === null) return;
+    event.preventDefault();
+    const tab = PLANNING_TABS[next];
+    if (!tab) return;
+    setPlanningTab(tab.id);
+    tabRefs.current[next]?.focus();
+  };
   const [contributingGoalId, setContributingGoalId] = useState<string | null>(null);
   const [aporteInput, setAporteInput] = useState('');
   const [aporteAccountId, setAporteAccountId] = useState('');
@@ -142,18 +161,20 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
         aria-label="Planejamento"
         className="grid grid-cols-2 gap-1 rounded-control border border-border bg-card p-1 shadow-2xs"
       >
-        {(
-          [
-            { id: 'budgets', label: 'Orçamentos e metas' },
-            { id: 'calendar', label: 'Calendário' },
-          ] as const
-        ).map((tab) => (
+        {PLANNING_TABS.map((tab, index) => (
           <button
             key={tab.id}
+            ref={(el) => {
+              tabRefs.current[index] = el;
+            }}
+            id={`planning-tab-${tab.id}`}
             type="button"
             role="tab"
             aria-selected={planningTab === tab.id}
+            aria-controls={`planning-panel-${tab.id}`}
+            tabIndex={planningTab === tab.id ? 0 : -1}
             onClick={() => setPlanningTab(tab.id)}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
             className={`min-h-11 rounded-card px-3 text-sm font-semibold break-words focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus ${
               planningTab === tab.id
                 ? 'bg-primary text-ink-inverse'
@@ -166,13 +187,24 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
       </div>
 
       {planningTab === 'calendar' ? (
-        <FinancialCalendarView
-          state={state}
-          selectedMonth={selectedMonth}
-          privacyHidden={privacyHidden}
-        />
+        <div
+          role="tabpanel"
+          id="planning-panel-calendar"
+          aria-labelledby="planning-tab-calendar"
+        >
+          <FinancialCalendarView
+            state={state}
+            selectedMonth={selectedMonth}
+            privacyHidden={privacyHidden}
+          />
+        </div>
       ) : (
-        <>
+        <div
+          role="tabpanel"
+          id="planning-panel-budgets"
+          aria-labelledby="planning-tab-budgets"
+          className="space-y-4 sm:space-y-6"
+        >
       {/* Resumo do orçamento do mês */}
       <section className="lumen-card rounded-panel bg-card shadow-card p-card sm:p-card-lg space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -900,7 +932,7 @@ export const BudgetsAndGoalsView: React.FC<BudgetsAndGoalsViewProps> = ({
           </div>
         )}
       </section>
-        </>
+        </div>
       )}
     </div>
   );

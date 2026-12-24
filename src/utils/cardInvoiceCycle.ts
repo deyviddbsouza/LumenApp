@@ -162,6 +162,48 @@ function signedCents(tx: PendingCardTx): number {
   return tx.type === 'expense' ? tx.amountCents : -tx.amountCents;
 }
 
+/**
+ * Cobrança de um ciclo de fatura: quanto vence e em que dia.
+ * A soma das cobranças é o `committedCents` do resumo e a cobrança
+ * `isCurrent` é exatamente o `openCents` exibido/cobrado — calendário
+ * e projeção enumeram daqui, sem recalcular fatura por conta própria.
+ */
+export interface CardInvoiceCharge {
+  /** Ciclo da cobrança; null no cartão legado (sem dias de ciclo). */
+  cycle: CardInvoiceCycle | null;
+  /** Vencimento; null só no legado sem dueDay válido. */
+  dueDate: string | null;
+  /** Líquido a pagar neste vencimento (sempre > 0). */
+  amountCents: number;
+  /** Fatura atual pagável (amountCents == openCents do resumo). */
+  isCurrent: boolean;
+}
+
+/**
+ * Vencimento relevante do cartão legado (sem ciclo): o dueDay deste
+ * mês; perto da virada, se ele já passou e o do mês seguinte está a
+ * até 3 dias, o relevante já é o seguinte. Mesma regra do aviso de
+ * fatura — item do calendário, aviso e projeção concordam na data.
+ * Null sem dueDay válido.
+ */
+export function legacyCardInvoiceDueDate(
+  card: { dueDay: number },
+  referenceDate: string
+): string | null {
+  if (!isValidDay(card.dueDay)) return null;
+  const parsed = parseISODate(referenceDate);
+  if (!parsed) return null;
+  const dueThisMonth = clampedDate(parsed.year, parsed.month, card.dueDay);
+  if (dueThisMonth >= referenceDate) return dueThisMonth;
+  const next = shiftMonth(parsed.year, parsed.month, 1);
+  const nextDue = clampedDate(next.year, next.month, card.dueDay);
+  const daysToNext =
+    (Date.parse(`${nextDue}T00:00:00Z`) -
+      Date.parse(`${referenceDate}T00:00:00Z`)) /
+    86_400_000;
+  return daysToNext <= 3 ? nextDue : dueThisMonth;
+}
+
 function fallbackSummary(
   pending: PendingCardTx[],
   referenceDate: string
@@ -205,11 +247,11 @@ function todayISO(): string {
   return iso(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-export function getCardInvoiceSummary(
+function computeCardInvoice(
   card: CreditCard,
   transactions: readonly PendingCardTx[],
-  referenceDate: string = todayISO()
-): CardInvoiceSummary {
+  referenceDate: string
+): { summary: CardInvoiceSummary; charges: CardInvoiceCharge[] } {
   const pending = transactions.filter(
     (tx) =>
       !tx.deletedAt &&
@@ -219,7 +261,22 @@ export function getCardInvoiceSummary(
   );
 
   if (!hasValidCardCycleDays(card)) {
-    return fallbackSummary(pending, referenceDate);
+    const summary = fallbackSummary(pending, referenceDate);
+    // Legado: uma cobrança só, a fatura atual no vencimento
+    // relevante — nunca repetida em todo mês navegado. Lançamento
+    // futuro sem ciclo não tem vencimento calculável e fica fora.
+    const charges: CardInvoiceCharge[] =
+      summary.openCents > 0
+        ? [
+            {
+              cycle: null,
+              dueDate: legacyCardInvoiceDueDate(card, referenceDate),
+              amountCents: summary.openCents,
+              isCurrent: true,
+            },
+          ]
+        : [];
+    return { summary, charges };
   }
 
   const bucketsByClosing = new Map<string, CycleBucket>();
@@ -286,6 +343,21 @@ export function getCardInvoiceSummary(
   let carryCents = Math.max(0, -settleNetCents);
   let nextCents = 0;
   let nextCount = 0;
+  // Cobranças por ciclo: a atual (openCents no vencimento do ciclo
+  // atual) + cada ciclo seguinte com o líquido que sobra após o
+  // crédito carregado — a mesma conta do nextCents, só que datada.
+  // Lançamento futuro de ciclo até o atual (parcela com data futura
+  // num ciclo já aberto) vence no vencimento do próprio ciclo.
+  const charges: CardInvoiceCharge[] = [];
+  if (currentIndex >= 0 && openCents > 0) {
+    const cycle = (buckets[currentIndex] as CycleBucket).cycle;
+    charges.push({
+      cycle,
+      dueDate: cycle.dueDate,
+      amountCents: openCents,
+      isCurrent: true,
+    });
+  }
   buckets.forEach((bucket, index) => {
     const nextTxs =
       index <= settleIndex
@@ -298,20 +370,55 @@ export function getCardInvoiceSummary(
     if (effective > 0) {
       nextCents += effective;
       carryCents = 0;
+      charges.push({
+        cycle: bucket.cycle,
+        dueDate: bucket.cycle.dueDate,
+        amountCents: effective,
+        isCurrent: false,
+      });
     } else {
       carryCents = -effective;
     }
   });
+  charges.sort((a, b) =>
+    (a.dueDate ?? '') < (b.dueDate ?? '') ? -1 : 1
+  );
 
   return {
-    openCents,
-    cycle: currentIndex >= 0 ? (buckets[currentIndex] as CycleBucket).cycle : null,
-    nextCents,
-    nextCount,
-    committedCents: openCents + nextCents,
-    settleTransactionIds: settleTxs.map((tx) => tx.id),
-    settleNetCents,
-    hasSettleExpense: settleTxs.some((tx) => tx.type === 'expense'),
-    isCycleBased: true,
+    summary: {
+      openCents,
+      cycle:
+        currentIndex >= 0 ? (buckets[currentIndex] as CycleBucket).cycle : null,
+      nextCents,
+      nextCount,
+      committedCents: openCents + nextCents,
+      settleTransactionIds: settleTxs.map((tx) => tx.id),
+      settleNetCents,
+      hasSettleExpense: settleTxs.some((tx) => tx.type === 'expense'),
+      isCycleBased: true,
+    },
+    charges,
   };
+}
+
+export function getCardInvoiceSummary(
+  card: CreditCard,
+  transactions: readonly PendingCardTx[],
+  referenceDate: string = todayISO()
+): CardInvoiceSummary {
+  return computeCardInvoice(card, transactions, referenceDate).summary;
+}
+
+/**
+ * Cobranças datadas de todos os ciclos em aberto (atual + próximas,
+ * parcelas futuras inclusas), em ordem de vencimento. Soma =
+ * committedCents; a atual = openCents. Calendário e saldo projetado
+ * enumeram daqui para a próxima fatura aparecer no mês dela.
+ */
+export function getCardInvoiceCharges(
+  card: CreditCard,
+  transactions: readonly PendingCardTx[],
+  referenceDate: string = todayISO()
+): CardInvoiceCharge[] {
+  return computeCardInvoice(card, transactions, referenceDate).charges;
 }

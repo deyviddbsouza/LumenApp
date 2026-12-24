@@ -4,10 +4,14 @@ import type {
   Subscription,
   Transaction,
 } from '../types/lumen';
-import { getCardInvoiceSummary } from './cardInvoiceCycle.ts';
+import { getCardInvoiceCharges } from './cardInvoiceCycle.ts';
 import { addDaysISO } from './formatters.ts';
 import {
-  dueDateInMonth,
+  expandRecurringRootOccurrences,
+  expandSubscriptionOccurrences,
+  selectRecurringRoots,
+} from './recurringOccurrences.ts';
+import {
   projectedBalanceOn,
   simulateProjectedBalance,
 } from './reminders.ts';
@@ -15,13 +19,14 @@ import {
 /**
  * Calendário financeiro do mês — lógica pura.
  *
- * Mostra VENCIMENTOS (pendências, fatura atual no vencimento,
- * assinatura a renovar) e o saldo projetado de cada dia a partir de
- * hoje, reaproveitando a simulação única do lembrete de saldo
- * projetado negativo (simulateProjectedBalance). Não é a projeção
- * de fluxo removida: nada de receita/gasto inventado, e assinatura
- * nunca conta em dobro com o pendente já gerado (cobrança de
- * hoje/antes já virou pendente; no cartão, entra via fatura).
+ * Mostra VENCIMENTOS (pendências, cobranças de todos os ciclos de
+ * fatura em aberto, ocorrências de assinatura/recorrente ainda não
+ * geradas) e o saldo projetado de cada dia a partir de hoje,
+ * reaproveitando a simulação única do lembrete de saldo projetado
+ * negativo (simulateProjectedBalance). Não é a projeção de fluxo
+ * removida: nada de receita/gasto inventado, e assinatura/recorrente
+ * nunca conta em dobro com o pendente já gerado (período ocupado
+ * pela geração não entra na expansão).
  */
 
 export type CalendarItemKind =
@@ -56,7 +61,11 @@ export interface FinancialCalendar {
   monthKey: string;
   /** Grade completa (semanas de domingo a sábado). */
   days: CalendarDay[];
-  /** Pendências vencidas antes de hoje (aparecem no detalhe de hoje). */
+  /**
+   * Vencidos antes de hoje (pendências, fatura, assinatura e
+   * recorrente não gerados) — faixa própria na tela, independente
+   * do mês exibido.
+   */
   overdueItems: CalendarItem[];
   totals: {
     receivableCents: number;
@@ -94,15 +103,8 @@ export function buildFinancialCalendar(
   const { accounts, cards, transactions, subscriptions, monthKey, today } =
     input;
   const { first, last } = monthBounds(monthKey);
-  const [year = 1970, month = 1] = monthKey.split('-').map(Number);
 
   const itemsByDate = new Map<string, CalendarItem[]>();
-  const addItem = (item: CalendarItem) => {
-    const list = itemsByDate.get(item.date) ?? [];
-    list.push(item);
-    itemsByDate.set(item.date, list);
-  };
-
   const overdueItems: CalendarItem[] = [];
   const totals = {
     receivableCents: 0,
@@ -110,9 +112,21 @@ export function buildFinancialCalendar(
     invoiceCents: 0,
     subscriptionCents: 0,
   };
+  const addItem = (item: CalendarItem) => {
+    if (item.overdue) overdueItems.push(item);
+    if (item.date < first || item.date > last) return;
+    const list = itemsByDate.get(item.date) ?? [];
+    list.push(item);
+    itemsByDate.set(item.date, list);
+  };
 
   // Pendências fora do cartão (compra de cartão é item da fatura,
-  // não vencimento individual — igual aos lembretes).
+  // não vencimento individual — igual aos lembretes). Split vira um
+  // item só, com a soma das partes.
+  const splitGroups = new Map<
+    string,
+    { item: CalendarItem; parts: number; baseDetail: string }
+  >();
   for (const tx of transactions) {
     if (tx.status !== 'pending' || tx.cardId) continue;
     const kind: CalendarItemKind =
@@ -121,74 +135,195 @@ export function buildFinancialCalendar(
         : tx.type === 'transfer'
           ? 'pending-transfer'
           : 'pending-expense';
-    const item: CalendarItem = {
+    const signed =
+      tx.type === 'income'
+        ? tx.amountCents
+        : tx.type === 'transfer'
+          ? 0
+          : -tx.amountCents;
+    const baseDetail =
+      tx.type === 'income'
+        ? 'A receber'
+        : tx.type === 'transfer'
+          ? 'Transferência pendente'
+          : 'A pagar';
+    if (tx.date >= first && tx.date <= last) {
+      if (tx.type === 'income') totals.receivableCents += tx.amountCents;
+      else if (tx.type === 'expense') totals.payableCents += tx.amountCents;
+    }
+    if (tx.splitGroupId) {
+      const group = splitGroups.get(tx.splitGroupId);
+      if (group) {
+        group.item.amountCents += signed;
+        group.parts += 1;
+        continue;
+      }
+      const item: CalendarItem = {
+        id: `split:${tx.splitGroupId}`,
+        kind,
+        date: tx.date,
+        title: tx.title,
+        amountCents: signed,
+        detail: baseDetail,
+        overdue: tx.date < today,
+      };
+      splitGroups.set(tx.splitGroupId, { item, parts: 1, baseDetail });
+      continue;
+    }
+    addItem({
       id: `tx:${tx.id}`,
       kind,
       date: tx.date,
       title: tx.title,
-      amountCents:
-        tx.type === 'income'
-          ? tx.amountCents
-          : tx.type === 'transfer'
-            ? 0
-            : -tx.amountCents,
-      detail:
-        tx.type === 'income'
-          ? 'A receber'
-          : tx.type === 'transfer'
-            ? 'Transferência pendente'
-            : 'A pagar',
+      amountCents: signed,
+      detail: baseDetail,
       overdue: tx.date < today,
-    };
-    if (item.overdue) overdueItems.push(item);
-    if (tx.date >= first && tx.date <= last) {
-      addItem(item);
-      if (tx.type === 'income') totals.receivableCents += tx.amountCents;
-      else if (tx.type === 'expense') totals.payableCents += tx.amountCents;
+    });
+  }
+  for (const group of splitGroups.values()) {
+    if (group.parts > 1) {
+      group.item.detail = `${group.baseDetail} · dividido em ${group.parts} categorias`;
+    }
+    addItem(group.item);
+  }
+
+  // Cobranças de todos os ciclos de fatura em aberto, datadas pela
+  // fonte única: atual (openCents), próximas e parcelas futuras no
+  // mês do vencimento de cada uma; vencida entra nos vencidos mesmo
+  // fora do mês exibido. Legado: uma cobrança no vencimento
+  // relevante, sem repetir em todo mês navegado.
+  for (const card of cards) {
+    const byDueDate = new Map<
+      string,
+      { amountCents: number; isCurrent: boolean }
+    >();
+    for (const charge of getCardInvoiceCharges(card, transactions, today)) {
+      if (!charge.dueDate) continue;
+      const entry = byDueDate.get(charge.dueDate) ?? {
+        amountCents: 0,
+        isCurrent: false,
+      };
+      entry.amountCents += charge.amountCents;
+      entry.isCurrent = entry.isCurrent || charge.isCurrent;
+      byDueDate.set(charge.dueDate, entry);
+    }
+    for (const [dueDate, entry] of byDueDate) {
+      if (dueDate >= first && dueDate <= last) {
+        totals.invoiceCents += entry.amountCents;
+      }
+      addItem({
+        id: `invoice:${card.id}:${dueDate}`,
+        kind: 'card-invoice',
+        date: dueDate,
+        title: `Fatura ${card.issuer} ${card.name}`.trim(),
+        amountCents: -entry.amountCents,
+        detail: entry.isCurrent
+          ? 'Vencimento da fatura'
+          : 'Próxima fatura',
+        overdue: dueDate < today,
+      });
     }
   }
 
-  // Fatura atual de cada cartão no vencimento, valor openCents da
-  // fonte única (mesmo número das telas, do aviso e do pagamento).
-  for (const card of cards) {
-    const summary = getCardInvoiceSummary(card, transactions, today);
-    if (summary.openCents <= 0) continue;
-    const dueDate =
-      summary.cycle?.dueDate ??
-      (Number.isInteger(card.dueDay) && card.dueDay >= 1 && card.dueDay <= 31
-        ? dueDateInMonth(year, month, card.dueDay)
-        : null);
-    if (!dueDate || dueDate < first || dueDate > last) continue;
-    addItem({
-      id: `invoice:${card.id}`,
-      kind: 'card-invoice',
-      date: dueDate,
-      title: `Fatura ${card.issuer} ${card.name}`.trim(),
-      amountCents: -summary.openCents,
-      detail: 'Vencimento da fatura',
-      overdue: dueDate < today,
-    });
-    totals.invoiceCents += summary.openCents;
-  }
-
-  // Assinatura a renovar: só cobrança futura (hoje/antes já gerou
-  // pendente, que aparece acima — sem contar em dobro).
+  // Assinaturas: ocorrências ainda não geradas até o fim do mês
+  // exibido (mensal/anual com âncora), sem contar em dobro com o
+  // pendente gerado; vencida sem geração aparece nos vencidos.
   for (const sub of subscriptions) {
     if (sub.status !== 'active') continue;
-    if (sub.nextBillingDate <= today) continue;
-    if (sub.nextBillingDate < first || sub.nextBillingDate > last) continue;
-    addItem({
-      id: `sub:${sub.id}`,
-      kind: 'subscription',
-      date: sub.nextBillingDate,
-      title: sub.name,
-      amountCents: -sub.amountCents,
-      detail: sub.cardId
-        ? 'Assinatura no cartão (entra na fatura)'
-        : 'Assinatura a renovar',
-      overdue: false,
-    });
-    totals.subscriptionCents += sub.amountCents;
+    for (const date of expandSubscriptionOccurrences(
+      sub,
+      transactions,
+      today,
+      last
+    )) {
+      if (date >= first && date <= last) {
+        totals.subscriptionCents += sub.amountCents;
+      }
+      addItem({
+        id: `sub:${sub.id}:${date}`,
+        kind: 'subscription',
+        date,
+        title: sub.name,
+        amountCents: -sub.amountCents,
+        detail: sub.cardId
+          ? 'Assinatura no cartão (entra na fatura)'
+          : 'Assinatura a renovar',
+        overdue: date < today,
+      });
+    }
+  }
+
+  // Recorrentes: ocorrências futuras da raiz geradora de cada série
+  // (a raiz em si já é pendência/fatura acima), mesma regra
+  // anti-duplo. No cartão entra na fatura do ciclo, como a compra.
+  const recurringSplitGroups = new Map<
+    string,
+    { item: CalendarItem; parts: number; baseDetail: string }
+  >();
+  for (const root of selectRecurringRoots(transactions)) {
+    const kind: CalendarItemKind =
+      root.type === 'income'
+        ? 'pending-income'
+        : root.type === 'transfer'
+          ? 'pending-transfer'
+          : 'pending-expense';
+    for (const date of expandRecurringRootOccurrences(
+      root,
+      transactions,
+      today,
+      last
+    )) {
+      if (date >= first && date <= last && !root.cardId) {
+        if (root.type === 'income') totals.receivableCents += root.amountCents;
+        else if (root.type === 'expense') {
+          totals.payableCents += root.amountCents;
+        }
+      }
+      const signed =
+        root.type === 'income'
+          ? root.amountCents
+          : root.type === 'transfer'
+            ? 0
+            : -root.amountCents;
+      const baseDetail = root.cardId
+        ? 'Recorrente no cartão (entra na fatura)'
+        : 'Recorrente previsto';
+      if (root.splitGroupId) {
+        const key = `${root.splitGroupId}:${date}`;
+        const group = recurringSplitGroups.get(key);
+        if (group) {
+          group.item.amountCents += signed;
+          group.parts += 1;
+          continue;
+        }
+        const item: CalendarItem = {
+          id: `recurring-split:${key}`,
+          kind,
+          date,
+          title: root.title,
+          amountCents: signed,
+          detail: baseDetail,
+          overdue: date < today,
+        };
+        recurringSplitGroups.set(key, { item, parts: 1, baseDetail });
+        continue;
+      }
+      addItem({
+        id: `recurring:${root.id}:${date}`,
+        kind,
+        date,
+        title: root.title,
+        amountCents: signed,
+        detail: baseDetail,
+        overdue: date < today,
+      });
+    }
+  }
+  for (const group of recurringSplitGroups.values()) {
+    if (group.parts > 1) {
+      group.item.detail = `${group.baseDetail} · dividido em ${group.parts} categorias`;
+    }
+    addItem(group.item);
   }
 
   // Saldo projetado: mesma simulação do lembrete, horizonte até o

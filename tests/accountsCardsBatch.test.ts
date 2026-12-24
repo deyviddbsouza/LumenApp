@@ -271,9 +271,10 @@ describe('lembrete: saldo projetado negativo', () => {
     ).toBe(false);
   });
 
-  test('fatura atual entra no vencimento do ciclo; compra pós-fechamento não', () => {
+  test('fatura atual e próxima entram nos vencimentos dos ciclos', () => {
     // Fecha 28, vence 5: compra de 20/11 está na fatura que venceu
-    // 05/12 (evento hoje). Compra de 10/12 é do ciclo seguinte.
+    // 05/12 (evento hoje). Compra de 10/12 é do ciclo seguinte, que
+    // vence 05/01 — dentro do horizonte de 30 dias, também debita.
     const reminders = buildReminders(
       reminderInput({
         accounts: [account({ initialBalanceCents: 10_000 })],
@@ -301,11 +302,11 @@ describe('lembrete: saldo projetado negativo', () => {
     const projected = mustOne(
       reminders.find((r) => r.kind === 'negative-projected-balance')
     );
-    expect(projected.amountCents).toBe(-20_000);
-    expect(projected.projectedDate).toBe(TODAY);
+    expect(projected.amountCents).toBe(-110_000);
+    expect(projected.projectedDate).toBe('2027-01-05');
   });
 
-  test('assinatura futura em conta entra; no cartão e vencida não duplicam', () => {
+  test('assinatura futura entra em conta e no cartão; vencida sem geração conta uma vez', () => {
     const base = {
       accounts: [account({ initialBalanceCents: 10_000 })],
     };
@@ -321,18 +322,22 @@ describe('lembrete: saldo projetado negativo', () => {
       inAccount.some((r) => r.kind === 'negative-projected-balance')
     ).toBe(true);
 
+    // No cartão: cobrança 20/12 cai no ciclo que fecha 28/12 e
+    // vence 05/01, dentro do horizonte — debita na projeção.
     const onCard = buildReminders(
       reminderInput({
         ...base,
+        cards: [card({ limitCents: 500_000 })],
         subscriptions: [
           sub({ amountCents: 15_000, nextBillingDate: '2026-12-20', cardId: 'card-1' }),
         ],
       })
     );
     expect(onCard.some((r) => r.kind === 'negative-projected-balance')).toBe(
-      false
+      true
     );
 
+    // Vencida sem pendente gerado: aparece uma vez (não some).
     const overdue = buildReminders(
       reminderInput({
         ...base,
@@ -342,8 +347,31 @@ describe('lembrete: saldo projetado negativo', () => {
       })
     );
     expect(overdue.some((r) => r.kind === 'negative-projected-balance')).toBe(
-      false
+      true
     );
+
+    // Vencida COM pendente gerado: conta uma vez só, pelo pendente.
+    const generated = buildReminders(
+      reminderInput({
+        accounts: [account({ initialBalanceCents: 40_000 })],
+        transactions: [
+          tx({
+            id: 'gerado',
+            amountCents: 15_000,
+            date: '2026-12-10',
+            status: 'pending',
+            recurrenceSourceId: 'sub-1',
+            recurrenceOccurrenceDate: '2026-12-10',
+          }),
+        ],
+        subscriptions: [
+          sub({ amountCents: 15_000, nextBillingDate: '2026-12-10', accountId: 'acc-1' }),
+        ],
+      })
+    );
+    expect(
+      generated.some((r) => r.kind === 'negative-projected-balance')
+    ).toBe(false);
   });
 
   test('toggle desligado não avisa; sem contas não projeta', () => {

@@ -8,7 +8,17 @@ import type {
   Transaction,
 } from '../types/lumen';
 import { addDaysISO } from './formatters.ts';
-import { getCardInvoiceSummary } from './cardInvoiceCycle.ts';
+import {
+  cardInvoiceCycleForDate,
+  getCardInvoiceCharges,
+  getCardInvoiceSummary,
+  legacyCardInvoiceDueDate,
+} from './cardInvoiceCycle.ts';
+import {
+  expandRecurringRootOccurrences,
+  expandSubscriptionOccurrences,
+  selectRecurringRoots,
+} from './recurringOccurrences.ts';
 import {
   budgetLabel,
   budgetsForMonth,
@@ -129,10 +139,6 @@ export function dueDateInMonth(year: number, month: number, dueDay: number): str
  */
 function cardDueReminders(input: ReminderInput): Reminder[] {
   const { cards, transactions, today } = input;
-  const [year, month] = today.split('-').map(Number);
-  // today é YYYY-MM-DD (getTodayISO); sem ano/mês não há vencimento a calcular
-  // (antes geraria dueDate "undefined-...").
-  if (year === undefined || month === undefined) return [];
   const reminders: Reminder[] = [];
 
   for (const card of cards) {
@@ -162,23 +168,12 @@ function cardDueReminders(input: ReminderInput): Reminder[] {
     // Fallback sem fechamento/vencimento válidos (cartão legado):
     // sem dueDay válido não há quando avisar; com dueDay, avisa na
     // janela de 3 dias ou vencida — sempre com o openCents exibido.
-    if (!Number.isInteger(card.dueDay) || card.dueDay < 1 || card.dueDay > 31) {
-      continue;
-    }
-    const dueThisMonth = dueDateInMonth(year, month, card.dueDay);
-    const daysThisMonth = diffDaysISO(today, dueThisMonth);
-    // Perto da virada, o vencimento relevante já é o do mês seguinte;
+    // Vencimento relevante do legado (fonte única em
+    // cardInvoiceCycle): perto da virada já é o do mês seguinte;
     // fora isso, vencida avisa sem limite de idade e a vencer só na
     // janela de 3 dias. O valor é o openCents nos dois casos.
-    const nextDue = dueDateInMonth(
-      month === 12 ? year + 1 : year,
-      month === 12 ? 1 : month + 1,
-      card.dueDay
-    );
-    const dueDate =
-      daysThisMonth < 0 && diffDaysISO(today, nextDue) <= 3
-        ? nextDue
-        : dueThisMonth;
+    const dueDate = legacyCardInvoiceDueDate(card, today);
+    if (!dueDate) continue;
     const daysUntilDue = diffDaysISO(today, dueDate);
     if (daysUntilDue > 3) continue;
     reminders.push({
@@ -330,12 +325,14 @@ function subscriptionRenewalReminder(input: ReminderInput): Reminder[] {
  * Simulação de saldo projetado — FONTE ÚNICA do lembrete de saldo
  * negativo e do Calendário financeiro. Honesta, só com o que já
  * existe: saldo atual das contas (pagos) + pendentes fora do cartão
- * na data deles (vencido = hoje) + fatura atual de cada cartão no
- * vencimento do ciclo (openCents da fonte única) + assinaturas
- * ativas em conta com cobrança futura no horizonte (ainda não
- * geraram lançamento; no cartão entram via fatura, nunca em dobro
- * com o pendente já gerado). Transferência entre contas próprias é
- * neutra no total. Sem inventar receita/gasto futuro além disso.
+ * na data deles (vencido = hoje; órfão sem conta não debita) +
+ * cobranças de TODOS os ciclos de fatura em aberto no vencimento de
+ * cada um (atual = openCents, próximas/parcelas futuras datadas pela
+ * fonte única) + ocorrências de assinatura e de recorrente ainda
+ * não geradas até o horizonte (em conta na data da cobrança; no
+ * cartão no vencimento do ciclo dela), nunca em dobro com o
+ * pendente já gerado. Transferência entre contas próprias é neutra
+ * no total. Sem inventar receita/gasto futuro além disso.
  */
 export interface ProjectedBalanceDay {
   date: string;
@@ -367,32 +364,99 @@ export function simulateProjectedBalance(input: {
     events.set(day, (events.get(day) ?? 0) + deltaCents);
   };
 
+  const accountIds = new Set(accounts.map((a) => a.id));
   let balance = accounts.reduce((sum, acc) => sum + acc.initialBalanceCents, 0);
   for (const tx of transactions) {
     if (tx.status === 'paid') {
       if (tx.type === 'transfer') {
-        if (accounts.some((a) => a.id === tx.accountId)) balance -= tx.amountCents;
-        if (tx.targetAccountId && accounts.some((a) => a.id === tx.targetAccountId)) {
+        if (accountIds.has(tx.accountId)) balance -= tx.amountCents;
+        if (tx.targetAccountId && accountIds.has(tx.targetAccountId)) {
           balance += tx.amountCents;
         }
-      } else if (!tx.cardId && accounts.some((a) => a.id === tx.accountId)) {
+      } else if (!tx.cardId && accountIds.has(tx.accountId)) {
         balance += tx.type === 'income' ? tx.amountCents : -tx.amountCents;
       }
-    } else if (!tx.cardId && tx.type !== 'transfer') {
+    } else if (
+      !tx.cardId &&
+      tx.type !== 'transfer' &&
+      // Pendência órfã (conta inexistente/excluída) não debita a
+      // projeção — igual ao ramo pago, que já conferia a conta.
+      accountIds.has(tx.accountId)
+    ) {
       addEvent(tx.date, tx.type === 'income' ? tx.amountCents : -tx.amountCents);
     }
   }
+  // Faturas: cada ciclo em aberto debita no próprio vencimento —
+  // atual, próximas e parcelas futuras (antes só a atual entrava e
+  // o mês da próxima fatura parecia livre). Vencida debita hoje.
   for (const card of cards) {
-    const summary = getCardInvoiceSummary(card, transactions, today);
-    if (summary.openCents <= 0) continue;
-    addEvent(summary.cycle?.dueDate ?? today, -summary.openCents);
+    for (const charge of getCardInvoiceCharges(card, transactions, today)) {
+      addEvent(charge.dueDate ?? today, -charge.amountCents);
+    }
   }
+  // Vencimento em que uma cobrança futura no cartão cai: ciclo dela
+  // (legado: próximo dueDay a partir da cobrança).
+  const cardChargeDueDate = (card: CreditCard, occurrenceDate: string) => {
+    const cycle = cardInvoiceCycleForDate(
+      card.closingDay,
+      card.dueDay,
+      occurrenceDate
+    );
+    if (cycle) return cycle.dueDate;
+    if (!Number.isInteger(card.dueDay) || card.dueDay < 1 || card.dueDay > 31) {
+      return occurrenceDate;
+    }
+    const [y = 0, m = 1] = occurrenceDate.split('-').map(Number);
+    const due = dueDateInMonth(y, m, card.dueDay);
+    return due >= occurrenceDate
+      ? due
+      : dueDateInMonth(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, card.dueDay);
+  };
+  // Assinaturas: ocorrências ainda não geradas até o horizonte
+  // (expansão anti-duplo compartilhada com o calendário). Em conta
+  // debita na cobrança; no cartão, no vencimento do ciclo dela —
+  // antes assinatura no cartão não entrava na projeção.
   for (const sub of subscriptions) {
-    if (sub.status !== 'active' || sub.cardId || !sub.accountId) continue;
-    if (!accounts.some((a) => a.id === sub.accountId)) continue;
-    // Cobrança de hoje/antes já gerou pendente (contado acima).
-    if (sub.nextBillingDate <= today) continue;
-    addEvent(sub.nextBillingDate, -sub.amountCents);
+    if (sub.status !== 'active') continue;
+    const card = sub.cardId
+      ? cards.find((c) => c.id === sub.cardId)
+      : undefined;
+    if (sub.cardId && !card) continue;
+    if (!sub.cardId && (!sub.accountId || !accountIds.has(sub.accountId))) {
+      continue;
+    }
+    for (const date of expandSubscriptionOccurrences(
+      sub,
+      transactions,
+      today,
+      horizonEnd
+    )) {
+      addEvent(
+        card ? cardChargeDueDate(card, date) : date,
+        -sub.amountCents
+      );
+    }
+  }
+  // Recorrentes: ocorrências futuras da raiz geradora de cada série
+  // (salário/aluguel do mês que vem existem na projeção mesmo antes
+  // de a geração criar o pendente). No cartão, via ciclo da fatura.
+  for (const root of selectRecurringRoots(transactions)) {
+    if (root.type === 'transfer') continue;
+    const card = root.cardId
+      ? cards.find((c) => c.id === root.cardId)
+      : undefined;
+    if (root.cardId && !card) continue;
+    if (!root.cardId && !accountIds.has(root.accountId)) continue;
+    const delta =
+      root.type === 'income' ? root.amountCents : -root.amountCents;
+    for (const date of expandRecurringRootOccurrences(
+      root,
+      transactions,
+      today,
+      horizonEnd
+    )) {
+      addEvent(card ? cardChargeDueDate(card, date) : date, delta);
+    }
   }
 
   const eventDays: ProjectedBalanceDay[] = [];

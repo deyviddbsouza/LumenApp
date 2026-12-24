@@ -549,3 +549,108 @@ export function buildRecurringTransaction(
     notes: root.notes,
   };
 }
+
+/**
+ * Ocorrências futuras (e a vencida ainda não gerada) de uma
+ * assinatura, para calendário e saldo projetado enxergarem além da
+ * próxima cobrança: mensal cobrando 05/jan também existe em
+ * fevereiro. Anti-duplo igual ao da geração: período já ocupado por
+ * lançamento gerado não entra de novo (o pendente real já conta).
+ * Cobrança vencida sem pendente gerado (geração pausada, conta
+ * excluída) aparece uma vez — a mais recente, como no backlog da
+ * geração — em vez de sumir. Teto de iterações igual ao planejador.
+ */
+export function expandSubscriptionOccurrences(
+  sub: Subscription,
+  transactions: Transaction[],
+  todayISO: string,
+  horizonEnd: string
+): string[] {
+  if (sub.status !== 'active') return [];
+  if (!isSaneISODateString(sub.nextBillingDate)) return [];
+  if (!isSaneISODateString(todayISO) || !isSaneISODateString(horizonEnd)) {
+    return [];
+  }
+  const existing = collectExistingOccurrences(
+    transactions,
+    new Map([[sub.id, sub.billingCycle]])
+  );
+  const occupied = (date: string) =>
+    existing.keys.has(occurrenceKey(sub.id, date)) ||
+    existing.periods.has(
+      occurrencePeriodKey(sub.id, sub.billingCycle, date)
+    );
+  const billingDay =
+    sub.billingDay && sub.billingDay >= 1 && sub.billingDay <= 31
+      ? sub.billingDay
+      : Number(sub.nextBillingDate.slice(8, 10)) || 1;
+  const months = cycleMonths(sub.billingCycle);
+  const dates: string[] = [];
+
+  let firstFuture = sub.nextBillingDate;
+  if (sub.nextBillingDate <= todayISO) {
+    const plan = planSubscriptionOccurrences(sub, todayISO, existing);
+    // Vencida mais recente ainda não gerada: aparece (vencida).
+    for (const date of plan.occurrenceDates) dates.push(date);
+    firstFuture = plan.nextBillingDate;
+  }
+  // Da primeira futura em diante, ciclo a ciclo até o horizonte.
+  // O índice é calculado a partir da data inicial para a âncora não
+  // grudar no clamp (31 → fev 28 → mar 31).
+  const startMonths =
+    Number(sub.nextBillingDate.slice(0, 4)) * 12 +
+    (Number(sub.nextBillingDate.slice(5, 7)) - 1);
+  const firstMonths =
+    Number(firstFuture.slice(0, 4)) * 12 +
+    (Number(firstFuture.slice(5, 7)) - 1);
+  let k = Math.max(0, Math.round((firstMonths - startMonths) / months));
+  for (let i = 0; i < MAX_PLANNER_ITERATIONS; i += 1, k += 1) {
+    const date =
+      k === 0
+        ? sub.nextBillingDate
+        : addMonthsAnchored(sub.nextBillingDate, k * months, billingDay);
+    if (date > horizonEnd) break;
+    if (date <= todayISO) continue;
+    if (!occupied(date)) dates.push(date);
+  }
+  return dates.filter((date) => date <= horizonEnd);
+}
+
+/**
+ * Ocorrências futuras (e a vencida ainda não gerada) da raiz
+ * geradora de uma série recorrente, mesma regra anti-duplo da
+ * geração: mês ocupado por raiz manual ou ocorrência gerada não
+ * entra de novo. A raiz em si é lançamento real e não volta aqui.
+ */
+export function expandRecurringRootOccurrences(
+  root: Transaction,
+  transactions: Transaction[],
+  todayISO: string,
+  horizonEnd: string
+): string[] {
+  if (!isRecurringRoot(root)) return [];
+  if (!isSaneISODateString(todayISO) || !isSaneISODateString(horizonEnd)) {
+    return [];
+  }
+  const base = collectExistingOccurrences(transactions, new Map());
+  const existing = existingOccurrencesForRoot(root, transactions, base);
+  const occupied = (date: string) =>
+    existing.keys.has(occurrenceKey(root.id, date)) ||
+    existing.periods.has(occurrencePeriodKey(root.id, 'monthly', date));
+  const anchorDay = Number(root.date.slice(8, 10)) || 1;
+  const dates: string[] = [];
+
+  // Vencida mais recente ainda não gerada (backlog não inunda: só ela).
+  const plan = planRecurringTransactionOccurrences(root, todayISO, existing);
+  for (const date of plan.occurrenceDates) dates.push(date);
+
+  const lastDueK = lastDueCycleIndex(root.date, todayISO, 1, anchorDay);
+  let k = Math.max(1, lastDueK + 1);
+  for (let i = 0; i < MAX_PLANNER_ITERATIONS; i += 1, k += 1) {
+    const date = addMonthsAnchored(root.date, k, anchorDay);
+    if (date > horizonEnd) break;
+    if (date <= todayISO) continue;
+    if (!occupied(date)) dates.push(date);
+  }
+  return dates.filter((date) => date <= horizonEnd);
+}
