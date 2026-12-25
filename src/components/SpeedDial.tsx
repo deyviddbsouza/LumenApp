@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/Button';
 import { ModalPortal } from './ModalPortal';
+import { registerHistoryLayer } from '../utils/historyNavigation';
 
 export type NewTransactionMode = 'expense' | 'income' | 'card' | 'transfer';
 
@@ -73,6 +74,14 @@ export const SpeedDial: React.FC<{
     setOpen(false);
     if (refocus) toggleRef.current?.focus();
   };
+
+  // Voltar do navegador/Android fecha o leque em vez de sair do app.
+  useEffect(() => {
+    if (!open) return;
+    const layer = registerHistoryLayer(() => close());
+    return () => layer.unregister();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // Esc fecha e devolve o foco ao +; Tab fica preso entre as
   // opções e o botão de fechar enquanto o leque está aberto.

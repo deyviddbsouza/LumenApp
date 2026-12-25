@@ -41,6 +41,14 @@ import { useData } from './hooks/useData';
 import { useModals } from './hooks/useModals';
 import { usePageVisibility } from './hooks/usePageVisibility';
 import { usePreferences } from './hooks/usePreferences';
+import {
+  hasOpenHistoryLayers,
+  hashForSection,
+  pushSectionEntry,
+  replaceSectionEntry,
+  sectionFromLocationHash,
+  setHistorySectionHandler,
+} from './utils/historyNavigation';
 
 // Code splitting: secondary screens and modals load on demand, keeping the
 // first paint (dashboard) light. AuthScreen também é lazy: quem já tem
@@ -212,7 +220,15 @@ export default function App() {
     setEditingSub,
     closeAllModals,
   } = modals;
-  const [activeSection, setActiveSection] = useState<SectionId>('overview');
+  // Aba inicial vem do hash (#transacoes etc.): recarregar ou abrir
+  // pelo link entra direto na aba, sem piscar a Principal. Hash de
+  // link de e-mail não é aba conhecida e cai na Principal (o
+  // useAuth limpa o token da URL no mesmo render).
+  const [activeSection, setActiveSection] = useState<SectionId>(
+    () => sectionFromLocationHash() ?? 'overview'
+  );
+  const activeSectionRef = useRef(activeSection);
+  activeSectionRef.current = activeSection;
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey()
   );
@@ -297,22 +313,35 @@ export default function App() {
     resetData,
     resetUi: () => {
       setActiveSection('overview');
+      replaceSectionEntry('overview');
       setTxCategoryFilter('all');
       closeAllModals();
       setConfirmRequest(null);
     },
     onAuthenticatedUi: () => {
-      setActiveSection('overview');
+      // Login a partir de link com aba no hash (#transacoes) cai
+      // direto nela; sem hash de aba, Principal como sempre.
+      setActiveSection(sectionFromLocationHash() ?? 'overview');
       setTxCategoryFilter('all');
     },
   });
 
-  const selectSection = useCallback((sec: SectionId) => {
+  // Aplica a aba sem tocar no histórico (voltar/avançar já moveu a
+  // entrada; quem empurra é a troca pela interface, abaixo).
+  const applySection = useCallback((sec: SectionId) => {
     setActiveSection(sec);
     if (sec !== 'transactions') {
       setTxCategoryFilter('all');
     }
   }, []);
+  const selectSection = useCallback(
+    (sec: SectionId) => {
+      if (sec === activeSectionRef.current) return;
+      pushSectionEntry(sec);
+      applySection(sec);
+    },
+    [applySection]
+  );
   const requestSelectSection = useCallback(
     (sec: SectionId) => {
       if (
@@ -334,6 +363,42 @@ export default function App() {
     }
     handleLogout();
   }, [activeSection, handleLogout]);
+
+  // Voltar/avançar do navegador (e o voltar do Android/PWA): troca
+  // de aba sem sair do app. Sair do Perfil com digitação não salva
+  // pede a mesma confirmação da troca pela interface; recusar
+  // mantém a aba e a URL volta a apontar para ela (efeito abaixo).
+  useEffect(() => {
+    setHistorySectionHandler((sec) => {
+      // Sem sessão (login/recuperação) o voltar não troca a aba por
+      // trás da tela de entrada; ao entrar, o hash manda.
+      if (!user || recovery || emailConfirmation) return false;
+      if (sec === activeSectionRef.current) return true;
+      if (
+        activeSectionRef.current === 'profile' &&
+        sec !== 'profile' &&
+        profileDirtyRef.current
+      ) {
+        setPendingProfileLeave({ kind: 'section', section: sec });
+        return false;
+      }
+      applySection(sec);
+      return true;
+    });
+    return () => setHistorySectionHandler(null);
+  }, [applySection, user, recovery, emailConfirmation]);
+
+  // URL sempre com o hash da aba ativa depois de entrar: normaliza
+  // hash inválido/ausente/alias sem empurrar histórico. Com modal
+  // aberto não mexe (a entrada atual é a do modal); no login e nas
+  // páginas de retorno de e-mail, a URL fica como está.
+  useEffect(() => {
+    if (!user || recovery || emailConfirmation) return;
+    if (hasOpenHistoryLayers()) return;
+    if (window.location.hash !== hashForSection(activeSection)) {
+      replaceSectionEntry(activeSection);
+    }
+  }, [user, recovery, emailConfirmation, activeSection, pendingProfileLeave]);
 
   // Tema + lembretes sincronizados na conta (localStorage é só
   // cache anti-flash/offline) — ver hooks/usePreferences.
@@ -369,8 +434,8 @@ export default function App() {
       setTxCategoryFilter('all');
       setTxFilterRequest({ mode: 'pending', nonce: Date.now() });
     }
-    setActiveSection(reminder.target);
-  }, []);
+    selectSection(reminder.target);
+  }, [selectSection]);
 
   // Sync em segundo plano: a cada 10s com a aba visível e ao voltar
   // o foco/conexão (com respiro mínimo de 3s entre sincronizações).
@@ -523,7 +588,7 @@ export default function App() {
             setSelectedMonth((m) => shiftMonthKey(m, delta))
           }
           onOpenNewTransaction={() => openCreateTransaction('expense')}
-          onOpenProfile={() => setActiveSection('profile')}
+          onOpenProfile={() => requestSelectSection('profile')}
         />
         )}
 
@@ -579,7 +644,7 @@ export default function App() {
             <ErrorBoundary
               key={activeSection}
               label={`tela ${activeSection}`}
-              onSecondaryAction={() => setActiveSection('overview')}
+              onSecondaryAction={() => selectSection('overview')}
             >
             {/* Chunk lazy da aba baixando: esqueleto no layout dela,
                 nunca tela em branco nem bloco genérico. */}
@@ -596,21 +661,21 @@ export default function App() {
                     setSelectedMonth((m) => shiftMonthKey(m, delta))
                   }
                   onQuickCommit={handleQuickCommit}
-                  onNavigate={setActiveSection}
+                  onNavigate={requestSelectSection}
                   reminders={reminders}
                   onReminderAction={handleReminderAction}
                   onPayCardInvoiceRequest={(cardId) => {
                     setPayCardRequest({ cardId, nonce: Date.now() });
-                    setActiveSection('accounts');
+                    selectSection('accounts');
                   }}
                   onFilterByCategory={(cat) => {
                     setTxCategoryFilter(cat);
-                    setActiveSection('transactions');
+                    selectSection('transactions');
                   }}
                   onViewTransactionsByType={(type) => {
                     setTxCategoryFilter('all');
                     setTxFilterRequest({ mode: type, nonce: Date.now() });
-                    setActiveSection('transactions');
+                    selectSection('transactions');
                   }}
                   onOpenNewTransaction={openCreateTransaction}
                   onOpenNewAccount={() => {
@@ -722,7 +787,7 @@ export default function App() {
                   onUserUpdated={setUser}
                   onClearFinancialData={handleClearAllData}
                   onLogout={handleLogout}
-                  onNavigate={setActiveSection}
+                  onNavigate={requestSelectSection}
                   onDirtyChange={(dirty) => {
                     profileDirtyRef.current = dirty;
                   }}

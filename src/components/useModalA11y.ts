@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { registerHistoryLayer } from '../utils/historyNavigation';
 
 /**
  * Modal accessibility + mobile keyboard behavior without a library:
@@ -110,11 +111,29 @@ const FOCUSABLE_SELECTOR =
 
 export function useModalA11y<T extends HTMLElement>(
   open: boolean,
-  onClose: () => void
+  onClose: () => void,
+  options?: {
+    /**
+     * Botão voltar fecha o modal (padrão). Desligar só para folhas
+     * que aparecem sozinhas (convite de instalação): empurrar
+     * histórico sem o usuário abrir nada prenderia o voltar.
+     */
+    historyBack?: boolean;
+  }
 ) {
   const containerRef = useRef<T | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const historyBack = options?.historyBack !== false;
+
+  // Voltar do navegador/Android fecha o modal do topo em vez de
+  // trocar de aba ou sair do app. O fechamento passa pelo mesmo
+  // onClose do Escape (guarda de alterações não salvas inclusa).
+  useEffect(() => {
+    if (!open || !historyBack) return;
+    const layer = registerHistoryLayer(() => onCloseRef.current());
+    return () => layer.unregister();
+  }, [open, historyBack]);
 
   useEffect(() => {
     if (!open) return;

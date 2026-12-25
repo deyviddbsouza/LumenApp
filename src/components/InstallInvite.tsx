@@ -80,7 +80,11 @@ export const InstallInvite: React.FC<{
     setShowIOSSteps(false);
   }, []);
 
-  const sheetRef = useModalA11y<HTMLDivElement>(visible, dismiss);
+  // Sem camada de histórico: o convite aparece sozinho, empurrar
+  // entrada prenderia o botão voltar sem o usuário abrir nada.
+  const sheetRef = useModalA11y<HTMLDivElement>(visible, dismiss, {
+    historyBack: false,
+  });
 
   if (!visible) return null;
 
