@@ -15,6 +15,11 @@ import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SpeedDial, type NewTransactionMode } from './SpeedDial';
+import {
+  ChristmasLights,
+  ChristmasSantaHat,
+  ChristmasTree,
+} from './ChristmasDecor';
 
 interface SidebarProps {
   user: AuthUser;
@@ -86,6 +91,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         </div>
 
+        {/* Fio de luzinhas de Natal sob a marca (só 1–26/dez,
+            decorativo; fora da época, null). */}
+        <ChristmasLights className="-mx-4 -mt-4 mb-2 h-8" />
+
         {/* Interactive User Profile Card -> Goes to Profile Section */}
         <button
           type="button"
@@ -99,11 +108,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className="h-9 w-9 rounded-full flex items-center justify-center text-on-solid text-xs font-display font-bold shrink-0 ring-2 ring-accent/40"
-              style={{ backgroundColor: user.avatarColor || '#0F172A' }}
-            >
-              {initials || 'U'}
+            <div className="relative shrink-0">
+              <div
+                className="h-9 w-9 rounded-full flex items-center justify-center text-on-solid text-xs font-display font-bold ring-2 ring-accent/40"
+                style={{ backgroundColor: user.avatarColor || '#0F172A' }}
+              >
+                {initials || 'U'}
+              </div>
+              {/* Gorrinho de Natal no canto do avatar (só na época). */}
+              <ChristmasSantaHat className="absolute -top-3 -left-1.5 h-5 w-7 -rotate-12" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-ink-max break-words">
@@ -149,6 +162,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Workspace Utilities */}
       <div className="pt-4 border-t border-border-soft space-y-1">
+        {/* Árvore de Natal sobre as utilidades (só 1–26/dez). */}
+        <ChristmasTree className="mx-auto mb-2 h-28 w-[86px]" />
         <PWAInstallButton variant="sidebar" />
 
         <button
@@ -230,6 +245,10 @@ export const MobileBottomNav: React.FC<{
       aria-label="Navegação inferior"
       className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-0.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)]"
     >
+      {/* Franja de luzinhas de Natal na borda de cima da barra
+          (só 1–26/dez): decorativa, sem toque, abaixo do leque
+          do + e de qualquer modal. Fora da época, null. */}
+      <ChristmasLights className="absolute inset-x-0 -top-5 h-6" />
       {/* Colunas proporcionais ao comprimento do rótulo: "Planejamento"
           inteiro (sem truncar) mesmo em 320px, mantendo o piso de 12px. */}
       <div className="grid grid-cols-[1fr_1.15fr_0.9fr_1.35fr_0.8fr] items-end">

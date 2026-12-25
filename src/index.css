@@ -214,6 +214,13 @@
   --color-attention: oklch(64.6% 0.222 41.116); /* orange-600 */
   --color-attention-text: oklch(55.3% 0.195 38.402); /* orange-700 */
   --color-attention-tint: oklch(98% 0.016 73.684); /* orange-50 */
+
+  /* Enfeites de Natal (só 1–26/dez, utils/christmasSeason):
+     pinheiro e frutinha suaves ao lado do âmbar da identidade.
+     Decorativo apenas — nunca texto nem significado financeiro. */
+  --color-season-pine: #2F6B4F;
+  --color-season-berry: #C2433B;
+  --color-season-snow: #CBD5E1; /* slate-300: floco sobre off-white */
 }
 
 @layer base {
@@ -507,6 +514,10 @@
    infinitas — fundo do login, skeleton e spinner — pra não gastar
    bateria à toa. Retoma de onde parou ao voltar; animações finitas de
    entrada e o prefers-reduced-motion ficam como estão. */
+html.lumen-page-hidden .lumen-christmas-bulb,
+html.lumen-page-hidden .lumen-christmas-sway,
+html.lumen-page-hidden .lumen-christmas-snow,
+html.lumen-page-hidden .lumen-christmas-snow-card,
 html.lumen-page-hidden .animate-float,
 html.lumen-page-hidden .animate-float-slow,
 html.lumen-page-hidden .animate-chart-draw,
@@ -514,6 +525,60 @@ html.lumen-page-hidden .animate-bar-grow,
 html.lumen-page-hidden .animate-pulse,
 html.lumen-page-hidden .animate-spin {
   animation-play-state: paused;
+}
+
+/* --- Enfeites de Natal (ambiente, como o fundo do login) ---
+   Luzinha pisca devagar no brilho, enfeite pendurado balança
+   leve, neve cai atrás do conteúdo (tela cheia no login, queda
+   curta dentro do card da Principal). prefers-reduced-motion
+   desliga tudo (regra abaixo, além da global) e aba oculta
+   pausa (lista lumen-page-hidden acima). */
+@keyframes lumen-float-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@keyframes lumen-float-sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes lumen-float-snowfall {
+  0% { transform: translate3d(0, -4vh, 0); }
+  100% { transform: translate3d(2.5vw, 104vh, 0); }
+}
+@keyframes lumen-float-snowfall-card {
+  0% { transform: translate3d(0, -1rem, 0); }
+  100% { transform: translate3d(1.25rem, 36rem, 0); }
+}
+.lumen-christmas-bulb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lumen-float-twinkle 2.6s ease-in-out infinite;
+}
+.lumen-christmas-sway {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: lumen-float-sway 4.5s ease-in-out infinite;
+}
+.lumen-christmas-snow {
+  animation: lumen-float-snowfall 12s linear infinite;
+  will-change: transform;
+}
+.lumen-christmas-snow-card {
+  animation: lumen-float-snowfall-card 12s linear infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumen-christmas-bulb,
+  .lumen-christmas-sway,
+  .lumen-christmas-snow,
+  .lumen-christmas-snow-card {
+    animation: none !important;
+  }
+  /* Sem movimento, a neve nem aparece parada no topo. */
+  .lumen-christmas-snow,
+  .lumen-christmas-snow-card {
+    display: none;
+  }
 }
 
 /* --- Motion: animated cards --- */
@@ -753,6 +818,11 @@ html.dark {
 
   --color-attention-text: #FB923C;
   --color-attention-tint: rgb(234 88 12 / 0.14);
+
+  /* Natal no escuro: pinheiro/frutinha clareados, neve branca */
+  --color-season-pine: #5FA883;
+  --color-season-berry: #E07A72;
+  --color-season-snow: #F1F5F9;
 }
 html.dark body {
   background-color: var(--color-surface);

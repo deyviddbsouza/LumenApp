@@ -1,4 +1,9 @@
 import React from 'react';
+import {
+  ChristmasLights,
+  ChristmasSnow,
+  ChristmasTree,
+} from '../ChristmasDecor';
 
 /**
  * Fundo decorativo da tela de autenticação: brilho âmbar sempre, e
@@ -18,6 +23,18 @@ export const AuthBackdrop: React.FC<{ showFinanceScene: boolean }> = ({
       className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_-5%,rgba(251,191,36,0.18),transparent),radial-gradient(ellipse_50%_40%_at_50%_110%,rgba(245,158,11,0.10),transparent)]"
       aria-hidden="true"
     />
+
+    {/* Enfeites de Natal (só 1–26/dez): luzinhas penduradas abaixo
+        da safe-area e neve bem leve no fundo. Decorativo, atrás do
+        formulário/carrossel, sem tocar em leitura nem toque. */}
+    <ChristmasSnow />
+    <div className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)]">
+      <ChristmasLights />
+    </div>
+    {/* Árvore de Natal no canto inferior, atrás do formulário
+        (só na época; some no celular pra não competir). */}
+    <ChristmasTree className="absolute bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] left-6 hidden h-32 w-[98px] sm:block" />
+    <ChristmasTree className="absolute right-6 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] hidden h-24 w-[74px] lg:block" />
 
     {/* Finance motion backdrop: animated chart, bars and floating cards */}
     {showFinanceScene && (

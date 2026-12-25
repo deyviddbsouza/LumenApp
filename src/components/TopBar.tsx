@@ -5,6 +5,7 @@ import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
 import { formatMonthLabel } from '../utils/formatters';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ChristmasLights } from './ChristmasDecor';
 
 interface TopBarProps {
   user: AuthUser;
@@ -49,6 +50,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="sticky top-0 z-30 min-h-14 sm:min-h-16 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 sm:pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:pb-3 border-b border-border bg-surface/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+      {/* Franja de luzinhas de Natal pendurada na borda de baixo
+          da TopBar (só 1–26/dez): decorativa, sem toque, abaixo
+          de qualquer modal. Fora da época, null. */}
+      <ChristmasLights className="absolute inset-x-0 -bottom-5 h-6" />
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <h1 className="font-display text-sm min-[400px]:text-base sm:text-lg font-bold text-ink whitespace-nowrap">
           {SECTION_TITLES[activeSection]}

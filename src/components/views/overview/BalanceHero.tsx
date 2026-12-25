@@ -25,6 +25,13 @@ import {
   type pendingAccountTotalsCents,
 } from '../../../utils/dashboardInsights';
 import { formatBRL, formatMonthLabel } from '../../../utils/formatters';
+import {
+  ChristmasLights,
+  ChristmasSantaHat,
+  ChristmasSnow,
+  ChristmasTree,
+  ChristmasWreath,
+} from '../../ChristmasDecor';
 
 export interface BalanceHeroProps {
   user: AuthUser;
@@ -78,19 +85,32 @@ export const BalanceHero: React.FC<BalanceHeroProps> = ({
   mask,
 }) => {
   return (
-        <section className="order-1 md:col-span-2 lumen-card rounded-panel bg-card px-5 py-6 sm:px-8 sm:py-8 shadow-card">
+        <section className="order-1 md:col-span-2 lumen-card relative isolate overflow-hidden rounded-panel bg-card px-5 py-6 sm:px-8 sm:py-8 shadow-card">
+          {/* Enfeites de Natal (só 1–26/dez): neve leve atrás do
+              conteúdo (isolate + -z-10, recortada pelo card) e fio
+              de luzinhas em fluxo no topo — empurra o conteúdo,
+              nunca cobre saudação, saldo nem toque. Fora da época,
+              tudo null e o card fica como sempre. */}
+          <ChristmasSnow variant="card" className="-z-10" />
+          <ChristmasLights className="-mt-3 -mb-1" />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className="h-10 w-10 rounded-full flex items-center justify-center text-on-solid text-xs font-display font-bold shrink-0"
-                style={{ backgroundColor: user.avatarColor || '#0F172A' }}
-                aria-hidden="true"
-              >
-                {firstName.slice(0, 1).toUpperCase()}
+              <div className="relative shrink-0">
+                <div
+                  className="h-10 w-10 rounded-full flex items-center justify-center text-on-solid text-xs font-display font-bold"
+                  style={{ backgroundColor: user.avatarColor || '#0F172A' }}
+                  aria-hidden="true"
+                >
+                  {firstName.slice(0, 1).toUpperCase()}
+                </div>
+                {/* Gorrinho de Natal no canto do avatar, sem cobrir
+                    a inicial (só na época). */}
+                <ChristmasSantaHat className="absolute -top-3 -left-1.5 h-6 w-8 -rotate-12" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-ink break-words">
-                  Olá, {firstName}
+                <p className="flex items-center gap-2 text-sm font-bold text-ink break-words">
+                  <span className="break-words">Olá, {firstName}</span>
+                  <ChristmasWreath className="h-6 w-6" />
                 </p>
                 <p className="text-xs text-ink-muted break-words">
                   Suas finanças em um só lugar
@@ -325,23 +345,27 @@ export const BalanceHero: React.FC<BalanceHeroProps> = ({
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              onClick={() => onOpenNewTransaction('expense')}
-              
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Novo lançamento
-            </Button>
-            <Button variant="secondary"
-              type="button"
-              onClick={() => onOpenNewTransaction('transfer')}
-              className="text-ink-secondary"
-            >
-              <ArrowLeftRight className="h-4 w-4 text-accent-text" aria-hidden="true" />
-              Transferir
-            </Button>
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                onClick={() => onOpenNewTransaction('expense')}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Novo lançamento
+              </Button>
+              <Button variant="secondary"
+                type="button"
+                onClick={() => onOpenNewTransaction('transfer')}
+                className="text-ink-secondary"
+              >
+                <ArrowLeftRight className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                Transferir
+              </Button>
+            </div>
+            {/* Árvore de Natal no canto do card, em fluxo ao lado
+                dos botões (só na época; fora dela, null). */}
+            <ChristmasTree className="-mb-3 -mr-1 h-24 w-[74px]" />
           </div>
         </section>
   );
