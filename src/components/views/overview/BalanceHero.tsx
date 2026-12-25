@@ -33,6 +33,13 @@ import {
   ChristmasTree,
   ChristmasWreath,
 } from '../../ChristmasDecor';
+import {
+  NewYearAvatarSparkle,
+  NewYearBadge,
+  NewYearFireworks,
+  NewYearSparkleField,
+  NewYearSparkles,
+} from '../../NewYearDecor';
 
 export interface BalanceHeroProps {
   user: AuthUser;
@@ -94,6 +101,12 @@ export const BalanceHero: React.FC<BalanceHeroProps> = ({
               tudo null e o card fica como sempre. */}
           <ChristmasSnow variant="card" className="-z-10" />
           <ChristmasLights className="-mt-3 -mb-1" />
+          {/* Enfeites de Ano Novo (só 27/dez–2/jan, quando o
+              Natal sai): mesmos lugares, brilhos atrás do
+              conteúdo e franja em fluxo no topo. Fora da época,
+              tudo null e o card fica como sempre. */}
+          <NewYearSparkleField variant="card" className="-z-10" />
+          <NewYearSparkles className="-mt-3 -mb-1" />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="relative shrink-0">
@@ -107,11 +120,16 @@ export const BalanceHero: React.FC<BalanceHeroProps> = ({
                 {/* Gorrinho de Natal no canto do avatar, sem cobrir
                     a inicial (só na época). */}
                 <ChristmasSantaHat className="absolute -top-3 -left-1.5 h-6 w-8 -rotate-12" />
+                {/* Brilho de Ano Novo no mesmo canto (só na virada). */}
+                <NewYearAvatarSparkle className="absolute -top-3 -left-1.5 h-6 w-8" />
               </div>
               <div className="min-w-0">
-                <p className="flex items-center gap-2 text-sm font-bold text-ink break-words">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-ink break-words">
                   <span className="break-words">Olá, {firstName}</span>
                   <ChristmasWreath className="h-6 w-6" />
+                  {/* Selo da virada ao lado da saudação; em tela
+                      estreita quebra pra linha de baixo, sem cortar. */}
+                  <NewYearBadge />
                 </p>
                 <p className="text-xs text-ink-muted break-words">
                   Suas finanças em um só lugar
@@ -367,6 +385,8 @@ export const BalanceHero: React.FC<BalanceHeroProps> = ({
             {/* Árvore de Natal no canto do card, em fluxo ao lado
                 dos botões (só na época; fora dela, null). */}
             <ChristmasTree className="-mb-3 -mr-1 h-24 w-[74px]" />
+            {/* Fogos de Ano Novo no mesmo canto (só na virada). */}
+            <NewYearFireworks className="-mb-3 -mr-1 h-20 w-20" />
           </div>
         </section>
   );

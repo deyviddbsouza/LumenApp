@@ -7,6 +7,7 @@ import { formatMonthLabel } from '../utils/formatters';
 import { SECTION_LABELS } from '../utils/sectionLabels';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ChristmasLights } from './ChristmasDecor';
+import { NewYearSparkles } from './NewYearDecor';
 
 interface TopBarProps {
   user: AuthUser;
@@ -51,6 +52,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           da TopBar (só 1–26/dez): decorativa, sem toque, abaixo
           de qualquer modal. Fora da época, null. */}
       <ChristmasLights className="absolute inset-x-0 -bottom-5 h-6" />
+      {/* Franja de brilhos de Ano Novo no mesmo lugar (só
+          27/dez–2/jan): decorativa, sem toque. Fora da época, null. */}
+      <NewYearSparkles className="absolute inset-x-0 -bottom-5 h-6" />
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <h1 className="font-display text-sm min-[400px]:text-base sm:text-lg font-bold text-ink whitespace-nowrap">
           {SECTION_TITLES[activeSection]}

@@ -4,6 +4,11 @@ import {
   ChristmasSnow,
   ChristmasTree,
 } from '../ChristmasDecor';
+import {
+  NewYearFireworks,
+  NewYearSparkleField,
+  NewYearSparkles,
+} from '../NewYearDecor';
 
 /**
  * Fundo decorativo da tela de autenticação: brilho âmbar sempre, e
@@ -35,6 +40,16 @@ export const AuthBackdrop: React.FC<{ showFinanceScene: boolean }> = ({
         (só na época; some no celular pra não competir). */}
     <ChristmasTree className="absolute bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] left-6 hidden h-32 w-[98px] sm:block" />
     <ChristmasTree className="absolute right-6 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] hidden h-24 w-[74px] lg:block" />
+
+    {/* Enfeites de Ano Novo (só 27/dez–2/jan, quando o Natal
+        sai): brilhos no fundo, franja abaixo da safe-area e
+        fogos nos cantos. Decorativo, atrás do formulário. */}
+    <NewYearSparkleField />
+    <div className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)]">
+      <NewYearSparkles />
+    </div>
+    <NewYearFireworks className="absolute bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] left-6 hidden h-32 w-32 sm:block" />
+    <NewYearFireworks className="absolute right-6 bottom-[calc(env(safe-area-inset-bottom)+1.5rem)] hidden h-24 w-24 lg:block" />
 
     {/* Finance motion backdrop: animated chart, bars and floating cards */}
     {showFinanceScene && (

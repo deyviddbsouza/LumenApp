@@ -19,6 +19,11 @@ import {
   ChristmasSantaHat,
   ChristmasTree,
 } from './ChristmasDecor';
+import {
+  NewYearAvatarSparkle,
+  NewYearFireworks,
+  NewYearSparkles,
+} from './NewYearDecor';
 
 interface SidebarProps {
   user: AuthUser;
@@ -93,6 +98,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Fio de luzinhas de Natal sob a marca (só 1–26/dez,
             decorativo; fora da época, null). */}
         <ChristmasLights className="-mx-4 -mt-4 mb-2 h-8" />
+        {/* Franja de brilhos de Ano Novo no mesmo lugar (só
+            27/dez–2/jan, decorativa; fora da época, null). */}
+        <NewYearSparkles className="-mx-4 -mt-4 mb-2 h-8" />
 
         {/* Interactive User Profile Card -> Goes to Profile Section */}
         <button
@@ -116,6 +124,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               {/* Gorrinho de Natal no canto do avatar (só na época). */}
               <ChristmasSantaHat className="absolute -top-3 -left-1.5 h-5 w-7 -rotate-12" />
+              {/* Brilho de Ano Novo no mesmo canto (só na virada). */}
+              <NewYearAvatarSparkle className="absolute -top-3 -left-1.5 h-5 w-7" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-ink-max break-words">
@@ -163,6 +173,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="pt-4 border-t border-border-soft space-y-1">
         {/* Árvore de Natal sobre as utilidades (só 1–26/dez). */}
         <ChristmasTree className="mx-auto mb-2 h-28 w-[86px]" />
+        {/* Fogos de Ano Novo no mesmo lugar (só 27/dez–2/jan). */}
+        <NewYearFireworks className="mx-auto mb-2 h-28 w-28" />
         <PWAInstallButton variant="sidebar" />
 
         <button
@@ -248,6 +260,10 @@ export const MobileBottomNav: React.FC<{
           (só 1–26/dez): decorativa, sem toque, abaixo do leque
           do + e de qualquer modal. Fora da época, null. */}
       <ChristmasLights className="absolute inset-x-0 -top-5 h-6" />
+      {/* Franja de brilhos de Ano Novo na borda de cima da barra
+          (só 27/dez–2/jan): decorativa, sem toque, abaixo do
+          leque do + e de qualquer modal. Fora da época, null. */}
+      <NewYearSparkles className="absolute inset-x-0 -top-5 h-6" />
       {/* Colunas proporcionais ao comprimento do rótulo: "Planejamento"
           inteiro (sem truncar) mesmo em 320px, mantendo o piso de 12px. */}
       <div className="grid grid-cols-[1fr_1.15fr_0.9fr_1.35fr_0.8fr] items-end">

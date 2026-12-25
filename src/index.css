@@ -518,6 +518,8 @@ html.lumen-page-hidden .lumen-christmas-bulb,
 html.lumen-page-hidden .lumen-christmas-sway,
 html.lumen-page-hidden .lumen-christmas-snow,
 html.lumen-page-hidden .lumen-christmas-snow-card,
+html.lumen-page-hidden .lumen-newyear-twinkle,
+html.lumen-page-hidden .lumen-newyear-burst,
 html.lumen-page-hidden .animate-float,
 html.lumen-page-hidden .animate-float-slow,
 html.lumen-page-hidden .animate-chart-draw,
@@ -578,6 +580,33 @@ html.lumen-page-hidden .animate-spin {
   .lumen-christmas-snow,
   .lumen-christmas-snow-card {
     display: none;
+  }
+}
+
+/* --- Enfeites de Ano Novo (ambiente, como os do Natal) ---
+   Brilho pisca devagar reaproveitando o twinkle, fogo pulsa
+   leve de tamanho e luz. Cores são os tokens âmbar/ink/season
+   já existentes (tema escuro incluso, sem token novo).
+   prefers-reduced-motion desliga tudo e aba oculta pausa
+   (lista lumen-page-hidden acima). */
+@keyframes lumen-float-newyear-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.06); opacity: 0.82; }
+}
+.lumen-newyear-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lumen-float-twinkle 3.2s ease-in-out infinite;
+}
+.lumen-newyear-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lumen-float-newyear-pulse 5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumen-newyear-twinkle,
+  .lumen-newyear-burst {
+    animation: none !important;
   }
 }
 
