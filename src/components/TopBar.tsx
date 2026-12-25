@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff, Plus } from 'lucide-react';
 import type { SectionId } from '../types/lumen';
 import type { AuthUser } from '../data/apiClient';
 import { formatMonthLabel } from '../utils/formatters';
+import { SECTION_LABELS } from '../utils/sectionLabels';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ChristmasLights } from './ChristmasDecor';
 
@@ -18,13 +19,9 @@ interface TopBarProps {
   onOpenProfile: () => void;
 }
 
-const SECTION_TITLES: Record<SectionId, string> = {
-  overview: 'Dashboard',
-  transactions: 'Transações',
-  accounts: 'Contas e Cartões',
-  budgets: 'Planejamento',
-  profile: 'Meu Perfil',
-};
+// Título da tela = mesmo nome da navegação (fonte única em
+// utils/sectionLabels.ts), no desktop e no celular.
+const SECTION_TITLES: Record<SectionId, string> = SECTION_LABELS;
 
 export const TopBar: React.FC<TopBarProps> = ({
   user,
@@ -108,7 +105,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenProfile}
           title={user.name}
-          aria-label={`Meu perfil, ${user.name}`}
+          aria-label={`${SECTION_LABELS.profile}, ${user.name}`}
           className="hidden sm:inline-flex items-center gap-2 rounded-chip border border-border bg-card hover:bg-surface-subtle-hover pl-1.5 pr-2.5 md:pr-3 py-1.5 text-xs font-medium text-ink transition-colors cursor-pointer"
         >
           <span

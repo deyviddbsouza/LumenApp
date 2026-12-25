@@ -16,6 +16,7 @@ import {
   UserCircle,
 } from 'lucide-react';
 import { Button, IconButton } from '../../ui/Button';
+import { SECTION_LABELS } from '../../../utils/sectionLabels';
 import type { AuthUser } from '../../../data/apiClient';
 import {
   monthNamePt,
@@ -120,7 +121,7 @@ export const BalanceHero: React.FC<BalanceHeroProps> = ({
             <IconButton
               type="button"
               onClick={() => onNavigateProfile()}
-              aria-label="Meu perfil"
+              aria-label={SECTION_LABELS.profile}
               className="text-accent-text hover:bg-accent-tint-hover"
             >
               <UserCircle className="h-6 w-6" aria-hidden="true" />

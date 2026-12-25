@@ -10,7 +10,7 @@ import { ViewSkeleton } from '../../src/components/ViewSkeleton';
 import type { SectionId } from '../../src/types/lumen';
 
 const SECTIONS: Array<[SectionId, string]> = [
-  ['overview', 'Carregando a tela principal…'],
+  ['overview', 'Carregando Principal…'],
   ['transactions', 'Carregando Transações…'],
   ['accounts', 'Carregando Contas e Cartões…'],
   ['budgets', 'Carregando Planejamento…'],

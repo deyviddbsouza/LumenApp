@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { LumenLogo } from './LumenLogo';
 import { SobreDocContent, SOBRE_DOCS } from './SobreDocContent';
 import { TERMS_VERSION } from '../utils/termsVersion';
+import { SECTION_LABELS } from '../utils/sectionLabels';
 import type { PublicDoc } from '../utils/publicDocRoute';
 
 /*
@@ -91,8 +92,8 @@ export const PublicDocPage: React.FC<{ doc: PublicDoc }> = ({ doc }) => {
           </nav>
           <p className="px-1 text-xs leading-relaxed text-ink-muted break-words">
             Lumen — ferramenta pessoal de organização financeira. Este
-            documento também fica disponível dentro do app, em Perfil →
-            Sobre.
+            documento também fica disponível dentro do app, em{' '}
+            {SECTION_LABELS.profile} → Sobre.
           </p>
         </footer>
       </div>

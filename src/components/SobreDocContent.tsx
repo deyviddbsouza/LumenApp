@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText, LifeBuoy, ShieldCheck } from 'lucide-react';
+import { SECTION_LABELS } from '../utils/sectionLabels';
 
 export type SobreDoc = 'privacidade' | 'termos' | 'suporte';
 
@@ -10,7 +11,7 @@ export interface SobreDocSection {
 
 /*
  * Fonte única dos textos de Privacidade/Termos/Suporte: a seção
- * Sobre do Perfil, os links do cadastro e as páginas públicas
+ * Sobre em Mais, os links do cadastro e as páginas públicas
  * /privacidade e /termos leem daqui — mudar o
  * texto num lugar muda nos dois, sem cópia divergindo. Mudança
  * relevante nos textos: subir TERMS_VERSION
@@ -50,12 +51,12 @@ export const SOBRE_DOCS: Record<
     sections: [
       { heading: "1. O serviço", paragraphs: ["O Lumen é uma ferramenta pessoal e atualmente gratuita de organização financeira: ele registra o que você lança e mostra resumos, faturas, orçamentos, metas e lembretes a partir desses registros. O Lumen não é instituição financeira, não movimenta dinheiro, não se conecta ao seu banco e não presta consultoria financeira. Os valores exibidos refletem o que está registrado no app e não substituem o extrato oficial do seu banco ou cartão."] },
       { heading: "2. Sua conta", paragraphs: ["Para usar o app, você cria uma conta com nome, e-mail e senha, aceitando estes Termos e a Política de Privacidade. Você deve ter 18 anos ou capacidade civil plena, informar dados verdadeiros e manter seu e-mail acessível — é por ele que a recuperação de senha funciona. A senha é pessoal e intransferível: você é responsável por guardá-la e por tudo o que acontecer na sua conta, inclusive em aparelhos que permanecerem conectados. Se suspeitar de acesso indevido, troque a senha e use 'Sair de todos os aparelhos' em Segurança."] },
-      { heading: "3. Seus dados são seus", paragraphs: ["Os dados que você registra no Lumen pertencem a você. Você nos concede apenas a permissão necessária para armazená-los e processá-los para operar o app, conforme a Política de Privacidade. Você pode exportar uma cópia completa a qualquer momento em Mais → Dados → Exportar dados, limpar seus dados ou excluir a conta definitivamente no Perfil."] },
+      { heading: "3. Seus dados são seus", paragraphs: [`Os dados que você registra no Lumen pertencem a você. Você nos concede apenas a permissão necessária para armazená-los e processá-los para operar o app, conforme a Política de Privacidade. Você pode exportar uma cópia completa a qualquer momento em Mais → Dados → Exportar dados, limpar seus dados ou excluir a conta definitivamente em ${SECTION_LABELS.profile}.`] },
       { heading: "4. Responsabilidade pelos registros", paragraphs: ["Você é responsável pela exatidão do que digita ou importa. Lançamentos importados de extrato podem conter erros de leitura, duplicidades ou categorias erradas — por isso toda importação passa por uma prévia de revisão, e a conferência final é sua. Confira os valores antes de tomar decisões financeiras com base neles."] },
       { heading: "5. Uso aceitável", paragraphs: ["Você concorda em não usar o Lumen para fins ilícitos, não tentar acessar contas ou dados de outras pessoas, não atacar, sobrecarregar ou tentar burlar os mecanismos de segurança e limites do serviço, e não usar automação abusiva. Contas envolvidas em abuso ou risco à segurança podem ser suspensas ou encerradas."] },
       { heading: "6. Disponibilidade e cópia de segurança", paragraphs: ["O app é oferecido 'como está', sem garantia de disponibilidade contínua ou de funcionamento sem erros: pode haver manutenção, instabilidade de provedores e mudanças de funcionalidades. Hoje o serviço não mantém backup automático do banco de dados. Mantenha sua própria cópia exportando seus dados periodicamente — em caso de perda, a cópia exportada é a sua garantia."] },
       { heading: "7. Limitação de responsabilidade", paragraphs: ["Na máxima extensão permitida pela lei, o desenvolvedor não se responsabiliza por decisões financeiras tomadas com base nos registros do app, por erros em dados inseridos ou importados por você, nem por indisponibilidade temporária do serviço. Nada nestes Termos limita direitos que a legislação brasileira, incluindo o Código de Defesa do Consumidor, garante a você."] },
-      { heading: "8. Encerramento", paragraphs: ["Você pode encerrar o uso quando quiser, excluindo sua conta no Perfil — a exclusão é imediata e definitiva, sem possibilidade de recuperação. Podemos encerrar ou suspender contas que violem estes Termos ou representem risco à segurança, e descontinuar o serviço mediante aviso no app com antecedência razoável, para você exportar seus dados."] },
+      { heading: "8. Encerramento", paragraphs: [`Você pode encerrar o uso quando quiser, excluindo sua conta em ${SECTION_LABELS.profile} — a exclusão é imediata e definitiva, sem possibilidade de recuperação. Podemos encerrar ou suspender contas que violem estes Termos ou representem risco à segurança, e descontinuar o serviço mediante aviso no app com antecedência razoável, para você exportar seus dados.`] },
       { heading: "9. Propriedade intelectual", paragraphs: ["O aplicativo, sua marca, seu visual e seu código pertencem ao desenvolvedor. Estes Termos não transferem nenhum direito sobre eles — apenas o direito de usar o app conforme aqui descrito. Seus dados, como dito acima, continuam seus."] },
       { heading: "10. Mudanças nestes Termos", paragraphs: ["Estes Termos podem ser atualizados; a versão vigente fica disponível nesta tela, com a data de atualização, e a versão que você aceitou no cadastro fica registrada na sua conta. Mudanças relevantes serão comunicadas no app, e continuar usando o serviço após a comunicação significa aceitar a nova versão."] },
       { heading: "11. Lei aplicável", paragraphs: ["Estes Termos são regidos pelas leis brasileiras, incluindo a LGPD e o Código de Defesa do Consumidor. Eventuais disputas serão resolvidas no foro competente conforme a legislação aplicável."] },
@@ -66,7 +67,7 @@ export const SOBRE_DOCS: Record<
     icon: <LifeBuoy className="h-4 w-4" aria-hidden="true" />,
     sections: [
       { heading: "Como falar com a gente", paragraphs: ["Encontrou um problema ou tem uma sugestão? Fale com o desenvolvedor do Lumen pelo mesmo canal em que você recebeu o acesso ao app, contando o que aconteceu e, se puder, com uma captura da tela. Ainda não há um e-mail público de suporte."] },
-      { heading: "Resolva na hora", paragraphs: ["Para dúvidas sobre seus dados, você mesmo resolve sem esperar: exportar uma cópia completa, limpar os dados ou excluir a conta ficam na seção Dados e no Controle da Conta do Perfil, e sair de todos os aparelhos fica em Segurança."] },
+      { heading: "Resolva na hora", paragraphs: [`Para dúvidas sobre seus dados, você mesmo resolve sem esperar: exportar uma cópia completa, limpar os dados ou excluir a conta ficam na seção Dados e no Controle da Conta em ${SECTION_LABELS.profile}, e sair de todos os aparelhos fica em Segurança.`] },
     ],
   },
 };

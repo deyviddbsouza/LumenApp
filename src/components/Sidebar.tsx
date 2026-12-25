@@ -2,16 +2,15 @@ import React from 'react';
 import {
   ChevronRight,
   CreditCard,
-  LayoutDashboard,
   ListOrdered,
   Home,
   LogOut,
   MoreHorizontal,
   Target,
   Trash2,
-  UserCircle,
 } from 'lucide-react';
 import type { SectionId } from '../types/lumen';
+import { SECTION_LABELS } from '../utils/sectionLabels';
 import type { AuthUser } from '../data/apiClient';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SpeedDial, type NewTransactionMode } from './SpeedDial';
@@ -34,11 +33,11 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'transactions', label: 'Transações', icon: ListOrdered },
-  { id: 'accounts', label: 'Contas e Cartões', icon: CreditCard },
-  { id: 'budgets', label: 'Planejamento', icon: Target },
-  { id: 'profile', label: 'Meu Perfil', icon: UserCircle },
+  { id: 'overview', label: SECTION_LABELS.overview, icon: Home },
+  { id: 'transactions', label: SECTION_LABELS.transactions, icon: ListOrdered },
+  { id: 'accounts', label: SECTION_LABELS.accounts, icon: CreditCard },
+  { id: 'budgets', label: SECTION_LABELS.budgets, icon: Target },
+  { id: 'profile', label: SECTION_LABELS.profile, icon: MoreHorizontal },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -204,12 +203,12 @@ export const MobileBottomNav: React.FC<{
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'overview', label: 'Principal', icon: Home },
-    { id: 'transactions', label: 'Transações', icon: ListOrdered },
+    { id: 'overview', label: SECTION_LABELS.overview, icon: Home },
+    { id: 'transactions', label: SECTION_LABELS.transactions, icon: ListOrdered },
   ];
   const rightTabs: typeof tabs = [
-    { id: 'budgets', label: 'Planejamento', icon: Target },
-    { id: 'profile', label: 'Mais', icon: MoreHorizontal },
+    { id: 'budgets', label: SECTION_LABELS.budgets, icon: Target },
+    { id: 'profile', label: SECTION_LABELS.profile, icon: MoreHorizontal },
   ];
 
   const renderTab = (tab: (typeof tabs)[number]) => {

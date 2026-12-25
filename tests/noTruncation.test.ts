@@ -87,7 +87,7 @@ describe('sem truncamento indevido', () => {
   test('chip da TopBar expõe o nome completo', () => {
     const topBar = readFileSync(join(SRC, 'components/TopBar.tsx'), 'utf8');
     expect(topBar).toContain('title={user.name}');
-    expect(topBar).toContain('aria-label={`Meu perfil, ${user.name}`}');
+    expect(topBar).toContain('aria-label={`${SECTION_LABELS.profile}, ${user.name}`}');
     // Título da seção inteiro no celular (sem reticências).
     expect(topBar).toContain('whitespace-nowrap');
   });

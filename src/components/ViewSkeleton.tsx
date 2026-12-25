@@ -11,14 +11,10 @@
  * html.lumen-page-hidden .animate-pulse.
  */
 import type { SectionId } from '../types/lumen';
+import { SECTION_LABELS } from '../utils/sectionLabels';
 
-const SECTION_LABELS: Record<SectionId, string> = {
-  overview: 'a tela principal',
-  transactions: 'Transações',
-  accounts: 'Contas e Cartões',
-  budgets: 'Planejamento',
-  profile: 'Mais',
-};
+// Nome da tela vem da fonte única (utils/sectionLabels.ts): o
+// leitor de tela anuncia o mesmo nome que a navegação mostra.
 
 /** Barra cinza pulsante (decorativa; o pai marca aria-hidden). */
 function Bar({
