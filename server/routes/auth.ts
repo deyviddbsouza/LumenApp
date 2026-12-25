@@ -988,7 +988,7 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthenticatedRequest, re
 });
 
 /**
- * Preferências na conta (tema + lembretes), patch parcial com merge
+ * Preferências na conta (tema, lembretes, privacidade), patch parcial com merge
  * no servidor: mudar o tema no celular não apaga os lembretes
  * escolhidos no computador. Rota dedicada (não o PATCH de perfil)
  * para o toggle não passar pela lógica de e-mail/senha nem pela

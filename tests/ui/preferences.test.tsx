@@ -15,6 +15,7 @@ import type { AuthUser } from '../../src/data/apiClient';
 import { DEFAULT_REMINDER_PREFS } from '../../src/utils/reminders';
 import { reminderPrefsKey } from '../../src/utils/reminders';
 import { themePreferenceKey } from '../../src/utils/theme';
+import { PRIVACY_BOOT_KEY, privacyHiddenKey } from '../../src/utils/privacy';
 import { makeState } from './fixtures';
 
 const baseUser: AuthUser = {
@@ -59,6 +60,9 @@ function okPreferences(patch: Record<string, unknown>): Response {
           ...DEFAULT_REMINDER_PREFS,
           ...((patch.reminders as object | undefined) ?? {}),
         },
+        ...(patch.privacyHidden !== undefined
+          ? { privacyHidden: patch.privacyHidden }
+          : {}),
       },
     }),
     { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -111,6 +115,7 @@ describe('usePreferences: conta vence, cache é só cache', () => {
     expect(calls[0]).toEqual({
       theme: 'dark',
       reminders: { ...DEFAULT_REMINDER_PREFS, 'budget-limit': false },
+      privacyHidden: false,
     });
     expect(hook.result.current.themePreference).toBe('dark');
   });
@@ -176,6 +181,119 @@ describe('usePreferences: conta vence, cache é só cache', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     expect(hook.result.current.themePreference).toBe('dark');
+  });
+
+  test('olho começa do cache de boot, sem piscar os saldos', () => {
+    window.localStorage.setItem(PRIVACY_BOOT_KEY, 'true');
+    const hook = renderHook(() => usePreferences(null, () => {}));
+    expect(hook.result.current.privacyHidden).toBe(true);
+  });
+
+  test('conta vence o boot: olho da conta manda e atualiza o cache', async () => {
+    window.localStorage.setItem(PRIVACY_BOOT_KEY, 'true');
+    window.localStorage.setItem(privacyHiddenKey(baseUser.id), 'true');
+    const calls = mockPreferencesFetch(okPreferences);
+    const hook = renderHook(() =>
+      usePreferences(
+        {
+          ...baseUser,
+          preferences: {
+            theme: 'light',
+            reminders: DEFAULT_REMINDER_PREFS,
+            privacyHidden: false,
+          },
+        },
+        () => {}
+      )
+    );
+    await waitFor(() =>
+      expect(hook.result.current.privacyHidden).toBe(false)
+    );
+    expect(calls).toHaveLength(0);
+    expect(window.localStorage.getItem(privacyHiddenKey(baseUser.id))).toBe(
+      'false'
+    );
+    expect(window.localStorage.getItem(PRIVACY_BOOT_KEY)).toBe('false');
+  });
+
+  test('conta antiga sem a chave sobe a escolha do aparelho uma vez', async () => {
+    window.localStorage.setItem(privacyHiddenKey(baseUser.id), 'true');
+    // Servidor mescla: patch só do olho devolve o tema que já estava.
+    const calls = mockPreferencesFetch((patch) =>
+      okPreferences({ theme: 'dark', ...patch })
+    );
+    const hook = renderHook(() =>
+      usePreferences(
+        {
+          ...baseUser,
+          preferences: { theme: 'dark', reminders: DEFAULT_REMINDER_PREFS },
+        },
+        () => {}
+      )
+    );
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({ privacyHidden: true });
+    expect(hook.result.current.privacyHidden).toBe(true);
+    // Tema da conta continua vencendo; só o olho subiu.
+    expect(hook.result.current.themePreference).toBe('dark');
+  });
+
+  test('alternar o olho é otimista, grava cache e manda patch parcial', async () => {
+    const calls = mockPreferencesFetch(okPreferences);
+    const hook = renderHook(() =>
+      usePreferences(
+        {
+          ...baseUser,
+          preferences: {
+            theme: 'light',
+            reminders: DEFAULT_REMINDER_PREFS,
+            privacyHidden: false,
+          },
+        },
+        () => {}
+      )
+    );
+    act(() => hook.result.current.handleTogglePrivacy());
+    expect(hook.result.current.privacyHidden).toBe(true);
+    expect(window.localStorage.getItem(privacyHiddenKey(baseUser.id))).toBe(
+      'true'
+    );
+    expect(window.localStorage.getItem(PRIVACY_BOOT_KEY)).toBe('true');
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({ privacyHidden: true });
+
+    act(() => hook.result.current.handleTogglePrivacy());
+    expect(hook.result.current.privacyHidden).toBe(false);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toEqual({ privacyHidden: false });
+  });
+
+  test('sem rede, alternar o olho fica no aparelho', async () => {
+    globalThis.fetch = mock(async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    const hook = renderHook(() =>
+      usePreferences(
+        {
+          ...baseUser,
+          preferences: {
+            theme: 'light',
+            reminders: DEFAULT_REMINDER_PREFS,
+            privacyHidden: false,
+          },
+        },
+        () => {}
+      )
+    );
+    act(() => hook.result.current.handleTogglePrivacy());
+    expect(hook.result.current.privacyHidden).toBe(true);
+    expect(window.localStorage.getItem(privacyHiddenKey(baseUser.id))).toBe(
+      'true'
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(hook.result.current.privacyHidden).toBe(true);
   });
 });
 

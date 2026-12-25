@@ -174,7 +174,7 @@ export function withUsersProfile<TBase extends DbConstructor>(Base: TBase) {
     }
 
     /**
-     * Preferências na conta (tema + lembretes): merge do patch
+     * Preferências na conta (tema, lembretes, privacidade): merge do patch
      * parcial sobre o que já está gravado, para um aparelho mudar o
      * tema sem apagar os lembretes escolhidos no outro. Defesa em
      * profundidade: patch inválido é 400 mesmo de chamador interno

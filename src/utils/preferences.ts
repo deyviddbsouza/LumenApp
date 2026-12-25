@@ -9,7 +9,8 @@ import {
 } from './theme.ts';
 
 /**
- * Preferências do usuário sincronizadas na conta (tema + lembretes).
+ * Preferências do usuário sincronizadas na conta (tema, lembretes
+ * e modo privacidade).
  *
  * Fonte única de formato/validação para front e servidor: o servidor
  * grava em `lumen_users.preferences` (jsonb) e o front usa o
@@ -20,21 +21,29 @@ import {
  * Formato gravado (sempre completo quando escrito pelo app):
  *   { theme: 'light'|'dark'|'system',
  *     reminders: { 'card-due': bool, 'overdue-pending': bool,
- *                  'budget-limit': bool } }
+ *                  'budget-limit': bool },
+ *     privacyHidden: bool }
  * Conta que nunca sincronizou: coluna '{}' (ou null em registro
  * antigo) = "sem preferências na conta" — o front sobe o que está
  * no localStorage na primeira vez.
+ *
+ * `privacyHidden` é opcional porque conta sincronizada antes dele
+ * existir não tem a chave: ausência não é "mostrar valores" — é
+ * "ainda não subiu", e o front sobe a escolha do aparelho uma vez
+ * (ver hooks/usePreferences). Depois de gravado, a conta vence.
  */
 
 export interface UserPreferences {
   theme: ThemePreference;
   reminders: ReminderPrefs;
+  privacyHidden?: boolean;
 }
 
 /** Patch parcial: só o que mudou (merge é feito no servidor). */
 export interface UserPreferencesPatch {
   theme?: ThemePreference;
   reminders?: Partial<ReminderPrefs>;
+  privacyHidden?: boolean;
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
@@ -75,7 +84,7 @@ export function validatePreferencesPatch(
 
   const patch: UserPreferencesPatch = {};
   for (const key of Object.keys(raw)) {
-    if (key !== 'theme' && key !== 'reminders') {
+    if (key !== 'theme' && key !== 'reminders' && key !== 'privacyHidden') {
       return { valid: false, error };
     }
   }
@@ -106,7 +115,18 @@ export function validatePreferencesPatch(
     patch.reminders = reminders;
   }
 
-  if (patch.theme === undefined && patch.reminders === undefined) {
+  if (raw.privacyHidden !== undefined) {
+    if (typeof raw.privacyHidden !== 'boolean') {
+      return { valid: false, error };
+    }
+    patch.privacyHidden = raw.privacyHidden;
+  }
+
+  if (
+    patch.theme === undefined &&
+    patch.reminders === undefined &&
+    patch.privacyHidden === undefined
+  ) {
     return { valid: false, error };
   }
   return { valid: true, patch };
@@ -147,7 +167,8 @@ export function sanitizeStoredPreferences(
         (kind) => typeof rawReminders[kind] === 'boolean'
       )
   );
-  if (!hasTheme && !hasReminders) return null;
+  const hasPrivacy = typeof parsed.privacyHidden === 'boolean';
+  if (!hasTheme && !hasReminders && !hasPrivacy) return null;
 
   const reminders: ReminderPrefs = { ...DEFAULT_REMINDER_PREFS };
   if (rawReminders) {
@@ -162,6 +183,11 @@ export function sanitizeStoredPreferences(
       ? (parsed.theme as ThemePreference)
       : DEFAULT_THEME_PREFERENCE,
     reminders,
+    // Ausente continua ausente (conta antiga): quem lê sabe que a
+    // escolha do aparelho ainda não subiu, em vez de presumir false.
+    ...(hasPrivacy
+      ? { privacyHidden: parsed.privacyHidden as boolean }
+      : {}),
   };
 }
 
@@ -171,8 +197,12 @@ export function mergePreferences(
   patch: UserPreferencesPatch
 ): UserPreferences {
   const current = base ?? DEFAULT_USER_PREFERENCES;
+  const privacyHidden = patch.privacyHidden ?? current.privacyHidden;
   return {
     theme: patch.theme ?? current.theme,
     reminders: { ...current.reminders, ...(patch.reminders ?? {}) },
+    // Patch de tema/lembrete não inventa privacyHidden numa conta
+    // antiga: a chave só nasce quando a escolha é conhecida.
+    ...(privacyHidden !== undefined ? { privacyHidden } : {}),
   };
 }

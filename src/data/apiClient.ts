@@ -49,7 +49,7 @@ export interface AuthUser {
   monthlyIncomeCents?: number | null;
   bio?: string;
   customFields: ProfileCustomField[];
-  /** Tema + lembretes na conta; null/ausente = ainda não sincronizou. */
+  /** Tema, lembretes e privacidade na conta; null/ausente = ainda não sincronizou. */
   preferences?: UserPreferences | null;
   createdAt: string;
   updatedAt?: string;

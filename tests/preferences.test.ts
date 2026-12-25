@@ -8,9 +8,11 @@ import {
 } from '../src/utils/preferences.ts';
 
 /*
- * Preferências na conta (tema + lembretes):
+ * Preferências na conta (tema, lembretes e modo privacidade):
  * - validação estrita do patch (chave desconhecida/lixo = 400);
- * - leitura tolerante do gravado ('{}'/null = ainda não sincronizou);
+ * - leitura tolerante do gravado ('{}'/null = ainda não sincronizou;
+ *   conta antiga sem privacyHidden continua sem a chave, para a
+ *   escolha do aparelho subir em vez de presumir "mostrar");
  * - PATCH parcial com merge no servidor (um aparelho não apaga a
  *   escolha do outro) e isolamento entre contas.
  */
@@ -27,6 +29,10 @@ describe('preferências: validação e leitura', () => {
       valid: true,
       patch: { reminders: { 'card-due': false } },
     });
+    expect(validatePreferencesPatch({ privacyHidden: true })).toEqual({
+      valid: true,
+      patch: { privacyHidden: true },
+    });
     for (const bad of [
       null,
       'dark',
@@ -36,6 +42,8 @@ describe('preferências: validação e leitura', () => {
       { reminders: {} },
       { reminders: { 'card-due': 'não' } },
       { reminders: { outro: true } },
+      { privacyHidden: 'sim' },
+      { privacyHidden: 1 },
       { theme: 'dark', extra: true },
       { preferences: { theme: 'dark' } },
     ]) {
@@ -61,6 +69,28 @@ describe('preferências: validação e leitura', () => {
         'negative-projected-balance': true,
         'card-limit': true,
       },
+    });
+    // Conta antiga sem a chave: ausência preservada, não vira false.
+    expect(
+      sanitizeStoredPreferences({ theme: 'dark' })?.privacyHidden
+    ).toBeUndefined();
+    expect(
+      sanitizeStoredPreferences({ theme: 'dark', privacyHidden: 'sim' })
+        ?.privacyHidden
+    ).toBeUndefined();
+    // Só o olho gravado também é preferência válida, com padrões.
+    expect(sanitizeStoredPreferences({ privacyHidden: true })).toEqual({
+      theme: 'light',
+      reminders: {
+        'card-due': true,
+        'overdue-pending': true,
+        'budget-limit': true,
+        'goal-overdue': true,
+        'subscription-renewal': true,
+        'negative-projected-balance': true,
+        'card-limit': true,
+      },
+      privacyHidden: true,
     });
     expect(
       sanitizeStoredPreferences({
@@ -99,6 +129,18 @@ describe('preferências: validação e leitura', () => {
         'card-limit': true,
       },
     });
+    // Patch de tema não inventa a chave numa conta antiga...
+    expect(base.privacyHidden).toBeUndefined();
+    expect(next.privacyHidden).toBeUndefined();
+    // ...o olho grava quando conhecido e sobrevive a patch alheio.
+    const hidden = mergePreferences(next, { privacyHidden: true });
+    expect(hidden.privacyHidden).toBe(true);
+    expect(hidden.theme).toBe('dark');
+    const rethemed = mergePreferences(hidden, { theme: 'light' });
+    expect(rethemed.privacyHidden).toBe(true);
+    expect(
+      mergePreferences(hidden, { privacyHidden: false }).privacyHidden
+    ).toBe(false);
   });
 });
 
@@ -235,10 +277,25 @@ describe('preferências na conta (servidor)', () => {
     expect(reminder.json.preferences.theme).toBe('dark');
     expect(reminder.json.preferences.reminders['budget-limit']).toBe(false);
     expect(reminder.json.preferences.reminders['card-due']).toBe(true);
+    // Conta antiga: patch de tema/lembrete não inventa o olho.
+    expect(reminder.json.preferences.privacyHidden).toBeUndefined();
+
+    // Olho sozinho no patch: grava sem apagar tema nem lembretes.
+    const privacy = await raw(
+      'PATCH',
+      '/api/auth/preferences',
+      { Cookie: cookieA, ...CSRF },
+      { privacyHidden: true }
+    );
+    expect(privacy.status).toBe(200);
+    expect(privacy.json.preferences.privacyHidden).toBe(true);
+    expect(privacy.json.preferences.theme).toBe('dark');
+    expect(privacy.json.preferences.reminders['budget-limit']).toBe(false);
 
     for (const bad of [
       { theme: 'violeta' },
       { reminders: { 'card-due': 'não' } },
+      { privacyHidden: 'sim' },
       { desconhecido: true },
       {},
     ]) {
@@ -254,6 +311,7 @@ describe('preferências na conta (servidor)', () => {
     const meA = await raw('GET', '/api/auth/me', { Cookie: cookieA });
     expect(meA.json.user.preferences.theme).toBe('dark');
     expect(meA.json.user.preferences.reminders['budget-limit']).toBe(false);
+    expect(meA.json.user.preferences.privacyHidden).toBe(true);
 
     const meB = await raw('GET', '/api/auth/me', { Cookie: cookieB });
     expect(meB.json.user.preferences).toBeNull();

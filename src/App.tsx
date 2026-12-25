@@ -232,7 +232,6 @@ export default function App() {
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey()
   );
-  const [privacyHidden, setPrivacyHidden] = useState(false);
   const [txCategoryFilter, setTxCategoryFilter] = useState<string>('all');
   // Pedido para abrir Transações já filtrada (ex.: aviso de vencidos).
   const [txFilterRequest, setTxFilterRequest] = useState<{
@@ -400,13 +399,17 @@ export default function App() {
     }
   }, [user, recovery, emailConfirmation, activeSection, pendingProfileLeave]);
 
-  // Tema + lembretes sincronizados na conta (localStorage é só
-  // cache anti-flash/offline) — ver hooks/usePreferences.
+  // Tema, lembretes e modo privacidade sincronizados na conta
+  // (localStorage é só cache anti-flash/offline) — o olho começa
+  // do cache de boot para os saldos não piscarem na abertura.
+  // Ver hooks/usePreferences.
   const {
     themePreference,
     handleThemePreferenceChange,
     reminderPrefs,
     handleReminderPrefsChange,
+    privacyHidden,
+    handleTogglePrivacy,
   } = usePreferences(user, (preferences) => {
     setUser((current) =>
       current ? { ...current, preferences } : current
@@ -583,7 +586,7 @@ export default function App() {
           activeSection={activeSection}
           selectedMonth={selectedMonth}
           privacyHidden={privacyHidden}
-          onTogglePrivacy={() => setPrivacyHidden((v) => !v)}
+          onTogglePrivacy={handleTogglePrivacy}
           onShiftMonth={(delta) =>
             setSelectedMonth((m) => shiftMonthKey(m, delta))
           }
@@ -656,7 +659,7 @@ export default function App() {
                   state={state}
                   selectedMonth={selectedMonth}
                   privacyHidden={privacyHidden}
-                  onTogglePrivacy={() => setPrivacyHidden((v) => !v)}
+                  onTogglePrivacy={handleTogglePrivacy}
                   onShiftMonth={(delta) =>
                     setSelectedMonth((m) => shiftMonthKey(m, delta))
                   }

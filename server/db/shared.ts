@@ -24,7 +24,7 @@ export interface UserProfile {
   bio?: string;
   customFields: ProfileCustomField[];
   /**
-   * Tema + lembretes guardados na conta; null = ainda não
+   * Tema, lembretes e privacidade guardados na conta; null = ainda não
    * sincronizou (o front sobe o localStorage na primeira vez).
    */
   preferences?: UserPreferences | null;

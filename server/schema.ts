@@ -34,7 +34,7 @@ export const LUMEN_SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS monthly_income_cents BIGINT;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS bio TEXT;`,
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;`,
-  // Preferências na conta (tema + lembretes); '{}' = ainda não sincronizou.
+  // Preferências na conta (tema, lembretes, privacidade); '{}' = ainda não sincronizou.
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS preferences JSONB NOT NULL DEFAULT '{}'::jsonb;`,
   // Prova do aceite de Termos/Privacidade (migração 010).
   `ALTER TABLE public.lumen_users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;`,
