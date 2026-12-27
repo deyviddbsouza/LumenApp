@@ -274,6 +274,12 @@ const TITLE_HEADERS = [
   'lancamento',
   'detalhes',
   'estabelecimento',
+  // PicPay: data,hora,tipo,"origem / destino",valor,"forma de pagamento"
+  'origem / destino',
+  'origem',
+  'destino',
+  'favorecido',
+  'beneficiario',
 ];
 const AMOUNT_HEADERS = ['valor', 'amount', 'montante', 'valor (brl)', 'quantia'];
 
@@ -346,9 +352,12 @@ export function parseCsv(content: string): ParsedStatement {
         t >= 0
           ? t
           : headers.findIndex(
-              (_, idx) =>
+              (h, idx) =>
                 idx !== d && idx !== a && idx !== credit && idx !== debit &&
-                idx !== bal
+                idx !== bal &&
+                // Hora/forma de pagamento nunca são o título (PicPay põe
+                // "hora" logo após a data e o título viraria "14:32").
+                !/^(hora|horario|time|forma de pagamento)$/.test(h)
             );
       break outer;
     }
@@ -660,7 +669,9 @@ const PT_MONTHS: Record<string, number> = {
 };
 
 const PDF_AMOUNT_RE =
-  /\(?-?\s*(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:-|D|C)?\)?/gi;
+  // PicPay imprime o sinal antes do R$, com menos tipográfico (U+2212):
+  // "−R$ 12,34" / "+R$ 12,34". Sem capturar o sinal, receita vira despesa.
+  /\(?[+\u2212-]?\s*(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:-|D|C)?\)?/gi;
 
 function pdfLineDate(
   line: string,
@@ -730,19 +741,27 @@ export function parsePdfStatementText(text: string): ParsedStatement {
       .map((m) => ({ raw: m[0], cents: parseCsvAmountCents(m[0]) }))
       .filter((a): a is { raw: string; cents: number } => a.cents !== null);
 
-    // Linhas de saldo do banco.
-    if (normalized.startsWith('saldo') || /\bsaldo (atual|final|disponivel|em conta|anterior|do dia)\b/.test(normalized)) {
+    // Linhas de saldo do banco. PicPay: "25 de dezembro 2026 Saldo ao
+    // final do dia: R$ ..." (data antes, "ao" entre saldo e final).
+    if (normalized.startsWith('saldo') || /\bsaldo (ao final|atual|final|disponivel|em conta|anterior|do dia)\b/.test(normalized)) {
       const cents = amounts.at(-1)?.cents ?? null;
       if (cents !== null) {
         if (normalized.includes('anterior')) {
           previousBalanceCents = cents;
         } else {
           const lineDate = pdfLineDate(line, fallbackYear);
-          statementBalance = {
-            amountCents: cents,
-            date: lineDate?.date,
-            source: 'pdf-balance',
-          };
+          // Extrato em ordem decrescente traz o saldo mais recente
+          // primeiro: fica o de data maior, não o último lido.
+          if (
+            !statementBalance ||
+            (lineDate?.date ?? '') >= (statementBalance.date ?? '')
+          ) {
+            statementBalance = {
+              amountCents: cents,
+              date: lineDate?.date,
+              source: 'pdf-balance',
+            };
+          }
           previousBalanceCents = cents;
         }
       }
@@ -788,9 +807,11 @@ export function parsePdfStatementText(text: string): ParsedStatement {
     let signedCents: number;
     const rawAmount = amount.raw.trim();
     const explicitNegative =
-      rawAmount.startsWith('-') || rawAmount.startsWith('(') ||
+      rawAmount.startsWith('-') || rawAmount.startsWith('\u2212') ||
+      rawAmount.startsWith('(') ||
       /-\s*$/.test(rawAmount) || /\d\s*D$/i.test(rawAmount);
-    const explicitPositive = /\d\s*C$/i.test(rawAmount);
+    const explicitPositive =
+      rawAmount.startsWith('+') || /\d\s*C$/i.test(rawAmount);
     if (explicitNegative) signedCents = -Math.abs(amount.cents);
     else if (explicitPositive) signedCents = Math.abs(amount.cents);
     else if (
@@ -813,8 +834,13 @@ export function parsePdfStatementText(text: string): ParsedStatement {
 
     if (balanceAfter !== null) {
       previousBalanceCents = balanceAfter;
-      // Último saldo da tabela é o saldo final, salvo linha explícita.
-      if (!statementBalance || statementBalance.source === 'pdf-balance') {
+      // Saldo da data mais recente é o final (extrato pode vir em
+      // ordem decrescente, com o mais recente primeiro).
+      if (
+        !statementBalance ||
+        (statementBalance.source === 'pdf-balance' &&
+          date >= (statementBalance.date ?? ''))
+      ) {
         statementBalance = {
           amountCents: balanceAfter,
           date,

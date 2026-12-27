@@ -113,6 +113,23 @@ describe('parseStatement CSV formatos de bancos brasileiros', () => {
     expect(must(entries[2]).category).toBe('Transporte');
   });
 
+  test('CSV estilo PicPay: título é origem/destino, não a hora', () => {
+    const csv = [
+      'data,hora,tipo,"origem / destino",valor,"forma de pagamento"',
+      '2026-12-25,14:32,"Pix enviado","Maria Exemplo","\u2212R$ 50,00","Com saldo"',
+      '2026-12-24,09:10,"Compra realizada","Netflix.com","\u2212R$ 39,90","Com saldo"',
+      '2026-12-23,08:00,"Pix recebido","Empresa Exemplo","+R$ 1.000,00",',
+    ].join('\n');
+    const { entries, statementBalance } = parseStatement(csv);
+    expect(entries).toHaveLength(3);
+    expect(must(entries[0]).title).toBe('Maria Exemplo');
+    expect(must(entries[0]).type).toBe('expense');
+    expect(must(entries[0]).amountCents).toBe(5_000);
+    expect(must(entries[2]).type).toBe('income');
+    // CSV do PicPay não traz saldo: conferência fica sem saldo do banco.
+    expect(statementBalance).toBeUndefined();
+  });
+
   test('metadados antes do cabeçalho e separador por tabulação', () => {
     const csv = [
       'Extrato de conta corrente',
@@ -299,6 +316,32 @@ Compra no débito Padaria 32,50`);
     expect(must(parsed.entries[0]).type).toBe('income');
     expect(must(parsed.entries[1]).type).toBe('expense');
     expect(parsed.statementBalance?.amountCents).toBe(213_078);
+  });
+});
+
+describe('PDF estilo PicPay', () => {
+  test('sinal tipográfico antes do R$ e saldo ao final do dia', () => {
+    const parsed = parsePdfStatementText(
+      [
+        'Extrato de conta',
+        '25 de dezembro 2026 Saldo ao final do dia: R$ 1.234,56',
+        '14:32 Pix enviado Maria Exemplo Com saldo \u2212R$ 50,00',
+        '09:10 Dinheiro resgatado Cofrinho +R$ 200,00',
+        '24 de dezembro 2026 Saldo ao final do dia: R$ 1.084,56',
+        '08:00 Compra realizada Mercado Exemplo Com saldo \u2212R$ 100,00',
+      ].join('\n')
+    );
+    expect(parsed.entries).toHaveLength(3);
+    expect(must(parsed.entries[0]).type).toBe('expense');
+    // Sem palavra de receita no título: o "+" explícito decide.
+    expect(must(parsed.entries[1]).type).toBe('income');
+    expect(must(parsed.entries[1]).amountCents).toBe(20_000);
+    // Ordem decrescente: saldo final é o da data mais recente.
+    expect(parsed.statementBalance).toEqual({
+      amountCents: 123_456,
+      date: '2026-12-25',
+      source: 'pdf-balance',
+    });
   });
 });
 
